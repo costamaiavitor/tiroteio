@@ -21770,6 +21770,7 @@ function fpBuild(id, ud, gun, dono = vmGun) { // dono: quem recebe os voxels das
   if (!D?.syn) fpAtt(id, ud, ud.fps2, { D, tips, model, F2, P, root, holder, arms, dono }); // uni2: acessórios do Armeiro no modelo baixado (peças em voxel, presas aos ossos)
   // a15: o saque do pacote cabe no tempo do jogo (G.switchDur); modelo que chega depois entra no ponto do saque em que a troca está (ou parado)
   const z2 = !D?.syn && FZ2F.includes(W2.pack); // fz2: saque procedural (sobe girando com mola, a mão esquerda chega depois) sobre a pose parada
+  { const p0 = ud.fps2.pose0 = []; root.traverse(o => { if (o.isBone) p0.push([o, o.position.clone(), o.quaternion.clone(), o.scale.clone()]); }); } /* rc2: pose de montagem dos ossos (o cache do Zumbi volta a ela; ver vmcFps2) */
   const sw = G.switchEnd - now, dr = clips.draw && sw > .02 && !z2; mixer.stopAllAction(); fpPlay(ud, dr ? 'draw' : 'idle', dr ? G.switchDur : undefined); mixer.update(dr ? Math.max(0, G.switchDur - sw) : 0); if (dr) ud.fps2.until = G.switchEnd;
   if (z2) { fz2Monta(ud.fps2, id, W2, D ? model.children[0] : null); if (z2r?.R.topo) ud.fps2.z2.topo = { no: z2r.no, c0: z2r.c0, c0w: new V3(), pc: new V3(), q: new THREE.Quaternion(), on: false }; }
   if (D?.cover) fpCoverInit(ud.fps2, model.children[0], D); // a7: tampa de alimentação do modelo (metralhadora de fita)
@@ -23112,7 +23113,8 @@ function vmcFps2(ud) { // a1: arma com braços prontos tirada do cache: recomeç
   if (F.z2) F.z2.molas.length = 0;
   if (F.an) { F.an.mol.fill(0); F.an.saq = 0; F.an.esq = null; vmCam.rotation.x = vmCam.rotation.y = 0; VMCAM.x.fill(0); VMCAM.fila.length = 0; }
   const sw = G.switchEnd - now, dr = F.clips.draw && sw > .02 && !F.z2;
-  F.mixer.stopAllAction(); fpPlay(ud, dr ? 'draw' : 'idle', dr ? G.switchDur : undefined); F.mixer.update(dr ? Math.max(0, G.switchDur - sw) : 0); if (dr) F.until = G.switchEnd;
+  F.mixer.stopAllAction(); if (F.pose0) for (const [o, p, q, e] of F.pose0) { o.position.copy(p); o.quaternion.copy(q); o.scale.copy(e); } /* rc2: os ossos que o idle/saque não mexem ficavam onde a recarga cortada largou (o cartucho da escopeta solto no ar ao sacar de novo) */
+  fpPlay(ud, dr ? 'draw' : 'idle', dr ? G.switchDur : undefined); F.mixer.update(dr ? Math.max(0, G.switchDur - sw) : 0); if (dr) F.until = G.switchEnd;
 }
 const VM_MAO = new Map(); // molde de cada mão (por função + materiais)
 function vmMao(fn, A) {
