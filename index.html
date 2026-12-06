@@ -25220,10 +25220,11 @@ function hostOpenPeer(len) { // abre a sala no servidor de pareamento (len: 5 le
 function joinRoom(code) {
   const status = $('#joinStatus');
   if (NET.joining) return; // Enter + clique (ou dois cliques) abriam duas conexões e um jogador fantasma
+  code = String(code || '').replace(/.*sala=/i, '').replace(/&.*/, '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12); // aceita o link inteiro colado
+  if (!code) { status.textContent = 'Digite o código'; status.className = 'status err'; return; } /* antes do PeerJS: código vazio ou errado não baixa a biblioteca nem espera o servidor */
+  if (code.length !== 5 && code.length !== 10) { status.textContent = 'Código inválido: são 5 letras ou números (10 na sala só com convite)'; status.className = 'status err'; return; }
   if (b11Peer(() => joinRoom(code))) { status.textContent = 'Conectando...'; status.className = 'status'; return; } // O1-B11: PeerJS sob demanda
   if (!peerAvailable()) { status.textContent = 'PeerJS não carregou (sem internet?)'; status.className = 'status err'; return; }
-  code = code.replace(/.*sala=/i, '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12); // aceita o link inteiro colado
-  if (!code) { status.textContent = 'Digite o código'; status.className = 'status err'; return; }
   status.textContent = 'Conectando...'; status.className = 'status';
   NET.isHost = false; NET.joining = true; $('#btnJoin').disabled = true;
   try { NET.peer?.destroy(); } catch (e) { }
@@ -33994,10 +33995,10 @@ function onMsgInner(m) {
   if (!m || typeof m !== 'object') return;
   if (MAPA_CLI && m.t !== 'zreset' && m.t !== 'bye') MAPA_CLI = null; // 6-g07: qualquer outra mensagem do host pode ter mexido no mapa
   switch (m.t) {
-    case 'welcome': { C.myId = String(m.you); C.st = saneSt(m.st); NET.code = String(m.code || '').slice(0, 8); NET.hostKey = typeof m.hk === 'string' ? m.hk.slice(0, 16) : null;
+    case 'welcome': { C.myId = String(m.you); C.st = saneSt(m.st); NET.code = String(m.code || '').slice(0, 10); /* sala só com convite: código de 10 (com 8 o código e o link copiados no lobby não serviam) */ NET.hostKey = typeof m.hk === 'string' ? m.hk.slice(0, 16) : null;
       if (m.lobby) { LB.on = true; lobbyUI(); break; }
       NET.lastHost = performance.now() + GRACE_MAPA; ZC.snapTs = 0; buildMap(C.st.map); enterGame(); break; } // V3: quem entra no meio monta o mapa com a mesma folga do 'start' (o 1.º sinal de vida do tick só vem depois de montar)
-    case 'room': if (typeof m.code === 'string' && /^[A-Z0-9]{5}$/.test(m.code)) { NET.code = m.code; NET.hostKey = typeof m.hk === 'string' ? m.hk.slice(0, 16) : NET.hostKey; updateRoomInfo(); toast('A sala tem um código novo: ' + m.code, 5); } break;
+    case 'room': if (typeof m.code === 'string' && /^([A-Z0-9]{5}|[A-Z0-9]{10})$/.test(m.code)) { NET.code = m.code; NET.hostKey = typeof m.hk === 'string' ? m.hk.slice(0, 16) : NET.hostKey; updateRoomInfo(); toast('A sala tem um código novo: ' + m.code, 5); } break;
     case 'match':
       C.st = saneSt(m.st); if (curMapId !== C.st.map) buildMap(C.st.map); else clearFx();
       me.alive = false; me.downed = false; for (const rp of R.values()) { rp.alive = rp.dead = rp.downed = false; rp.buf = []; }
@@ -36145,7 +36146,7 @@ const getHostForm = () => ({ ...lastSt, ...load('lastSt', {}) }); // modo, mapa 
 settingsForm($('#menuSettings'));
 $('#inName').value = CFG.name;
 $('#inName').oninput = () => { CFG.name = $('#inName').value.replace(/[<>]/g, '').slice(0, 16) || 'Jogador'; save('name', CFG.name); mpUI(); };
-{ const q = new URLSearchParams(location.search), sala = q.get('sala'), h = q.get('h'); if (sala) { $('#inCode').value = sala.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5); NET.linkKey = h && /^[A-Z0-9]{10}$/.test(h) ? h : null; $('#joinStatus').textContent = 'Código preenchido pelo link — clique em Entrar'; } }
+{ const q = new URLSearchParams(location.search), sala = q.get('sala'), h = q.get('h'); if (sala) { $('#inCode').value = sala.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10); /* 10: link da sala só com convite */ NET.linkKey = h && /^[A-Z0-9]{10}$/.test(h) ? h : null; $('#joinStatus').textContent = 'Código preenchido pelo link — clique em Entrar'; } }
 $('#btnHost').disabled = $('#btnHostPriv').disabled = $('#btnJoin').disabled = false;
 $('#btnHost').textContent = 'Jogar';
 MFO.get = LB.getForm = matchForm($('#lbForm'), getHostForm(), mfMudou); MN.priv = !!load('salaPriv', 0);
