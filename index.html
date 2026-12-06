@@ -20608,7 +20608,7 @@ const FPM = {
   deagle: { T: [-31, 11, null], fwd: '+x', up: '+y', L: .27 },
   cz75: { T: [-.08, .18, null], fwd: '+x', up: '+y', L: .207 },
   m1911: { T: [-54, 79, null], fwd: '+x', up: '+y', L: .216 },
-  python: { T: [null, -.041, .002], fwd: '-z', up: '+y', L: .292, maoD: .014 }, /* r8b maoD: a mão direita desce no punho (m, no eixo de cima da arma): o polegar e a curva da mão tapavam o tambor (parado, inspeção e recarga) */
+  python: { T: [null, -.041, .002], fwd: '-z', up: '+y', L: .292, maoD: [.015, .006, .015, 1], maoDA: [0, .03, 0] }, /* w3 maoD: as duas mãos vão para a esquerda da arma e para a frente (m, eixos da arma: lado, cima, frente; o 4.º liga a mão esquerda junto): os dedos fecham sobre a placa de madeira do cabo, que antes aparecia inteira por cima da mão (o r8b descia a mão para o polegar não tapar o tambor); o tambor continua à vista. maoDA: na mira a mão sobe no cabo até perto do cão (a madeira das costas do cabo aparecia entre a mão e a alça) */
   raygun: { T: [null, -1.14, 0], fwd: '+z', up: '+y', L: .30, esconde: ['Object_74', 'Object_34'] }, // D16: anel e haste da massa ficavam soltos acima do cano
   mp5: { T: [.018, -.02, null], fwd: '+x', up: '+y', L: .70 },
   mp5k: { T: [.15, -.17, null], fwd: '+x', up: '+y', L: .325, vo: [-.01, .005, .03], ve: [.3, 0, 0] }, // curta: mais perto do olho para não sumir na tela; en1: ve = guinada para o cano apontar para o centro (curta e perto, apontava para cima)
@@ -20686,6 +20686,7 @@ function fpLoad(key) {
   return (FPC[key] = new GLTFLoader().loadAsync(url).then(g => (FPC[key] = g), e => { console.warn('fps', key, e); delete FPC[key]; }));
 }
 const fpReady = k => FPC[k] && !(FPC[k] instanceof Promise);
+const FP_ESPERA = 8; // s: até quanto a arma da mão fica escondida esperando o pacote dela (vmSetWeapon)
 // ===== O1-B08: armas baixadas (glTF) prontas antes do 1º desenho =====
 // Medido (B08, Médio, partida logo depois de abrir a página): mesmo com o B04 compilando no ócio, o 1º desenho de cada arma baixada
 // esperava 100 ms a 1,4 s no getProgramInfoLog com o programa já pronto na placa (o 1º uso termina o programa no processo da placa,
@@ -21773,7 +21774,7 @@ function fpBuild(id, ud, gun, dono = vmGun) { // dono: quem recebe os voxels das
   const Gv = holder.matrix.clone().multiply(body.matrixWorld).multiply(C);
   const aq = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI, 0)).multiply(tq.clone().invert()), sp = tips.sight.clone().applyMatrix4(Gv).applyQuaternion(aq);
   holder.add(root);
-  Object.assign(ud, { fps2: { holder, root, mixer, clips, act: null, cur: '', P, pk: W2.pack, mz, follow, ik, body, C, aq, maoD: D?.maoD || 0, sl: tips.sight.clone().applyMatrix4(C), adsY: (P.adsY || 0) + (D?.adsY || 0), ap: new V3(0, (P.adsY || 0) + (D?.adsY || 0), -(P.ads ?? (P.view === 'pistol' ? ADS.csPistola : ADS.csLonga)) * (P.gEsc || 1) /* av2: arma maior (gEsc) mira mais longe: na tela fica do tamanho de antes */).sub(sp) }, vm: [-.165, .145, .43], rig: 'fps2', rig0: ud.rig, muzzle: new V3() }); // (D22: rig0: o da arma do código, para as camadas de peças que o pacote não tem)
+  Object.assign(ud, { fps2: { holder, root, mixer, clips, act: null, cur: '', P, pk: W2.pack, mz, follow, ik, body, C, aq, maoD: D?.maoD || 0, maoDA: D?.maoDA || null, sl: tips.sight.clone().applyMatrix4(C), adsY: (P.adsY || 0) + (D?.adsY || 0), ap: new V3(0, (P.adsY || 0) + (D?.adsY || 0), -(P.ads ?? (P.view === 'pistol' ? ADS.csPistola : ADS.csLonga)) * (P.gEsc || 1) /* av2: arma maior (gEsc) mira mais longe: na tela fica do tamanho de antes */).sub(sp) }, vm: [-.165, .145, .43], rig: 'fps2', rig0: ud.rig, muzzle: new V3() }); // (D22: rig0: o da arma do código, para as camadas de peças que o pacote não tem)
   if (FPID[id]?.ads) ud.fps2.ap.z += FPID[id].ads; /* mq1: mira mais perto do olho */
   ud.fps2.ej = ej; ud.fps2.vxFalta = VX.falta; ud.fps2.vxUso = VX.uso; ud.fps2.magP = magP; /* vxUso: volta a valer quando a arma sai do cache VMC */
   if (ud.akimbo && arms[0].ua) ud.fps2.hideL = arms[0].cl || arms[0].ua; /* ak3: encolhe desde a clavícula (o ombro ficava na frente do olho) */ // uni: Pistolas Duplas: o braço esquerdo do pacote some (a passada espelhada da direita segura a outra pistola)
@@ -22864,8 +22865,8 @@ function fpIK(F) {
   for (const a of K.arms) { a.tw = (a.tw || new V3()).setFromMatrixPosition(a.wr.matrixWorld); if (a.anM) a.tw.applyMatrix4(a.anM); /* an: a mão foi levada pelas camadas */ if (a.sd < 0) a.tw.add(I.dl);
     if (a.anM && a.anMao && a.hand && a.r0 && a.w0) { I.c.copy(a.r0).applyMatrix4(I.G).sub(I.h.copy(a.w0).applyMatrix4(I.G)).add(a.tw); I.t.setFromMatrixPosition(a.hand.matrixWorld).lerp(I.c, a.anMao); a.hand.position.copy(a.hand.parent.worldToLocal(I.t.clone())); a.hand.updateMatrixWorld(true); } } /* mo1: a mão (osso do controle do IK, fora da corrente do antebraço) vai junto com o pulso, no lugar dela em relação a ele (r0 - w0) */
   { const kp = F.P.adsMao ? smooth(Math.min(1, (G.ads || 0) * ADS.adi)) * F.P.adsMao : 0; if (kp) for (const a of K.arms) { a.tw.y -= kp; if (a.hand) { I.t.setFromMatrixPosition(a.hand.matrixWorld); I.t.y -= kp; a.hand.position.copy(a.hand.parent.worldToLocal(I.t.clone())); a.hand.updateMatrixWorld(true); } } } // en1: pistola na mira: as mãos descem no punho (alça e massa à vista por cima delas, sem olhar de cima do ferrolho)
-  if (F.maoD) { I.c.setFromMatrixColumn(I.G, 1).normalize().multiplyScalar(-F.maoD * (1 - smooth(Math.min(1, (G.ads || 0) * ADS.adi)))); /* av2: na mira a mão volta ao lugar (o cabo aparecia entre a mão e o tambor) */ /* r8b: mão direita mais baixa no punho (o tambor do revólver fica à vista) */
-    for (const a of K.arms) if (a.sd > 0) { a.tw.add(I.c); if (a.hand) { I.t.setFromMatrixPosition(a.hand.matrixWorld).add(I.c); a.hand.position.copy(a.hand.parent.worldToLocal(I.t.clone())); a.hand.updateMatrixWorld(true); } } }
+  if (F.maoD || F.maoDA) { const md = typeof F.maoD === 'number' ? [0, -F.maoD, 0] : F.maoD || [0, 0, 0, 1], ma = F.maoDA || [0, 0, 0], ka = smooth(Math.min(1, (G.ads || 0) * ADS.adi)); I.c.set(0, 0, 0); for (let i = 0; i < 3; i++) if (md[i] || ma[i]) I.c.add(I.a.setFromMatrixColumn(I.G, i).normalize().multiplyScalar(lerp(md[i] || 0, ma[i] || 0, ka))); /* av2: na mira a mão volta ao lugar (o cabo aparecia entre a mão e o tambor) */ /* r8b: mão direita mais baixa no punho (o tambor do revólver fica à vista) */
+    for (const a of K.arms) if (a.sd > 0 || md.length > 3 && md[3]) { a.tw.add(I.c); if (a.hand) { I.t.setFromMatrixPosition(a.hand.matrixWorld).add(I.c); a.hand.position.copy(a.hand.parent.worldToLocal(I.t.clone())); a.hand.updateMatrixWorld(true); } } }
   { const E = F.adsMaoE || F.P.adsMaoE, kp = E ? smooth(Math.min(1, (G.ads || 0) * ADS.adi)) * (1 - (K.arms.find(a => a.sd < 0)?.fora ?? 1)) : 0; // item 4: mirando, a mão esquerda corre para a frente no guarda-mão e desce (o antebraço sai do meio da tela)
     if (kp) for (const a of K.arms) if (a.sd < 0) { I.c.set(0, -E[1] * kp, -E[0] * kp); a.tw.add(I.c); if (a.hand) { I.t.setFromMatrixPosition(a.hand.matrixWorld).add(I.c); a.hand.position.copy(a.hand.parent.worldToLocal(I.t.clone())); a.hand.updateMatrixWorld(true); } } }
   // mão que vem para perto do olho (pegar carregador no colete): desce e vai para a frente, senão o braço passa colado na câmera
@@ -23008,7 +23009,7 @@ const _kn = { m: new THREE.Matrix4(), p: new V3(), q: new THREE.Quaternion(), s:
 function vmSetWeapon(id) {
   if (vmGun) { vmRoot.remove(vmGun); if (!VMC.dono.has(vmGun)) vmGun.traverse(o => { if (!o.geometry?.userData.keep) o.geometry?.dispose(); o.skeleton?.dispose(); }); } // 6-w17: a guardada no cache fica inteira; esqueleto: a textura dos ossos de cada cópia do pacote (SkeletonUtils.clone) ficava na placa a cada troca
   if (ARMS.knife) { ARMS.knife.removeFromParent(); ARMS.knife = null; } // a faca antiga sai do soquete dos braços
-  if (ARMS.gunC) ARMS.gunC.removeFromParent();
+  if (ARMS.gunC) { ARMS.gunC.removeFromParent(); ARMS.gunC.visible = true; } // (w3: a espera do pacote escondia)
   let vck = vmcChave(id); if (vck && vmcUsar(vck)) return; // 6-w17: arma já montada (troca sem refazer modelo, mãos e enquadramento)
   if (ARMS.ik?.l) ARMS.ik.l.up.scale.setScalar(1); // Pistolas Duplas: o braço esquerdo volta
   vmGun = new THREE.Group();
@@ -23028,6 +23029,7 @@ function vmSetWeapon(id) {
     if (h) { if (!fw.syn) gun.visible = false; else if (ZC.on || W[mid]?.cs) vxzArma(vmGun, gun); /* CS: as armas sem modelo baixado (feitas no código) também em voxel, como as baixadas */ vmGun.add(h); vmRoot.add(vmGun); vmRoot.updateMatrixWorld(true); if (vck) vmcGuardar(vck, vmGun); return; } /* matriz do pai já no 1º quadro (o IK e as camadas leem o mundo: sem isso a mão esquerda aparecia atrás da câmera por um quadro) */
   }
   if (fw) vck = null; /* modelo baixado ainda carregando: a arma feita no código que fica no lugar não vai para o cache */
+  const espera = !!fw; /* w3: e ela não aparece enquanto o pacote baixa (no 1º saque a Commando e a Galil mostravam ~1 s a arma do código com mãos estranhas); o fpBuild chama o vmSetWeapon de novo quando fica pronto, e se o pacote não chegar em FP_ESPERA ela aparece (vmEspera) */
   if (MAO_ITENS.has(m) && !MAO.off) { // E3: granadas, Semtex, macaco e Claymore nos braços das armas (pacote da pistola, em voxel)
     const h = maoBuild(ud, gun, { pronto: () => { if (vmGun && !vmGun.userData.fps2 && W[G.cur]?.model === m) vmSetWeapon(G.cur); } });
     if (h) { vmGun.add(h); vmRoot.add(vmGun); vmRoot.updateMatrixWorld(true); return; }
@@ -23087,6 +23089,7 @@ function vmSetWeapon(id) {
   vmGun.scale.setScalar(1.18); ud.baseYaw = vmGun.rotation.y = ud.armsGun ? (W[mid]?.slot === 'primary' ? GRIP.yaw : GRIP.yawP) : .05; // arma maior e virada para dentro (com os braços, bem mais, como no CS: guarda-mão à esquerda da mão do gatilho)
   vmRoot.add(vmGun);
   if (ud.armsGun) frameArms(ud, { ...(W[mid]?.slot === 'primary' ? FRAME.primary : FRAME.pistol), ...FRAME.model[m], ...FRAME_ARMA[W[mid]?.base || mid] }); // 6-w02: FRAME_ARMA
+  ud.fpEspera = espera ? now : 0; vmGun.visible = !espera; if (ARMS.gunC) ARMS.gunC.visible = !espera;
   if (vck) vmcGuardar(vck, vmGun);
   if (ZC.on && !VMC_FORA.includes(m)) vxzArma(vmGun, gun); // vxz: a arma do Zumbi vira voxel fino (mãos e braços ficam)
 }
@@ -24191,6 +24194,7 @@ function updateViewmodel(dt) {
   const x = o.x, y = o.y, z = o.z, rx = o.rx, ry = o.ry, rz = o.rz;
   vmRoot.position.set(x, y, z); vmRoot.rotation.set(rx, ry, rz);
   vmRoot.visible = me.alive && !C.bombAct && !C.bombHand && !(w?.scope && G.scope > 0 && G.scR >= SCOPE.some); // dentro da luneta a arma não aparece
+  if (ud.fpEspera && now - ud.fpEspera > FP_ESPERA) { ud.fpEspera = 0; vmGun.visible = true; if (ARMS.gunC) ARMS.gunC.visible = true; } // w3: o pacote não chegou (rede): fica a arma do código
   vmRoot.updateMatrixWorld();
   if (ud.fps2 && !ud.fps2.q1) { ud.fps2.q1 = 1; fpUpdate(ud, 0); } // 1º quadro da arma: as camadas e o IK leram a pose da arma anterior (ombros e mão esquerda fora do lugar por um quadro); refaz com a pose certa
   if (ud.fps2 && ak > 0) { // mirando: a animação parada balança o corpo da arma; a mira (medida agora) volta para o centro da tela
@@ -25223,12 +25227,19 @@ function remoteShot(m) {
   else {
     m.e.slice(0, 4).forEach(e => tracer(mo, new V3(e[0], e[1], e[2]), w?.tracer));
     if (w?.splash) m.e.forEach(e => zBoomFx(new V3(e[0], e[1], e[2]), w));
-    else if (w?.pellets) m.e.forEach(e => puff(new V3(e[0], e[1], e[2]), 0xbbb5a8, .3, .3, .3)); else m.e.forEach(e => impact(new V3(e[0], e[1], e[2]), null));
+    else if (w?.pellets) m.e.forEach(e => puff(new V3(e[0], e[1], e[2]), 0xbbb5a8, .3, .3, .3)); else m.e.forEach(e => { const p = new V3(e[0], e[1], e[2]); impact(p, remNormal(o, p)); });
   }
   if (m.sup) playQ(wSnd(w), .25, o); else { play(wSnd(w), o); if (w?.snd !== 'silenced' && !w?.sil) muzzleFlash(mo, true, .34); } // supressor (Armeiro): sem clarão, abafado e com posição
   if (!w?.thunder && !w?.frost) sndWhiz(o, m.e); // bala passando perto zune
   if (ZC.on && !w?.thunder && !w?.frost) zShotReact(o, m.e);
 }
+// w3: tiro dos outros também deixa marca na parede: o ponto final veio do olho dele (o); se o raio do olho até ali acaba numa
+// parede bem no ponto, a normal dela vai para a marca (sem normal, o impact só faz a poeira e as faíscas)
+function remNormal(o, p) {
+  const d = _remD.subVectors(p, o), L = d.length(); if (L < .1 || L > 400) return null; d.divideScalar(L);
+  const r = trace(o, d, L + .1, null); return r.n && Math.abs(r.t - L) < .08 ? r.n : null;
+}
+const _remD = new V3();
 // boca do cano do jogador remoto no mundo (com o supressor dele à mostra); sem modelo visível ou longe demais do o, fica o o
 function tpMuzzle(rp, o, sup) {
   const tp = rp?.tp; if (!tp || !rp.gun || !rp.model.visible || !rp.alive) return o;
@@ -25866,7 +25877,7 @@ function noCone(p, z, range, cosA) {
   return d.dot(f) >= Math.cos(Math.acos(clamp(cosA, -1, 1)) + .44);
 }
 // limite de mensagens por conexão e por tipo: [por segundo, rajada]. Jogo normal: pos 30/s, hold 7/s, zhit até ~20/s em escopeta/Trovão
-const TAXA = { pos: [45, 70], shot: [25, 40], zhit: [60, 90], hit: [40, 60], hold: [15, 30], use: [10, 20], chat: [2, 5], skins: [1, 3], ping: [5, 10], nade: [5, 10], zclay: [5, 10], zfx: [5, 10], selfdmg: [5, 10], bomb: [10, 20], buy: [10, 20], suicide: [2, 4], '*': [20, 40] };
+const TAXA = { pos: [45, 70], shot: [25, 40], zhit: [60, 90], hit: [40, 60], hold: [15, 30], use: [10, 20], chat: [2, 5], skins: [1, 3], ping: [5, 10], nade: [5, 10], zclay: [5, 10], zfx: [5, 10], selfdmg: [5, 10], bomb: [10, 20], buy: [10, 20], suicide: [2, 4], am: [6, 12], '*': [20, 40] }; // (w3 am: munição para o HUD de quem assiste)
 function taxaOk(conn, t) {
   const k = Object.hasOwn(TAXA, t) ? t : '*', [r, B] = TAXA[k], tb = (conn.taxa ||= {}), pn = performance.now(), b = tb[k] || (tb[k] = { n: B, t: pn }); // tipo desconhecido cai no balde '*' (não cria um balde por nome inventado)
   // QA onda 2: posição e ping (os fluxos contínuos) depois de um silêncio (o host travou e chegam de uma vez) valem o que coube no tempo, até 30 s (e esse saldo não é cortado pelas mensagens seguintes): a fila represada não conta como enxurrada (o excesso juntava a cada travada do host e derrubava um jogador inocente com 2000)
@@ -26031,6 +26042,10 @@ function srvHandle(pid, m) {
       for (const q of S.players.values()) if (q.team === p.team) sendTo(q.id, { t: 'mark', id: pid, p: m.p.map(r2) }); break;
     }
     case 'skins': p.skins = cleanSk(m.sk); S.skDirty = true; break;
+    case 'am': { // w3: pente e reserva da arma na mão (só para quem assiste: o HUD do espectador); o host não confere (não muda nada no jogo)
+      const a = m.a; if (!isW(m.w) || now - (p.amT ?? -9) < .1 || a !== null && !(Array.isArray(a) && a.length === 2 && a.every(v => Number.isInteger(v) && v >= 0 && v <= 9999))) return;
+      p.amT = now; p.am = a ? [a[0], a[1], m.w] : undefined; break;
+    }
     case 'nade': p.prot = 0; if (!p.alive || p.downed || p.act || !isW(m.k) || W[m.k].slot !== 'nade' || m.k === 'clay' || !vec3(m.p) || !vec3(m.v) || !(p.inv[m.k] > 0)
       || Math.hypot(m.p[0] - p.pos[0], m.p[1] - p.pos[1] - 1.5, m.p[2] - p.pos[2]) > 4 || Math.hypot(m.v[0], m.v[1], m.v[2]) > 30) return; p.inv[m.k]--; broadcast({ t: 'nade', id: pid, k: m.k, p: m.p, v: m.v }, pid); break;
     case 'musReq': if (tNow() - (p.musT ?? -9) < 1) return; p.musT = tNow(); srvMusic(pid, m); break; // no máximo um pedido por segundo
@@ -26380,6 +26395,7 @@ function srvState() {
     if (zmode) Object.assign(o, { hs: p.hs, dw: p.downs, rvs: p.revives, pk: p.perks, dn: p.downed ? 1 : 0, bl: p.downed && !p.selfRev ? r2(Math.max(0, p.bleedAt - now)) : 0,
       rv: p.downed && p.revBy && now - p.revLast < 1.3 ? r2(p.revProg / (S.players.get(p.revBy)?.perks.includes('qr') ? 2 : 4)) : 0, mh: p.maxHp, bw: p.bowie ? 1 : 0 });
     if (isTDM()) o.tm = p.team; if (dmv() === 2) o.gg = p.gg | 0;
+    o.am = p.isBot ? (p.bot?.magW ? [p.bot.mag | 0, -1, p.bot.magW] : undefined) : p.am; // w3: munição (HUD de quem assiste; bot: só o pente, a reserva não acaba)
     if (isR()) Object.assign(o, { as: p.as || 0, mvp: p.mvp || 0, tm: p.team, kt: p.kit ? 1 : 0, ac: p.act ? [r2(p.act.end - now), p.act.k === 'p' ? BOMB.plant : p.kit ? BOMB.kit : BOMB.defuse] : 0 });
     pl.push(o);
   }
@@ -34474,7 +34490,7 @@ function sanePl(pl) {
   for (const k of ['hp', 'ar', 'm', 'rw', 'mh', 'bl', 'rv']) pl[k] = +pl[k] || 0;
   for (const k of ['k', 'd', 'hs', 'dw', 'rvs', 'gg']) pl[k] = pl[k] | 0;
   pl.tm = pl.tm === 't' || pl.tm === 'ct' ? pl.tm : undefined; pl.pk = Array.isArray(pl.pk) ? pl.pk.filter(k => Object.hasOwn(ZPERKS, k)) : [];
-  pl.ac = Array.isArray(pl.ac) && finN(pl.ac[0]) && finN(pl.ac[1]) ? pl.ac : 0; pl.sk = pl.sk && typeof pl.sk === 'object' ? cleanSk(pl.sk) : pl.sk;
+  pl.ac = Array.isArray(pl.ac) && finN(pl.ac[0]) && finN(pl.ac[1]) ? pl.ac : 0; pl.am = Array.isArray(pl.am) && pl.am.length === 3 && Number.isInteger(pl.am[0]) && Number.isInteger(pl.am[1]) && isW(pl.am[2]) ? pl.am : null; pl.sk = pl.sk && typeof pl.sk === 'object' ? cleanSk(pl.sk) : pl.sk;
   return pl;
 }
 function onMsg(m) { try { onMsgInner(m); } catch (e) { console.warn('mensagem inválida', m?.t, e); } }
@@ -34702,15 +34718,15 @@ const fmtT = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + '
 let hudCache = {}, fps = 0, fpsN = 0, fpsT = 0;
 // barra de vida (todos os modos); o rastro branco mostra o dano que acabou de levar
 let hpLast = '';
-function hpBar(mh, hv = me.hp) {
-  const el = $('#hpbar');
+function hpBar(mh, hv = me.hp, outro = null) { // outro: jogador assistido (espectador): a vida dele, sem a borda vermelha de vida baixa
+  const el = $('#hpbar'), dn = outro ? !!outro.dn : me.downed;
   if (!mh) { if (hpLast !== 'off') { el.classList.add('hidden'); hpLast = 'off'; $('#lowhp').classList.remove('on'); } return; }
-  const hp = Math.max(0, Math.round(hv)), f = me.downed ? 0 : clamp(hp / mh, 0, 1), key = hp + '/' + mh + (me.downed ? 'd' : '');
+  const hp = Math.max(0, Math.round(hv)), f = dn ? 0 : clamp(hp / mh, 0, 1), key = hp + '/' + mh + (dn ? 'd' : '') + (outro ? 'o' : '');
   if (key === hpLast) return; hpLast = key;
-  el.classList.remove('hidden'); el.classList.toggle('low', f <= .3); el.classList.toggle('mid', f > .3 && f <= .55); el.classList.toggle('dn', !!me.downed);
-  el.querySelector('b').textContent = me.downed ? 'CAÍDO' : hp; el.querySelector('small').textContent = me.downed ? '' : '/ ' + mh;
+  el.classList.remove('hidden'); el.classList.toggle('low', f <= .3); el.classList.toggle('mid', f > .3 && f <= .55); el.classList.toggle('dn', dn);
+  el.querySelector('b').textContent = dn ? 'CAÍDO' : hp; el.querySelector('small').textContent = dn ? '' : '/ ' + mh;
   const k = `scaleX(${f.toFixed(3)})`; el.querySelector('.fill').style.transform = k; el.querySelector('.trail').style.transform = k;
-  $('#lowhp').classList.toggle('on', f <= .3 && f > 0 && !ZC.on);
+  $('#lowhp').classList.toggle('on', !outro && f <= .3 && f > 0 && !ZC.on);
 }
 function setHTML(id, html) { if (hudCache[id] !== html) { hudCache[id] = html; $('#' + id).innerHTML = html; } }
 // ===== DS: HUD (ícones, medalhas, banners, abertura da partida, tela de carga e tela de fim) =====
@@ -34741,20 +34757,26 @@ function dsIcon(id) { // ícone da arma pelo tipo do modelo (granadas: o da loja
 const DS = { cls: {}, mk: { t: -9, n: 0 }, life: 0, end: null, intro: null, x0: null };
 function dsClass(el, k, v) { if (DS.cls[k] !== v) { DS.cls[k] = v; el.className = v; } }
 const DS_SHIELD = (cap) => `<svg viewBox="0 0 20 20"><path d="M10 1.5L17.5 4.5V10C17.5 14.5 14.2 17.3 10 18.6C5.8 17.3 2.5 14.5 2.5 10V4.5Z" fill="${cap ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2"/>${cap ? '<path d="M6 8.5H14" stroke="#0b0d10" stroke-width="2"/>' : ''}</svg>`;
-function dsArmor() { /* colete (e capacete) embaixo da vida */
-  const a = Math.max(0, me.armor | 0);
-  return `<div class="dsar${a ? '' : ' zero'}">${DS_SHIELD(me.helmet)}<div class="ab"><i style="transform:scaleX(${(Math.min(100, a) / 100).toFixed(2)})"></i></div><b>${a}</b></div>`;
+const AMS = { k: '', t: -9 };
+function amEnvia(a) { /* w3: o pente e a reserva vão para o host (no máximo ~5x/s, só quando mudam): quem assiste vê a munição de quem está vivo */
+  const k = G.cur + ':' + (a ? a.mag + ':' + a.res : '');
+  if (k === AMS.k && Math.abs(now - AMS.t) < 3 || Math.abs(now - AMS.t) < .2) return; AMS.k = k; AMS.t = now; /* (de 3 em 3 s mesmo sem mudar: host novo, reconexão) */
+  sendToHost({ t: 'am', w: G.cur, a: a ? [Math.max(0, a.mag | 0), Math.max(0, a.res | 0)] : null });
 }
-function dsAmmo(w, a, wname) { /* painel da arma: ícone, nome, pente/reserva, pente em gomos e aviso de recarga */
-  const pap = /_pap$/.test(G.cur || '') || !!w?.pap, top = `<div class="dsw"><span class="wn${pap ? ' pap' : ''}">${esc(wname)}</span><span class="wi">${dsIcon(G.cur)}</span></div>`;
+function dsArmor(ar = me.armor, hm = me.helmet) { /* colete (e capacete) embaixo da vida (w3: ou o do jogador assistido) */
+  const a = Math.max(0, ar | 0);
+  return `<div class="dsar${a ? '' : ' zero'}">${DS_SHIELD(hm)}<div class="ab"><i style="transform:scaleX(${(Math.min(100, a) / 100).toFixed(2)})"></i></div><b>${a}</b></div>`;
+}
+function dsAmmo(w, a, wname, id = G.cur, outro = false) { /* painel da arma: ícone, nome, pente/reserva, pente em gomos e aviso de recarga (w3 outro: a do jogador assistido, sem avisos; reserva < 0 = não se sabe) */
+  const pap = /_pap$/.test(id || '') || !!w?.pap, top = `<div class="dsw"><span class="wn${pap ? ' pap' : ''}">${esc(wname)}</span><span class="wi">${dsIcon(id)}</span></div>`;
   let cnt = '', mb = '', st = '', hint = '';
-  if (G.cur === 'dmach') cnt = `<div class="dsc"><b class="mg">${Math.max(0, Math.ceil(ZC.dmEnd - now))}</b><span class="rs">s</span></div>`;
+  if (id === 'dmach') { if (!outro) cnt = `<div class="dsc"><b class="mg">${Math.max(0, Math.ceil(ZC.dmEnd - now))}</b><span class="rs">s</span></div>`; }
   else if (a) {
-    const cap = Math.max(1, a.mag, w?.mag ? wMag(G.cur) : a.mag), f = a.mag / cap;
-    cnt = `<div class="dsc">${akOn() ? `<b class="ak">${akPL(a)}</b>` : ''}<b class="mg">${a.mag}</b><span class="sl"></span><span class="rs">${a.res}</span></div>`;
+    const cap = Math.max(1, a.mag, w?.mag ? (outro ? w.mag : wMag(id)) : a.mag), f = a.mag / cap;
+    cnt = `<div class="dsc">${!outro && akOn() ? `<b class="ak">${akPL(a)}</b>` : ''}<b class="mg">${a.mag}</b>${a.res >= 0 ? `<span class="sl"></span><span class="rs">${a.res}</span>` : ''}</div>`;
     mb = cap <= 40 ? `<div class="dsmb">${'<i></i>'.repeat(a.mag)}${'<i class="o"></i>'.repeat(cap - a.mag)}</div>` : `<div class="dsmb bar"><i style="transform:scaleX(${f.toFixed(2)})"></i></div>`;
-    if (!G.reloadEnd && !G.reload) { if (a.mag === 0) { st = 'em'; hint = a.res > 0 ? `RECARREGUE <span class="kc">${esc(kN('reload'))}</span>` : 'SEM MUNIÇÃO'; } else if (f <= .25 && w?.slot !== 'knife') { st = 'lo'; hint = a.res > 0 ? `POUCA MUNIÇÃO <span class="kc">${esc(kN('reload'))}</span>` : 'POUCA MUNIÇÃO'; } }
-  } else if (w?.slot === 'nade') cnt = `<div class="dsc"><b class="mg">${G.inv[G.cur] || 0}</b></div>`;
+    if (!outro && !G.reloadEnd && !G.reload) { if (a.mag === 0) { st = 'em'; hint = a.res > 0 ? `RECARREGUE <span class="kc">${esc(kN('reload'))}</span>` : 'SEM MUNIÇÃO'; } else if (f <= .25 && w?.slot !== 'knife') { st = 'lo'; hint = a.res > 0 ? `POUCA MUNIÇÃO <span class="kc">${esc(kN('reload'))}</span>` : 'POUCA MUNIÇÃO'; } }
+  } else if (w?.slot === 'nade' && !outro) cnt = `<div class="dsc"><b class="mg">${G.inv[G.cur] || 0}</b></div>`;
   dsClass($('#ammo'), 'ammo', st);
   return top + cnt + mb + (hint ? `<div class="dsrl">${hint}</div>` : '');
 }
@@ -35037,11 +35059,16 @@ function updateHud(dt) {
     hpBar(ZM ? (C.players.get(C.myId)?.mh || 100) : 100, ZM && ZC.hpS != null ? ZC.hpS : me.hp);
     const a = G.ammo[G.cur];
     const wname = G.cur === 'knife' && ZC.bowie ? 'Faca Bowie' : (w?.name || '');
-    setHTML('ammo', dsAmmo(w, a, wname));
+    setHTML('ammo', dsAmmo(w, a, wname)); amEnvia(a);
     const k4 = a => BIND.cur[a]?.[0] ? kN(a) : kN('nades'), n4 = kN('nades'); /* Controles: a tecla de cada ficha (a granada com tecla própria mostra a dela) */
     const sl = [[kN('slot1'), G.inv.primary], [kN('slot2'), G.inv.secondary], [kN('slot5'), G.inv.third], ['', hasW('dmach') ? 'dmach' : null], [kN('slot3'), 'knife'], [k4('he'), G.inv.he ? 'he' : null], [n4, G.inv.semtex ? 'semtex' : null], [k4('smoke'), G.inv.smoke ? 'smoke' : null], [k4('flash'), G.inv.flash ? 'flash' : null], [k4('molotov'), G.inv.molotov ? 'molotov' : null], [k4('molotov'), G.inv.inc ? 'inc' : null], [k4('decoy'), G.inv.decoy ? 'decoy' : null], [n4, G.inv.monkey ? 'monkey' : null], [n4, G.inv.clay ? 'clay' : null]].filter(s => s[1]);
     setHTML('slots', dsSlots(sl, ZM));
-  } else { setHTML('hp', ''); setHTML('ammo', ''); setHTML('slots', ''); hpBar(0); }
+  } else { // w3: assistindo alguém: a vida, o colete e a munição dele (a munição vem do host no 'state': am = [pente, reserva, arma])
+    const q = inGame && C.spec && R.get(C.spec)?.alive ? C.players.get(C.spec) : null, rw = q && R.get(C.spec).w, aw = rw && W[rw], am = q?.am && q.am[2] === rw ? q.am : null;
+    if (q) { hpBar(ZM ? q.mh || 100 : 100, q.hp, q); setHTML('hp', ZM ? '' : dsArmor(q.ar, q.hm)); setHTML('ammo', aw ? dsAmmo(aw, am && aw.slot !== 'knife' && aw.slot !== 'nade' ? { mag: am[0], res: am[1] } : null, aw.name || '', rw, true) : ''); }
+    else { setHTML('hp', ''); setHTML('ammo', ''); hpBar(0); }
+    setHTML('slots', '');
+  }
   setHTML('money', st.mode === 'rounds' && C.phase !== 'warmup' ? '$' + me.money : '');
   // recarga
   const rl = $('#reload'); rl.classList.toggle('hidden', !G.reloadEnd || !me.alive);
@@ -35583,8 +35610,20 @@ function drawPlanta(cv, id) { // planta do mapa vista de cima, na hora de montar
   const sa = M.spawns || [], sb = M.spawnsB || sa.map(([x, z]) => [-x, -z]);
   for (const [lst, c] of [[sa, TEAMC.t], [sb, M.bomb ? TEAMC.ct : TEAMC.t]]) { g.fillStyle = c; for (const [x, z] of lst) { g.beginPath(); g.arc(X(x), Z(z), Math.max(2, .7 * S), 0, 7); g.fill(); } }
   g.textAlign = 'center'; g.textBaseline = 'middle';
-  if (M.areas) { g.font = '600 10px Rajdhani,sans-serif'; g.fillStyle = 'rgba(255,255,255,.75)'; const done = new Set(); for (const a of M.areas) { if (done.has(a[0]) || /^Bomb /.test(a[0])) continue; done.add(a[0]); g.fillText(a[0], X((a[1] + a[2]) / 2), Z((a[3] + a[4]) / 2)); } }
-  g.font = '800 18px Rajdhani,sans-serif'; for (const [k, r] of Object.entries(M.sites || {})) { g.fillStyle = '#ff6a5a'; g.fillText(k, X((r[0] + r[1]) / 2), Z((r[2] + r[3]) / 2)); }
+  // w3: rótulos sem se encostar (na Duna "Túnel de baixo" caía em cima de "Túnel de cima" e "Portas do B" em cima de "Meio da Defesa"):
+  // as letras dos bombs reservam o lugar delas; cada nome procura, dentro da área dele (com um pouco de folga), o ponto livre mais
+  // perto do meio; sem lugar livre, o nome fica de fora (melhor que um borrão de dois nomes)
+  const ocup = [], caixa = (t, x, y, h) => { const w = g.measureText(t).width + 4; return { x0: x - w / 2, x1: x + w / 2, y0: y - h / 2 - 2, y1: y + h / 2 + 2, t }; };
+  const livre = b => b.x0 >= 0 && b.y0 >= 0 && b.x1 <= cv.width && b.y1 <= cv.height && !ocup.some(o => b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0);
+  g.font = '800 18px Rajdhani,sans-serif'; const letras = Object.entries(M.sites || {}).map(([k, r]) => { const x = X((r[0] + r[1]) / 2), y = Z((r[2] + r[3]) / 2); ocup.push(caixa(k, x, y, 16)); return [k, x, y]; });
+  for (const [x, z] of [...sa, ...sb]) { const r = Math.max(2, .7 * S) + 1; ocup.push({ x0: X(x) - r, x1: X(x) + r, y0: Z(z) - r, y1: Z(z) + r }); } // os pontos de nascer também ficam à vista
+  if (M.areas) { g.font = '600 10px Rajdhani,sans-serif'; g.fillStyle = 'rgba(255,255,255,.75)'; const done = new Set(); for (const a of M.areas) { if (done.has(a[0]) || /^Bomb /.test(a[0])) continue; done.add(a[0]);
+    const cx = X((a[1] + a[2]) / 2), cy = Z((a[3] + a[4]) / 2), hw = Math.abs(X(a[2]) - X(a[1])) / 2 + 4, hh = Math.abs(Z(a[4]) - Z(a[3])) / 2 + 6, sx = Math.max(2, hw / 12), sy = Math.max(2, hh / 12), cand = [];
+    for (let dy = -hh; dy <= hh + 1e-6; dy += sy) for (let dx = -hw; dx <= hw + 1e-6; dx += sx) cand.push([dx, dy]);
+    cand.sort((p, q) => p[0] * p[0] + 4 * p[1] * p[1] - q[0] * q[0] - 4 * q[1] * q[1]);
+    for (const [dx, dy] of cand) { const b = caixa(a[0], cx + dx, cy + dy, 10); if (livre(b)) { ocup.push(b); g.fillText(a[0], cx + dx, cy + dy); break; } } } }
+  g.font = '800 18px Rajdhani,sans-serif'; for (const [k, x, y] of letras) { g.fillStyle = '#ff6a5a'; g.fillText(k, x, y); }
+  cv._rotulos = ocup.filter(b => b.t); // (testes: caixas dos nomes desenhados)
 }
 // ---------- escolha da partida: um componente só (aba Jogar e lobby pelo "Trocar", menu de pausa do host) ----------
 const mxHex = c => '#' + (c >>> 0).toString(16).padStart(6, '0');
@@ -35616,7 +35655,7 @@ function matchForm(el, st0, onChange) {
       ? row('Dificuldade', 'zdiff', ZDIFF.map((d, i) => [i, d.name])) + `<div class="zdesc"><b>${ZDIFF[st.zdiff].name}:</b> ${ZDIFF[st.zdiff].desc}</div>`
       : (st.mode === 'rounds'
         ? row('Formato', 'wing', [[0, 'Competitivo'], [1, 'Wingman 2x2', 'Meio mapa, o bomb alterna']]) + row('Rodadas p/ vencer', 'rounds', ROUNDS.map(n => [n, n])) + row('Fogo amigo', 'ff', [[1, 'Ligado'], [0, 'Desligado']])
-        : row('Variante', 'dmv', DMV_N.map((t, i) => [i, t])) + row('Abates p/ vencer', 'frags', FRAGS.map(n => [n, n])))
+        : row('Variante', 'dmv', DMV_N.map((t, i) => [i, t])) + (+st.dmv === 4 || +st.dmv === 2 ? '' : row('Abates p/ vencer', 'frags', FRAGS.map(n => [n, n])))) // w3: o Treino não acaba e a Corrida armada acaba nos níveis: sem "Abates p/ vencer"
         + row('Bots', 'bots', [0, 1, 2, 3, 4, 5, 6, 7].map(n => [n, n])) + row('Nível dos bots', 'diff', [[0, 'Fácil'], [1, 'Normal'], [2, 'Difícil']]);
     el.innerHTML = `<div class="mx m-${st.mode}">
       <div class="mxSec"><div class="mxL">Modo</div><div class="mxModes">${MX_MODES.map(([k, t, d]) => `<button type="button" data-mode="${k}"${st.mode === k ? ' class="on"' : ''}><span class="mxI">${MICON[k]}</span><b>${t}</b><small>${d}</small></button>`).join('')}</div></div>
@@ -35645,7 +35684,7 @@ function mxResumo(st) {
   st = st || {}; const md = ['dm', 'rounds', 'zombies'].includes(st.mode) ? st.mode : 'rounds', z = md === 'zombies', id = z ? (st.zmap && MAPS[st.zmap] ? st.zmap : st.map) : st.map, m = MAPS[id] || null, ch = [];
   if (z) ch.push('Dificuldade ' + (ZDIFF[clamp(st.zdiff | 0, 0, ZDIFF.length - 1)]?.name || ''), 'Até 4 jogadores');
   else {
-    if (md === 'dm') ch.push(DMV_N[st.dmv | 0] || DMV_N[0], (+st.frags || 20) + ' abates');
+    if (md === 'dm') ch.push(DMV_N[st.dmv | 0] || DMV_N[0], (st.dmv | 0) === 4 ? 'Sem fim' : (st.dmv | 0) === 2 ? GG.length + ' níveis' : (+st.frags || 20) + ' abates');
     else ch.push(st.wing ? 'Wingman 2x2' : 'Competitivo', (+st.rounds || 8) + ' rodadas', +st.ff === 0 ? 'Sem fogo amigo' : 'Fogo amigo');
     ch.push((st.bots | 0) ? `${st.bots | 0} ${(st.bots | 0) === 1 ? 'bot' : 'bots'} · ${['Fácil', 'Normal', 'Difícil'][clamp(st.diff ?? 1, 0, 2)]}` : 'Sem bots');
   }
@@ -38206,7 +38245,7 @@ requestAnimationFrame(frame);
 // ganchos de depuração (usados nos testes automáticos); só em desenvolvimento (DEBUG), nunca no site publicado
 if (DEBUG) queueMicrotask(() => { if (window.__T) Object.assign(window.__T, { DS, dsIntroStart, dsIntroEnd, dsEndScreen, dsMedal, dsLevelUp, dsMvp, warmMsg, centerMsg, feedAdd, showHitmarker, toast }); }); /* DS */
 if (DEBUG) window.__T = { get NOW() { return now; }, FPA, attOn, vxExport, vxbExport, VXB, VX, VXZ, vxzArma, vxzAlvos, vxzNucleo, vxzHash, VMC, THREE, FPW, fpw, akAnim, akPassada, showPause, attPartsProc, skinSwatch, MARKS, startFire, startSmoke, startDecoy, nades, losClear, srvHE, V3, srvEndRound, srvStartRound, srvKill, setTeam, srvTarget, botBuy, addMark, sendMark, srvState, decoys, openBuy, flashBang, spawnNade, srvDamage, srvHandle, fires, smokes, startHost, S, C, me, G, R, NET, W, MAPS, COL: () => COL, get NAV() { return NAV; }, nearestNode, segClear, footFree, onMsg, srvOnData, srvDrop, LB, PROF, sendToHost, buildMap, navPath, trace, camera, shoot, equip, knifeAttack, throwNade, srvBuy, srvStartMatch, broadcast,
-  CFG, applyQuality, renderer, Z, ZC, get ZD() { return ZD; }, FF, startReload, vmCam, vmRoot, thQ, THC, thPump, grantAllSkins, PROF, openBuy, closeBuy, KG, HAND3D, KANIM, ARMS, GRIP, FRAME, FPK, FPW, FPC, FPM, FPV, FPKNIFE, gunModel, get vmGun() { return vmGun; }, srvZUse, srvZHold, zHit, zStartRound, zSpawnOne, zCount, zHp, zHurt, zCands, keys, zUse, zInteract, spawnNade, zKill, zDrop, zEndRound,
+  CFG, drawPlanta, remNormal, applyQuality, renderer, Z, ZC, get ZD() { return ZD; }, FF, startReload, vmCam, vmRoot, thQ, THC, thPump, grantAllSkins, PROF, openBuy, closeBuy, KG, HAND3D, KANIM, ARMS, GRIP, FRAME, FPK, FPW, FPC, FPM, FPV, FPKNIFE, gunModel, get vmGun() { return vmGun; }, srvZUse, srvZHold, zHit, zStartRound, zSpawnOne, zCount, zHp, zHurt, zCands, keys, zUse, zInteract, spawnNade, zKill, zDrop, zEndRound,
   sim(sec, dt = 1 / 60) { window.__simLock = true; if (window.__simNow) now = window.__simNow; for (let t = 0; t < sec; t += dt) { now += dt; tick(dt); } window.__simNow = now; } };
 if (DEBUG) Object.assign(window.__T, { remoteGunTpl, RGUN, VX2, VX3L, zBoxShow, arma3, setRemoteGun, getRemote, AR, arsenalUI, ATT, ARVX, arVox, arSnap, arModel: () => ARV, BIND, BIND_A, bindPoe, bindTira, bindPadrao, bindConflito, bindLoad, bHeld, kN, inputDown, inputUp, ctlUI, lostConnection, sairSala, MSQ, NET_: () => NET }); // testes (pendências de proporção, 3ª pessoa e Arsenal)
 if (DEBUG) Object.assign(window.__T, { c4Maos, maoBuild, vmScene, MAO, fpIK }); // E3: testes das mãos únicas
