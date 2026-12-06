@@ -32,6 +32,7 @@ export async function abrirJogo({ bloquearPeer = true, console: log = false } = 
 export async function criarSala(page, { mode = 'zombies', map = mode === 'zombies' ? 'sanatorio' : 'arena', bots = 0, zdiff = 1 } = {}) {
   await page.click('#btnHost'); // abre o lobby; modo, mapa e opções se escolhem lá; "Começar partida" inicia de fato
   await page.waitForSelector('#lbGo', { timeout: 60000 });
+  await page.click('#lbEdit'); // "Trocar" no cartão da partida abre o formulário (modo, mapa e opções) ao lado
   await page.click(`#lbForm [data-mode="${mode}"]`);
   await page.click(`#lbForm [data-map="${map}"]`);
   if (mode === 'zombies') await page.click(`#lbForm [data-k="zdiff"][data-v="${zdiff}"]`);
