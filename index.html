@@ -20860,8 +20860,10 @@ function fpBuild(id, ud, gun, dono = vmGun) { // dono: quem recebe os voxels das
     if (P.view !== 'pistol' && hl) {
       const L0 = new V3().setFromMatrixPosition(hl.matrixWorld).applyMatrix4(Ai), mc = mp.map(p => p.multiplyScalar(s)), dep = .09 * FPG * P.hr;
       const bottom = (c, z, lim) => { let y = 1e9; for (const p of c) if (Math.abs(p.z - z) < .015 * P.hr && p.y > lim && p.y < y) y = p.y; return y; };
-      const zT = D.lhZ != null ? D.lhZ * s : Math.min(L0.z, tips.muzzle.z * s * (D.lhf || .62)), yp = bottom(pc, L0.z, ptips.muzzle.y - dep), ym = D.syn ? fpSynFundo(D, Mi, s, zT, tips.muzzle.y * s - dep) : bottom(mc, zT, tips.muzzle.y * s - dep);
-      if (yp < 1e8 && ym < 1e8) lh = { hl, L0, d: new V3(0, ym - yp, zT - L0.z) };
+      const zT = Math.min(D.lhZ != null ? D.lhZ * s : Math.min(L0.z, tips.muzzle.z * s * (D.lhf || .62)), FPLH.zMax * FPG * P.hr), yp = bottom(pc, L0.z, ptips.muzzle.y - dep), ym = D.syn ? fpSynFundo(D, Mi, s, zT, tips.muzzle.y * s - dep) : bottom(mc, zT, tips.muzzle.y * s - dep);
+      const borda = (c, z, lim, sg) => { let x = -1e9; for (const p of c) if (Math.abs(p.z - z) < .015 * P.hr && p.y > lim && p.x * sg > x) x = p.x * sg; return x * sg; }; /* m1: lado do guarda-mão em que a mão fica */
+      let dx = 0; { let cx = 0, n = 0; for (const p of pc) if (Math.abs(p.z - L0.z) < .015 * P.hr) { cx += p.x; n++; } const sg = n && L0.x < cx / n ? -1 : 1, bp = borda(pc, L0.z, ptips.muzzle.y - dep, sg), bm = borda(mc, zT, tips.muzzle.y * s - dep, sg), lim = FPLH.dx * FPG * P.hr; if (Math.abs(bp) < 1e8 && Math.abs(bm) < 1e8) dx = clamp(bm - bp, -lim, lim); dx -= sg * FPLH.ox * FPG * P.hr; }
+      if (yp < 1e8 && ym < 1e8) lh = { hl, L0, d: new V3(dx, ym - yp - FPLH.dy * FPG * P.hr, zT - L0.z) };
     }
     if (F2) follow.push(F2);
     if (W[id]?.sil) { // M4A1-S: o modelo baixado é o da M4 sem nada no cano; o silenciador entra na boca e a boca (clarão, traçante) vai para a ponta dele
@@ -21102,7 +21104,7 @@ function fpAtt(id, ud, F, X) {
     ud.fab = null; ud.fabLens = null;
   }
   // mão esquerda na empunhadura (alvo do IK)
-  if (udA.lhAtt && lh && udA.lh && F.ik) {
+  if (udA.lhAtt && lh && udA.lh && F.ik && !pis) { /* m1: pistola (pacote da pistola: M1911, Five-seven, Python, C96, B23R) fica com a mão esquerda em concha embaixo da direita; levada à empunhadura sob a armação ela subia por cima da frente do ferrolho com o antebraço enorme no meio da tela */
     const dA = udA.lh.clone().applyMatrix4(G2A).sub(lh.clone().applyMatrix4(G2A)), K = F.ik;
     if (K.d) K.d.add(dA); else { K.hl = hl; K.L0 = new V3().setFromMatrixPosition(hl.matrixWorld).applyMatrix4(Ai); K.d = dA; }
     F.lhAtt = 1;
@@ -21332,7 +21334,7 @@ const _lz = { a: new V3(), b: new V3(), c: new V3() };
 function fpLaser(F) {
   if (F.lz === undefined) { F.lz = null; F.root.traverse(o => { if (o.isLine && o.userData.laser) F.lz = o; }); if (!F.lz) return; const p = F.lz.geometry.attributes.position; F.lzL = _lz.a.fromBufferAttribute(p, 1).sub(_lz.b.fromBufferAttribute(p, 0)).length(); }
   const L = F.lz, p = L.geometry.attributes.position; L.updateWorldMatrix(true, false); vmCam.updateMatrixWorld();
-  const e = _lz.a.fromBufferAttribute(p, 0), t = L.worldToLocal(vmCam.localToWorld(_lz.b.set(0, 0, -8)));
+  const pe = vmCam.projectionMatrix.elements, e = _lz.a.fromBufferAttribute(p, 0), t = L.worldToLocal(vmCam.localToWorld(_lz.b.set(8 * pe[8] / pe[0], 8 * pe[9] / pe[5], -8))); /* w2: o ponto que cai no meio da tela (a projeção da vmCam desliza na tela larga/estreita, vmAspecto): o feixe ia parar acima da retícula */
   t.sub(e).normalize().multiplyScalar(F.lzL).add(e); p.setXYZ(1, t.x, t.y, t.z); p.needsUpdate = true;
 }
 // Fuzis, snipers, escopetas e metralhadoras com braços prontos: o gunAnim (das armas feitas no código) não roda nelas, então a recarga
@@ -21952,6 +21954,11 @@ if (DEBUG) { const ganchos = () => window.__T ? Object.assign(window.__T, { AN, 
 // magZ: carregador do próprio pacote (AK-47) estacionado mais perto do olho que isso (m), fora da arma e da mão, não aparece (o pacote
 // guarda o carregador novo/velho em pontos que só ficavam fora da tela na câmera dele). Fora da recarga o carregador fica preso ao encaixe
 // (no saque o osso dele não acompanha a arma: a caixa da M249 aparecia solta no canto da tela).
+// m1: mão esquerda dos fuzis/SMGs/escopetas no modelo baixado: a mão do pacote segura o guarda-mão largo da arma dele; no modelo ela ficava
+// solta do lado (6 cm à esquerda do guarda-mão fino da Commando, dedos para cima no ar) e, nas compridas, esticada até perto da boca do
+// cano com o braço inteiro atravessando a tela. dx: até quanto a mão anda de lado para manter a mesma folga até a lateral do guarda-mão
+// (m reais); zMax: até onde ela vai à frente do gatilho (m reais); dy: quanto mais baixo que a folga do pacote (m reais: a palma embaixo)
+const FPLH = { dx: .06, zMax: .3, dy: .02, ox: .015, sh: [.16, -.16, -.06] };
 const FPIK = { clipMao: [-.07, -.03, -.03], solta: [.04, .08], magZ: -.3, magMao: .12, magNoLugar: .04, maoTela: -.9 }; // magMao, magNoLugar: m do jogo (na mão / encaixado); maoTela: y da mão na tela (-1 = borda de baixo)
 const _ik = { G: new THREE.Matrix4(), Gi: new THREE.Matrix4(), h: new V3(), t: new V3(), dl: new V3(), s: new V3(), e: new V3(), w: new V3(), u: new V3(), n: new V3(), q: new THREE.Quaternion(), pq: new THREE.Quaternion(), bq: new THREE.Quaternion(), a: new V3(), b: new V3(), c: new V3() };
 function fpRot(bone, from, to) { // gira o osso (no mundo) levando a direção from para to
@@ -22010,8 +22017,9 @@ function fpIK(F) {
   }
   if (K.mdw && !K.pushL) K.pushL = K.mdw.clone(); // D21: o carregador fora da arma vai com a mão desviada
   const ka = smooth(Math.min(1, (G.ads || 0) * ADS.adi)), Ao = F.ombro || F.P.ombro || ADS.ombro; // mirando: ombros mais para fora e para baixo (os antebraços não sobem na frente da arma); adi: os ombros vão na frente da arma (entrando e saindo da mira), senão no meio do caminho a arma já subiu e os antebraços ainda não desceram (o braço cobria até +1,7% da tela a mais que no quadril e na mira)
-  if (K.sh[0] || K.sh[1] || K.sh[2] || ka) for (const a of K.arms) { // ombros para fora/baixo/trás (no espaço da câmera)
-    I.c.setFromMatrixPosition(a.cl.matrixWorld).add(I.a.set((K.sh[0] + Ao[0] * ka) * a.sd, K.sh[1] + Ao[1] * ka, K.sh[2] + Ao[2] * ka));
+  if (K.sh[0] || K.sh[1] || K.sh[2] || ka || FPLH.sh[0] || FPLH.sh[1]) for (const a of K.arms) { // ombros para fora/baixo/trás (no espaço da câmera)
+    const xL = a.sd < 0 && F.P.view !== 'pistol' && !F.mao ? FPLH.sh : null; /* m1: ombro esquerdo dos fuzis mais para fora e para baixo: o braço curto do pacote puxava o ombro para o meio da tela (antebraço enorme embaixo, no meio); agora o antebraço vem de baixo à esquerda */
+    I.c.setFromMatrixPosition(a.cl.matrixWorld).add(I.a.set((K.sh[0] + (xL ? xL[0] * (1 - ka) : 0) + Ao[0] * ka) * a.sd, K.sh[1] + (xL ? xL[1] * (1 - ka) : 0) + Ao[1] * ka, K.sh[2] + (xL ? xL[2] * (1 - ka) : 0) + Ao[2] * ka));
     a.cl.position.copy(a.cl.parent.worldToLocal(I.c)); a.cl.updateMatrixWorld(true);
   }
   for (const a of K.arms) { // braço esticado no limite parece duro: o ombro chega mais perto até sobrar folga (cotovelo dobrado)
@@ -23330,10 +23338,11 @@ function updateViewmodel(dt) {
 }
 // Proporção da tela: a arma em 1ª pessoa tem o enquadramento do 16:9 em qualquer tela. Mais estreita (4:3, 16:10, celular): o ângulo
 // horizontal da vmCam fica o do 16:9 (a arma não escorrega para a direita/fora) e a imagem desce até a borda de baixo do 16:9 bater na
-// da tela; mais larga (21:9): a vertical fica e a imagem vai para o lado (desvio da lente, xa = onde a arma fica no 16:9). Mirando, os
+// da tela; mais larga (21:9): o ângulo horizontal também fica o do 16:9 (a vertical fecha: é o 16:9 cortado em cima, com a borda de baixo
+// dele na da tela, a arma no canto de baixo à direita e sem o resto dos braços que a tela larga mostrava nos lados). Mirando, os
 // desvios somem com a mira (a mira continua no centro: a vmCam não gira, só a projeção desliza). Celular em pé: a vertical abre no
 // máximo cap vezes (senão a arma ficava minúscula no canto) e o 16:9, mais largo que a tela, encosta a borda direita na dela.
-const VMASP = { r: 16 / 9, fov: 62, xa: .45, cap: 2.4, a: 0 };
+const VMASP = { r: 16 / 9, fov: 62, cap: 2.4, a: 0 };
 function vmAspecto(ak) {
   const a = innerWidth / innerHeight, R = VMASP.r, k = 1 - clamp(ak || 0, 0, 1);
   const f = a < R ? Math.min(R / a, VMASP.cap) : R / a, q = R / (a * f); /* w2: mais larga que 16:9: o ângulo horizontal fica o do 16:9 (a vertical fecha e a borda de baixo do 16:9 encosta na da tela). Antes a tela larga abria para os lados e mostrava o resto dos braços (o corte da manga e o braço esquerdo gigante) */ // f: quanto a vertical abre; q > 1: o 16:9 ficou mais largo que a tela (celular em pé, com o teto cap)
@@ -35399,14 +35408,36 @@ function arVox(w, f, list = []) {
   try { h = fpBuild(w, ud, new THREE.Group(), ARVX); } catch (e) { console.warn('arVox', e); return null; } finally { ATT_PV = ap; SKIN_PV = sp; }
   if (!h) return 'espera';
   const F = ud.fps2; F.mixer.stopAllAction();
+  { const ia = F.clips.idle && F.mixer.clipAction(F.clips.idle); if (ia) { ia.reset().play(); F.mixer.update(0); ia.paused = true; F.root.updateMatrixWorld(true); } } /* ar3: parar a animação devolve os ossos à pose de repouso do arquivo (o osso do corpo da arma gira: a pistola, a M4 e outras apareciam de frente, com o cano para a câmera, e as âncoras dos encaixes ficavam no ar); a prévia fica na pose parada, a mesma do aq e das âncoras */
   { const m2 = F.P.mag2 && fpBone(F.root, F.P.mag2); if (m2 && fpBone(F.root, F.P.mag) !== m2) { m2.scale.setScalar(1e-4); F.root.updateMatrixWorld(true); } } /* ar2: o carregador novo da recarga (AK: Pmag2) ficava solto ao lado da arma na prévia (no jogo o fpMagProprio o esconde a cada quadro) */
   F.root.traverse(o => { if (o.isMesh && (o.name === 'voxBraco' || fpArm(o) || o.material?.name === '12ge')) o.visible = false; });
-  g = new THREE.Group(); g.quaternion.copy(F.aq); g.add(h); g.updateMatrixWorld(true);
-  const gi = g.matrixWorld.clone().invert(), L = v => v.applyMatrix4(gi), hr = fpBone(F.root, 'Hand_R'), hl = fpBone(F.root, 'Hand_L');
-  g.userData = { arVox: 1, muzzle: L(new V3().setFromMatrixPosition(F.mz.matrixWorld)), sight: L(F.sl.clone().applyMatrix4(F.body.matrixWorld)),
-    rh: hr ? L(new V3().setFromMatrixPosition(hr.matrixWorld)) : null, lh: hl ? L(new V3().setFromMatrixPosition(hl.matrixWorld)) : null };
+  g = new THREE.Group(); const gq = new THREE.Group(); gq.quaternion.copy(F.aq); gq.add(h); g.add(gq); g.updateMatrixWorld(true); /* ar3: o giro do aq num grupo de dentro: o espaço do g é o da arma reta (cano para -z, topo +y), o mesmo da caixa e das âncoras (antes as âncoras ficavam no espaço da tela de antes do giro: na pistola, girada ~17°, os pontos caíam fora das peças) */
+  const ms = new THREE.Matrix4().multiplyMatrices(F.body.matrixWorld, F.C), T = new V3().setFromMatrixPosition(ms), mz = new V3().setFromMatrixPosition(F.mz.matrixWorld);
+  g.userData = { arVox: 1, muzzle: mz, sight: F.sl.clone().applyMatrix4(F.body.matrixWorld), anc: arVoxAnc(g, T, mz, F.P.view === 'pistol') };
   ARVX.cache.set(k, g); for (const [kk, x] of ARVX.cache) { if (ARVX.cache.size <= ARVX.max) break; if (!x.parent) ARVX.cache.delete(kk); }
   return g;
+}
+// ar3: âncoras dos encaixes na arma da mão, medidas nos pontos das peças que aparecem (espaço do g: cano para -z, topo +y; T = gatilho).
+// O osso da mão esquerda não serve: na prévia o IK não roda e, nos modelos baixados, ele fica no guarda-mão da arma do pacote.
+// Frações do comprimento (L) da arma: AR3.longa / AR3.pistola = [z de cada encaixe a partir do gatilho (- para a boca)]; sob o cano e laser em
+// fração do gatilho até a boca (Lb).
+const AR3 = { longa: { under: -.38, laser: -.48, optic: -.1, mag: [-.24, -.03], grip: [.02, .13] }, pistola: { under: -.55, laser: -.35, optic: .04, grip: [.06, .4] } }; // under/laser: fração do gatilho até a boca (a coronha e o supressor não contam)
+function arVoxAnc(g, T, mz, pis) {
+  const P = [], v = new V3(), b = new THREE.Box3(), K = pis ? AR3.pistola : AR3.longa; g.updateMatrixWorld(true);
+  g.traverse(o => { if (!o.isMesh || !o.geometry?.attributes.position) return; for (let p = o; p; p = p.parent) if (!p.visible) return; const m = o.material; if (m?.transparent || m?.isMeshBasicMaterial || Array.isArray(m)) return;
+    const a = o.geometry.attributes.position, st = Math.max(1, Math.ceil(a.count / 4000)); for (let i = 0; i < a.count; i += st) { v.fromBufferAttribute(a, i); if (o.isSkinnedMesh) o.applyBoneTransform(i, v); v.applyMatrix4(o.matrixWorld); P.push(v.x, v.y, v.z); b.expandByPoint(v); } });
+  if (!P.length) return null;
+  const L = b.max.z - b.min.z, cx = T.x, at = z => T.z + z * L, faixa = (z0, z1, f) => { for (let i = 0; i < P.length; i += 3) if (P[i + 2] >= Math.min(z0, z1) && P[i + 2] <= Math.max(z0, z1)) f(P[i], P[i + 1], P[i + 2]); };
+  const bordas = (z, ymin = -1e9, dz = .02 * L) => { let y0 = 1e9, y1 = -1e9; faixa(z - dz, z + dz, (x, y) => { if (y < ymin) return; y0 = Math.min(y0, y); y1 = Math.max(y1, y); }); return y0 < 1e8 ? [y0, y1] : [mz.y - .02, mz.y + .02]; };
+  const Lb = Math.max(T.z - mz.z, .1 * L), zU = T.z + K.under * Lb, zL = T.z + K.laser * Lb, zO = pis ? Math.min(at(K.optic), b.max.z - .04 * L) : at(K.optic);
+  const yc = pis ? -1e9 : T.y - .02 * L, [u0] = bordas(zU, yc), [l0, l1] = bordas(zL, yc), /* fuzil: o carregador embaixo do guarda-mão não conta */ [, o1] = bordas(zO);
+  let gy = 0, gz = 0, gn = 0, gmin = 1e9, gzm = T.z; faixa(at(K.grip[0]), at(K.grip[1]), (x, y, z) => { if (y < T.y - .03 * L) { gy += y; gz += z; gn++; if (y < gmin) { gmin = y; gzm = z; } } });
+  const grip = gn ? new V3(cx, gy / gn, gz / gn) : new V3(cx, T.y - .06 * L, at(.08));
+  let mag; if (pis) mag = new V3(cx, gmin < 1e8 ? gmin + .04 * L : grip.y - .04 * L, gmin < 1e8 ? gzm : grip.z);
+  else { let m0 = 1e9, mzz = at(-.12); faixa(at(K.mag[0]), at(K.mag[1]), (x, y, z) => { if (y < m0) { m0 = y; mzz = z; } }); mag = m0 < 1e8 && m0 < T.y - .08 * L ? new V3(cx, m0 + .3 * (T.y - m0), mzz) : new V3(cx, bordas(at(-.06))[0], at(-.06)); } /* sem carregador embaixo (escopeta de cano duplo): no fundo da caixa, à frente do gatilho */
+  let sy = 0, sn = 0; faixa(b.max.z - .06 * L, b.max.z, (x, y) => { sy += y; sn++; });
+  return { muzzle: mz.clone(), barrel: new V3(cx, mz.y, mz.z + (pis ? .06 : .1) * L), optic: new V3(cx, o1, zO), stock: new V3(cx, sn ? sy / sn : T.y, b.max.z - .03 * L),
+    laser: new V3(cx, pis ? l0 : (l0 + l1) / 2, zL), under: new V3(cx, u0, zU), mag, rgrip: grip };
 }
 function arCaixa(g) { // só o que aparece (sem os braços escondidos, a lente e o feixe do laser)
   const b = new THREE.Box3(), bb = new THREE.Box3(); g.updateMatrixWorld(true);
@@ -35428,10 +35459,11 @@ function arModel() {
   }
   ARV.anc = att && attOK(w) ? arAnchors(g, box) : null;
   g.position.sub(box.getCenter(new V3())); ARV.pivot.add(g); ARV.gun = g; ARV.sz = box.getSize(new V3());
-  if (!att) ARV.rot = 0;
+  ARV.rot = 0; /* ar3: Acessórios também começa de lado (antes ela voltava girando da posição da aba Personalizar e as etiquetas, medidas de lado, apontavam para o vazio no meio do giro) */
   arFit(); arTags();
 }
 function arAnchors(g, box) { // onde cada encaixe fica na arma (espaço da arma)
+  if (g.userData.anc) return Object.fromEntries(Object.entries(g.userData.anc).map(([k, p]) => [k, p.clone()])); // ar3: arma da mão (arVoxAnc)
   const ud = g.userData, V = (x, y, z) => new V3(x, y, z), mz = ud.muzzle || V(0, 0, box.min.z), rh = ud.rh || V(0, box.min.y * .5, box.max.z * .3), lh = ud.lh || V(0, mz.y - .03, (rh.z + mz.z) / 2);
   let mag = V(0, box.min.y + .03, (rh.z + lh.z) / 2); if (ud.mag) mag = g.worldToLocal(ud.mag.getWorldPosition(new V3())).add(V(0, -.03, 0));
   return { muzzle: mz.clone(), barrel: V(0, mz.y, lh.z + (mz.z - lh.z) * .55), optic: ud.sight ? V(ud.sight.x, ud.sight.y, ud.sightR ?? ud.sight.z) : V(0, box.max.y, rh.z - .06), stock: V(0, rh.y + .04, box.max.z - .04), laser: V(lh.x, lh.y + .015, lh.z - .05), under: V(lh.x, lh.y - .015, lh.z), mag, rgrip: rh.clone() };
@@ -35451,13 +35483,15 @@ function arTags() { // etiquetas: encaixes de cima e de baixo, espalhadas sem se
   const rot = ARV.pivot.rotation.y; ARV.pivot.rotation.y = -Math.PI / 2 + .2; ARV.pivot.updateMatrixWorld(true);
   const W_ = ARV.cw, H = ARV.ch, left = $('#arSmith .arleft').offsetWidth + 40, tw0 = 158, th = 50, gap = 12, P = {};
   for (const s in ARV.anc) P[s] = arProj(ARV.anc[s]);
+  const gv = new V3().project(ARV.cam), gc = [(gv.x + 1) / 2 * W_, (1 - gv.y) / 2 * H];
   ARV.pivot.rotation.y = rot; ARV.pivot.updateMatrixWorld(true);
   const ys = Object.values(P).map(p => p[1]), y0 = Math.min(...ys), y1 = Math.max(...ys), eq = arAtts(AR.w), html = [];
   for (const [row, sl] of Object.entries(AR_ROWS)) {
     const y = row === 'top' ? Math.max(70, y0 - th - 80) : Math.min(H - th - 14, y1 + 70);
     const lft = row === 'top' && y < 215 ? Math.max(left, $('#arTitle').offsetWidth + 52, 480) : left; // não encosta no título nem nas abas
     const tw = Math.max(96, Math.min(tw0, (W_ - 16 - lft - gap * (sl.length - 1)) / sl.length)); // tela estreita: etiquetas mais finas para caber à direita do painel
-    const it = sl.map(s => ({ s, x: P[s][0] - tw / 2 + (row === 'top' ? -40 : 40) })).sort((a, b) => a.x - b.x);
+    const yr = row === 'top' ? y + th : y, raio = s => { const [px, py] = P[s], dy = py - gc[1], k = Math.abs(dy) > 8 ? (yr - gc[1]) / dy : 4; return gc[0] + (px - gc[0]) * (k > 0 ? Math.min(4, Math.max(.6, k)) : 1); }; // ar3: cada ponto vai para onde o raio do centro da arma passando por ele cruza a fileira (as linhas abrem em leque e não se cruzam)
+    const it = sl.map(s => ({ s, x: raio(s) - tw / 2 })).sort((a, b) => a.x - b.x);
     for (let i = 0; i < it.length; i++) it[i].x = Math.max(it[i].x, i ? it[i - 1].x + tw + gap : lft);
     for (let i = it.length - 1; i >= 0; i--) it[i].x = Math.min(it[i].x, i < it.length - 1 ? it[i + 1].x - tw - gap : W_ - tw - 16);
     for (let i = 0; i < it.length; i++) it[i].x = Math.max(it[i].x, i ? it[i - 1].x + tw + gap : lft); // nunca por cima do painel da esquerda
