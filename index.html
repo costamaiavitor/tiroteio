@@ -37050,7 +37050,7 @@ document.querySelectorAll('#menu .tabs button').forEach(b => b.onclick = () => {
 const getHostForm = () => ({ ...lastSt, ...load('lastSt', {}) }); // modo, mapa e opções agora se escolhem no lobby
 settingsForm($('#menuSettings'));
 $('#inName').value = CFG.name;
-$('#inName').oninput = () => { const i = $('#inName'); if (/[<>]/.test(i.value)) i.value = i.value.replace(/[<>]/g, ''); /* o campo mostra o nome que fica salvo */ CFG.name = i.value.slice(0, 16) || 'Jogador'; save('name', CFG.name); mpUI(); };
+$('#inName').oninput = () => { const i = $('#inName'); if (/[<>]/.test(i.value)) i.value = i.value.replace(/[<>]/g, ''); /* o campo mostra o nome que fica salvo */ CFG.name = i.value.trim().slice(0, 16) || 'Jogador'; /* só espaços: vale "Jogador" */ save('name', CFG.name); mpUI(); };
 $('#inName').onblur = () => { if (!$('#inName').value.trim()) $('#inName').value = CFG.name; }; /* campo apagado: volta ao nome salvo ("Jogador") */
 { const q = new URLSearchParams(location.search), sala = q.get('sala'), h = q.get('h'); if (sala) { $('#inCode').value = sala.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10); /* 10: link da sala só com convite */ NET.linkKey = h && /^[A-Z0-9]{10}$/.test(h) ? h : null; $('#joinStatus').textContent = 'Código preenchido pelo link — clique em Entrar'; } }
 $('#btnHost').disabled = $('#btnHostPriv').disabled = $('#btnJoin').disabled = false;
