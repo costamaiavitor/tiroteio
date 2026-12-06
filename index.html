@@ -25848,7 +25848,8 @@ function noCone(p, z, range, cosA) {
 const TAXA = { pos: [45, 70], shot: [25, 40], zhit: [60, 90], hit: [40, 60], hold: [15, 30], use: [10, 20], chat: [2, 5], skins: [1, 3], ping: [5, 10], nade: [5, 10], zclay: [5, 10], zfx: [5, 10], selfdmg: [5, 10], bomb: [10, 20], buy: [10, 20], suicide: [2, 4], '*': [20, 40] };
 function taxaOk(conn, t) {
   const k = Object.hasOwn(TAXA, t) ? t : '*', [r, B] = TAXA[k], tb = (conn.taxa ||= {}), pn = performance.now(), b = tb[k] || (tb[k] = { n: B, t: pn }); // tipo desconhecido cai no balde '*' (não cria um balde por nome inventado)
-  b.n = Math.min(B, b.n + (pn - b.t) / 1000 * r); b.t = pn; if (b.n < 1) { conn.excesso = (conn.excesso || 0) + 1; return false; } b.n--; if (conn.excesso) conn.excesso = Math.max(0, conn.excesso - .1); return true;
+  // QA onda 2: posição e ping (os fluxos contínuos) depois de um silêncio (o host travou e chegam de uma vez) valem o que coube no tempo, até 30 s (e esse saldo não é cortado pelas mensagens seguintes): a fila represada não conta como enxurrada (o excesso juntava a cada travada do host e derrubava um jogador inocente com 2000)
+  const gap = (pn - b.t) / 1000, lim = k === 'pos' || k === 'ping' ? Math.max(B, Math.min(gap, 30) * r) : B, novo = b.n + gap * r; b.n = novo > lim ? Math.max(lim, Math.min(b.n, novo)) : novo; b.t = pn; if (b.n < 1) { conn.excesso = (conn.excesso || 0) + 1; return false; } b.n--; if (conn.excesso) conn.excesso = Math.max(0, conn.excesso - .1); return true;
 }
 const MAX_JOGADORES = 12, MAX_PENDENTES = 16; // humanos por sala; conexões abertas que ainda não mandaram 'join'
 const INVISIVEIS = new RegExp('[<>' + String.fromCharCode(0x200B) + '-' + String.fromCharCode(0x200F) + String.fromCharCode(0x2028) + '-' + String.fromCharCode(0x202F) + String.fromCharCode(0x2060) + '-' + String.fromCharCode(0x206F) + String.fromCharCode(0xFEFF) + ']', 'g'); // < > e caracteres invisíveis/largura zero (nomes falsos no placar)

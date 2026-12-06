@@ -73,6 +73,24 @@ test('V11 reentrada: com o mesmo nome E o mesmo token recupera os pontos; só o 
   assert.equal(r.dinheiroImpostor, 500); assert.equal(r.dinheiroVolta, 7777);
 });
 
+// Onda 2 (QA): o host travou 20 s (montando algo, aba pesada) e as posições represadas chegam de uma vez: não é enxurrada.
+// Antes cada travada somava centenas ao excesso (que quase não baixa) e com 2000 o jogador inocente era derrubado. Enxurrada de verdade
+// (sem silêncio antes) continua derrubando.
+test('V05c posições represadas depois de o host travar não contam como enxurrada; enxurrada de verdade derruba', async () => {
+  const r = await noJogo(J.page, T => {
+    const a = __entrar('Represa'), p = T.S.players.get(a.pid), pos = () => ({ t: 'pos', p: [p.pos[0], p.pos[1], p.pos[2]], y: 0, pi: 0 });
+    T.srvOnData(a, pos()); a.taxa.pos.t = performance.now() - 20000; a.taxa.ping = { n: 10, t: performance.now() - 20000 }; // 20 s sem nada processado
+    for (let i = 0; i < 600; i++) T.srvOnData(a, pos()); for (let i = 0; i < 20; i++) T.srvOnData(a, { t: 'ping', c: 5 }); // 30 Hz × 20 s e o ping de 1 s
+    const represa = { excesso: Math.round(a.excesso || 0), ligado: T.S.players.has(a.pid) };
+    for (let i = 0; i < 5000; i++) T.srvOnData(a, pos());
+    const enxurrada = { excesso: Math.round(a.excesso || 0), ligado: T.S.players.has(a.pid), fechada: !!a.fechada };
+    if (T.S.players.has(a.pid)) T.srvDrop(a);
+    return { represa, enxurrada };
+  });
+  assert.equal(r.represa.excesso, 0, JSON.stringify(r)); assert.equal(r.represa.ligado, true);
+  assert.equal(r.enxurrada.ligado, false, JSON.stringify(r)); assert.equal(r.enxurrada.fechada, true);
+});
+
 // Onda 2 (QA): voltou antes de o host notar a queda (a ligação velha ainda aberta): com o mesmo nome E token tira o fantasma e recupera;
 // só com o nome (sem token) continua entrando como "Nome (2)" sem mexer no outro
 test('V11b reentrada antes do host notar a queda: o fantasma sai, o nome e os pontos voltam; sem o token não derruba ninguém', async () => {
