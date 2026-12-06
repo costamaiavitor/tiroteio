@@ -43,6 +43,8 @@ test('Esc nas abas volta para Jogar; nos Controles fecha antes o aviso de tecla 
   await page.keyboard.press('Escape');
   assert.equal(await page.$('#ctlBox [data-ctlm="cancela"]'), null);
   assert.equal(await page.$eval('#menu', e => e.dataset.tab), 'keys');
+  await page.click('#ctlBox [data-ctl="fwd"][data-i="0"]'); await page.keyboard.press('Escape'); // Esc esperando a tecla: só cancela a captura
+  assert.equal(await page.$eval('#menu', e => e.dataset.tab), 'keys');
   await page.keyboard.press('Escape');
   assert.equal(await page.$eval('#menu', e => e.dataset.tab), 'play');
 });
