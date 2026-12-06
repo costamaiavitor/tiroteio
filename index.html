@@ -36054,7 +36054,7 @@ function arVox(w, f, list = []) {
   if (!h) return 'espera';
   const F = ud.fps2; F.mixer.stopAllAction();
   { const ia = F.clips.idle && F.mixer.clipAction(F.clips.idle); if (ia) { ia.reset().play(); F.mixer.update(0); ia.paused = true; F.root.updateMatrixWorld(true); } } /* ar3: parar a animação devolve os ossos à pose de repouso do arquivo (o osso do corpo da arma gira: a pistola, a M4 e outras apareciam de frente, com o cano para a câmera, e as âncoras dos encaixes ficavam no ar); a prévia fica na pose parada, a mesma do aq e das âncoras */
-  { const m2 = F.P.mag2 && fpBone(F.root, F.P.mag2); if (m2 && fpBone(F.root, F.P.mag) !== m2) { m2.scale.setScalar(1e-4); F.root.updateMatrixWorld(true); } } /* ar2: o carregador novo da recarga (AK: Pmag2) ficava solto ao lado da arma na prévia (no jogo o fpMagProprio o esconde a cada quadro) */
+  { const m2 = F.P.mag2 && fpBone(F.root, F.P.mag2); if (m2 && fpBone(F.root, F.P.mag) !== m2) { m2.scale.setScalar(1e-4); m2.visible = false; F.root.updateMatrixWorld(true); } } /* ar2: o carregador novo da recarga (AK: Pmag2) ficava solto ao lado da arma na prévia (no jogo o fpMagProprio o esconde a cada quadro); escondido também: encolhido, os vértices dele viravam um ponto atrás e embaixo da coronha que puxava a média da âncora da Coronha (e a caixa da arma) para fora da peça */
   F.root.traverse(o => { if (o.isMesh && (o.name === 'voxBraco' || fpArm(o) || o.material?.name === '12ge')) o.visible = false; });
   g = new THREE.Group(); const gq = new THREE.Group(); gq.quaternion.copy(F.aq); gq.add(h); g.add(gq); g.updateMatrixWorld(true); /* ar3: o giro do aq num grupo de dentro: o espaço do g é o da arma reta (cano para -z, topo +y), o mesmo da caixa e das âncoras (antes as âncoras ficavam no espaço da tela de antes do giro: na pistola, girada ~17°, os pontos caíam fora das peças) */
   const ms = new THREE.Matrix4().multiplyMatrices(F.body.matrixWorld, F.C), T = new V3().setFromMatrixPosition(ms), mz = new V3().setFromMatrixPosition(F.mz.matrixWorld);
@@ -36102,16 +36102,43 @@ function arModel() {
     g.updateMatrixWorld(true); box = new THREE.Box3().setFromObject(g); // medida sem as peças (o feixe do laser tem 2,5 m)
     if (list.length) { ATT_PV = { list, f }; try { attPartsProc(w, g, g.userData); } catch (e) { console.warn(e); } ATT_PV = null; }
   }
-  ARV.anc = att && attOK(w) ? arAnchors(g, box) : null;
+  ARV.anc = att && attOK(w) ? (g.userData.ancS ? arAnchors({ userData: { anc: g.userData.ancS } }) : arSnap(g, arAnchors(g, box, W[w]?.slot === 'secondary'))) : null; if (ARV.anc && g.userData.arVox) g.userData.ancS = ARV.anc; /* q1: a arma da mão guarda as âncoras já encostadas (a montagem fica no cache) */
   g.position.sub(box.getCenter(new V3())); ARV.pivot.add(g); ARV.gun = g; ARV.sz = box.getSize(new V3());
   ARV.rot = 0; /* ar3: Acessórios também começa de lado (antes ela voltava girando da posição da aba Personalizar e as etiquetas, medidas de lado, apontavam para o vazio no meio do giro) */
   arFit(); arTags();
 }
-function arAnchors(g, box) { // onde cada encaixe fica na arma (espaço da arma)
+function arAnchors(g, box, pis) { // onde cada encaixe fica na arma (espaço da arma)
   if (g.userData.anc) return Object.fromEntries(Object.entries(g.userData.anc).map(([k, p]) => [k, p.clone()])); // ar3: arma da mão (arVoxAnc)
   const ud = g.userData, V = (x, y, z) => new V3(x, y, z), mz = ud.muzzle || V(0, 0, box.min.z), rh = ud.rh || V(0, box.min.y * .5, box.max.z * .3), lh = ud.lh || V(0, mz.y - .03, (rh.z + mz.z) / 2);
   let mag = V(0, box.min.y + .03, (rh.z + lh.z) / 2); if (ud.mag) mag = g.worldToLocal(ud.mag.getWorldPosition(new V3())).add(V(0, -.03, 0));
-  return { muzzle: mz.clone(), barrel: V(0, mz.y, lh.z + (mz.z - lh.z) * .55), optic: ud.sight ? V(ud.sight.x, ud.sight.y, ud.sightR ?? ud.sight.z) : V(0, box.max.y, rh.z - .06), stock: V(0, rh.y + .04, box.max.z - .04), laser: V(lh.x, lh.y + .015, lh.z - .05), under: V(lh.x, lh.y - .015, lh.z), mag, rgrip: rh.clone() };
+  return { muzzle: mz.clone(), barrel: V(0, mz.y, lh.z + (mz.z - lh.z) * .55), optic: ud.sight ? V(ud.sight.x, ud.sight.y, ud.sightR ?? ud.sight.z) : V(0, box.max.y, rh.z - .06), stock: V(0, rh.y + .04, box.max.z - .04), laser: V(lh.x, lh.y + .015, lh.z - .05), under: V(lh.x, lh.y - .015, lh.z), mag, rgrip: rh.clone(), ...(pis ? { under: V(0, rh.y, rh.z + (mz.z - rh.z) * .6), laser: V(0, rh.y, rh.z + (mz.z - rh.z) * .4) } : {}) }; /* q1: pistola do código: a mão de apoio fica no punho (sob o cano e o laser caíam nele); daqui embaixo do cano, o arSnap sobe até a armação */
+}
+// q1: cada ponto em cima da sua peça. As âncoras são medidas por frações da arma (arVoxAnc) ou pelos pontos do modelo do código (arAnchors);
+// numa arma de perfil diferente o ponto caía no vão (atrás do punho da pistola, embaixo do carregador). Aqui a silhueta de lado (z, y no espaço
+// da arma, que é como o Arsenal mostra) vira uma grade; o ponto fora dela vai para a célula cheia mais perto e entra um pouco na peça.
+function arSnap(g, anc) {
+  if (!anc) return anc; g.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(g.matrixWorld).invert(), m = new THREE.Matrix4(), v = new V3(), malhas = []; let z0 = 1e9, z1 = -1e9, y0 = 1e9, y1 = -1e9;
+  g.traverse(o => { if (!o.isMesh || !o.geometry?.attributes.position) return; for (let p = o; p; p = p.parent) if (!p.visible) return; const mt = o.material; if (mt?.transparent || mt?.isMeshBasicMaterial || Array.isArray(mt)) return;
+    m.multiplyMatrices(inv, o.matrixWorld); const a = o.geometry.attributes.position, P = new Float32Array(a.count * 2);
+    for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i); if (o.isSkinnedMesh) o.applyBoneTransform(i, v); v.applyMatrix4(m); P[i * 2] = v.z; P[i * 2 + 1] = v.y; if (v.z < z0) z0 = v.z; if (v.z > z1) z1 = v.z; if (v.y < y0) y0 = v.y; if (v.y > y1) y1 = v.y; }
+    malhas.push([P, o.geometry.index?.array || null, o.geometry.index ? o.geometry.index.count : a.count]); });
+  if (!malhas.length || !(z1 > z0)) return anc;
+  const L = z1 - z0, c = L / 300, W_ = Math.ceil(L / c) + 3, H = Math.ceil((y1 - y0) / c) + 3, gr = new Uint8Array(W_ * H), gx = z => Math.floor((z - z0) / c) + 1, gy = y => Math.floor((y - y0) / c) + 1;
+  for (const [P, ix, n] of malhas) for (let t = 0; t + 2 < n; t += 3) {
+    const i0 = ix ? ix[t] : t, i1 = ix ? ix[t + 1] : t + 1, i2 = ix ? ix[t + 2] : t + 2, ax = P[i0 * 2], ay = P[i0 * 2 + 1], bx = P[i1 * 2], by = P[i1 * 2 + 1], cx = P[i2 * 2], cy = P[i2 * 2 + 1];
+    const X0 = gx(Math.min(ax, bx, cx)), X1 = gx(Math.max(ax, bx, cx)), Y0 = gy(Math.min(ay, by, cy)), Y1 = gy(Math.max(ay, by, cy)), d = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+    if ((X1 - X0) * (Y1 - Y0) <= 1 || Math.abs(d) < 1e-12) { for (let X = X0; X <= X1; X++) for (let Y = Y0; Y <= Y1; Y++) gr[Y * W_ + X] = 1; continue; } /* triângulo pequeno (voxel) ou de lado: as células da caixa dele */
+    for (let X = X0; X <= X1; X++) for (let Y = Y0; Y <= Y1; Y++) { const px = z0 + (X - .5) * c, py = y0 + (Y - .5) * c, w0 = ((bx - px) * (cy - py) - (by - py) * (cx - px)) / d, w1 = ((cx - px) * (ay - py) - (cy - py) * (ax - px)) / d; if (w0 >= -.02 && w1 >= -.02 && 1 - w0 - w1 >= -.02) gr[Y * W_ + X] = 1; }
+  }
+  const cheio = (X, Y) => X >= 0 && Y >= 0 && X < W_ && Y < H && gr[Y * W_ + X] === 1, out = {};
+  for (const [k, p] of Object.entries(anc)) {
+    const X = gx(p.z), Y = gy(p.y); out[k] = p.clone(); if (cheio(X, Y)) continue;
+    let bx = 0, by = 0, bd = 1e9; for (let r = 1; r < 120 && r < bd; r++) for (let dx = -r; dx <= r; dx++) for (let dy = -r; dy <= r; dy++) { if (Math.max(Math.abs(dx), Math.abs(dy)) !== r || !cheio(X + dx, Y + dy)) continue; const dd = Math.hypot(dx, dy); if (dd < bd) { bd = dd; bx = dx; by = dy; } }
+    if (bd > 1e8) continue; const ux = bx / bd, uy = by / bd; let s = bd; while (s < bd + 4 && cheio(Math.round(X + ux * (s + 1)), Math.round(Y + uy * (s + 1)))) s++; /* entra até 4 células (~1,3% do comprimento) na peça: o ponto não fica na borda */
+    out[k].z = z0 + (X + ux * s - .5) * c; out[k].y = y0 + (Y + uy * s - .5) * c;
+  }
+  return out;
 }
 function arFit() {
   if (!ARV?.gun) return; const cv = $('#arCv'), W_ = cv.clientWidth, H = cv.clientHeight; if (!W_ || !H) return;
@@ -37359,7 +37386,7 @@ requestAnimationFrame(frame);
 if (DEBUG) window.__T = { get NOW() { return now; }, FPA, attOn, vxExport, vxbExport, VXB, VX, VXZ, vxzArma, vxzAlvos, vxzNucleo, vxzHash, VMC, THREE, FPW, fpw, akAnim, akPassada, showPause, attPartsProc, skinSwatch, MARKS, startFire, startSmoke, startDecoy, nades, losClear, srvHE, V3, srvEndRound, srvStartRound, srvKill, setTeam, srvTarget, botBuy, addMark, sendMark, srvState, decoys, openBuy, flashBang, spawnNade, srvDamage, srvHandle, fires, smokes, startHost, S, C, me, G, R, NET, W, MAPS, COL: () => COL, onMsg, srvOnData, srvDrop, LB, PROF, sendToHost, buildMap, navPath, trace, camera, shoot, equip, knifeAttack, throwNade, srvBuy, srvStartMatch, broadcast,
   CFG, applyQuality, renderer, Z, ZC, get ZD() { return ZD; }, FF, startReload, vmCam, vmRoot, thQ, THC, thPump, grantAllSkins, PROF, openBuy, closeBuy, KG, HAND3D, KANIM, ARMS, GRIP, FRAME, FPK, FPW, FPC, FPM, FPV, FPKNIFE, gunModel, get vmGun() { return vmGun; }, srvZUse, srvZHold, zHit, zStartRound, zSpawnOne, zCount, zHp, zHurt, zCands, keys, zUse, zInteract, spawnNade, zKill, zDrop, zEndRound,
   sim(sec, dt = 1 / 60) { window.__simLock = true; if (window.__simNow) now = window.__simNow; for (let t = 0; t < sec; t += dt) { now += dt; tick(dt); } window.__simNow = now; } };
-if (DEBUG) Object.assign(window.__T, { remoteGunTpl, RGUN, VX2, VX3L, zBoxShow, arma3, setRemoteGun, getRemote, AR, arsenalUI, ATT, ARVX, arModel: () => ARV, BIND, BIND_A, bindPoe, bindTira, bindPadrao, bindConflito, bindLoad, bHeld, kN, inputDown, inputUp, ctlUI, lostConnection, sairSala, MSQ, NET_: () => NET }); // testes (pendências de proporção, 3ª pessoa e Arsenal)
+if (DEBUG) Object.assign(window.__T, { remoteGunTpl, RGUN, VX2, VX3L, zBoxShow, arma3, setRemoteGun, getRemote, AR, arsenalUI, ATT, ARVX, arVox, arSnap, arModel: () => ARV, BIND, BIND_A, bindPoe, bindTira, bindPadrao, bindConflito, bindLoad, bHeld, kN, inputDown, inputUp, ctlUI, lostConnection, sairSala, MSQ, NET_: () => NET }); // testes (pendências de proporção, 3ª pessoa e Arsenal)
 if (DEBUG) Object.assign(window.__T, { c4Maos, maoBuild, vmScene, MAO, fpIK }); // E3: testes das mãos únicas
 if (DEBUG) Object.assign(window.__T, { vxbAvatar, vxbRegiao, VXB, AVB, avbTodos, skinsChanged }); /* L1: braços com a luva e a manga do boneco */
 if (DEBUG) Object.assign(window.__T, { VX2, vxObj, vx3, vxAquecer, knBuild, vxDrena: () => { const t = performance.now(); while (VX2.fila.length) vxPasso(null, 1e9); return performance.now() - t; }, RGUN, remoteGunTpl, setRemoteGun, c4Maos, cloneShared, DROPM, vxBHAND: () => BHAND, vxWarm: () => !!WARM }); // vx2: medição
