@@ -573,6 +573,7 @@ summary{cursor:pointer;color:#fff;font-weight:700}
 .cxfuse.hint{text-align:center;padding:7px 0!important}
 #skRoll{margin-top:12px}
 #skRollRes{min-height:52px}
+@media(max-height:820px){.cxbox{height:56px}#skRoll{margin-top:8px}}
 /* QA (menus): telas estreitas e baixas */
 @media(max-width:900px){.mtop{height:auto!important;flex-wrap:wrap}}
 @media(max-width:1000px){.cxgrid{grid-template-columns:1fr}.cxcards{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -36107,6 +36108,7 @@ function openCaseUI(t = 0) {
     const { s, wn, rar } = itemInfo(it);
     track.children[WIN]?.classList.add('win');
     setHTMLm('skRollRes', `<div class="sknm big" style="--rc:${RARITY[rar].css}"><b>${esc(wn)} | ${esc(s.name)}</b><span>${RARITY[rar].name}</span></div>${dup ? `<div class="hint">Repetida: virou +${DUP_XP[rar]} XP</div>` : '<div class="hint">Equipe no Arsenal → Personalizar.</div>'}`);
+    try { $('#skRoll').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) { } /* 1366x768: o nome e a raridade do prêmio ficavam abaixo do rodapé */
     play(rar >= 3 ? 'pap' : 'kaching');
     SKUI.rolling = false; SKUI.hide = null; AR.w = it.split(':')[0]; AR.tab = 'cus'; AR.sel = it.split(':')[1]; AR.slot = null; // o Arsenal abre nela
     if (dup) grantXP(DUP_XP[rar], false); else skinsUI();
