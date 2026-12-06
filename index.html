@@ -35788,12 +35788,14 @@ async function fbInit() {
   if (!FIREBASE_CONFIG) return;
   try {
     const base = 'https://www.gstatic.com/firebasejs/10.12.2/';
-    const [A0, A, F] = await Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-auth.js'), import(base + 'firebase-firestore.js')]);
+    // rede que segura a conexão sem responder deixava 'Carregando contas...' para sempre: em 20 s vira 'Contas indisponíveis agora'
+    const [A0, A, F] = await Promise.race([Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-auth.js'), import(base + 'firebase-firestore.js')]),
+      new Promise((_, n) => setTimeout(() => n(new Error('tempo esgotado')), window.__fbEspera || 20000))]);
     const app = A0.initializeApp(FIREBASE_CONFIG);
     Object.assign(FB, { A, F, auth: A.getAuth(app), db: F.getFirestore(app) });
     PROF.fb = true; skinsUI();
     A.onAuthStateChanged(FB.auth, profOnUser);
-  } catch (e) { console.warn('firebase', e); PROF.fbErr = true; /* o cartão da conta já diz 'Contas indisponíveis agora' (o status repetia o aviso em vermelho) */ skinsUI(); if (typeof frUI === 'function') try { frUI(); } catch (e2) { } }
+  } catch (e) { console.info('Contas (Firebase) indisponíveis:', e?.message || e); PROF.fbErr = true; /* o cartão da conta já diz 'Contas indisponíveis agora' (o status repetia o aviso em vermelho) */ skinsUI(); if (typeof frUI === 'function') try { frUI(); } catch (e2) { } }
 }
 async function profOnUser(u) {
   if (!u) { PROF.uid = null; PROF.user = null; frStop(); nameSync(); PROF.cloud = false; PROF.email = ''; profLoadLocal(); skinsUI(); skinsChanged(); return; }
@@ -35919,6 +35921,8 @@ function frRank(ok) { // ranking entre amigos (você incluído), por vitórias e
     + rows.map(([n, t], i) => `<tr${n === PROF.user ? ' class="me"' : ''}><td>${i + 1}</td><td>${esc(n)}</td><td>${t.w || 0}</td><td>${t.m || 0}</td><td>${t.k || 0}</td><td>${((t.k || 0) / Math.max(1, t.d || 0)).toFixed(2)}</td><td>${t.k ? Math.round(100 * (t.hs || 0) / t.k) : 0}%</td><td>${t.zk || 0}</td><td>${t.zr ? 'rodada ' + t.zr : '-'}</td></tr>`).join('') + '</table>';
 }
 const MODE_N = { rounds: 'Rodadas', dm: 'Mata-mata', zombies: 'Zumbis' };
+// sem o Firebase (carregando, rede ou bloqueador): os quadros de amigos dizem isso em vez de mandar entrar numa conta que não abre
+function frSemConta() { return PROF.fb ? '' : PROF.fbErr || !FIREBASE_CONFIG ? 'Contas indisponíveis agora: amigos e convites não funcionam.' : 'Carregando contas...'; }
 function frUI() {
   const box = $('#frBox'); if (!box) return;
   let h;
@@ -35944,7 +35948,7 @@ function frUI() {
   setHTMLm('invBar', inGame || LB.on ? '' : FR.inv.map(i => `<div class="invb"><span><b>${esc(i.fromName)}</b> te chamou para ${i.priv ? 'uma sala só com convite' : 'uma sala'}${i.mode ? ' · ' + esc(i.mode) : ''}</span><span style="flex:1"></span><button data-ij="${esc(i.id)}">Entrar</button><button data-ix="${esc(i.id)}">Recusar</button></div>`).join(''));
   // quadro lateral da tela Jogar: amigos online (com atalho para a sala deles)
   const on = [...FR.list.values()].filter(f => f.st === 'ok' && frOnline(frOther(f).name));
-  setHTMLm('sideFr', '<h3>Amigos online</h3>' + (!PROF.uid ? '<div class="hint" style="margin:0">Entre na conta (aba Caixas) para ver amigos e convites.</div>'
+  setHTMLm('sideFr', '<h3>Amigos online</h3>' + (!PROF.uid ? `<div class="hint" style="margin:0">${frSemConta() || 'Entre na conta (aba Caixas) para ver amigos e convites.'}</div>`
     : !PROF.user ? '<div class="hint" style="margin:0">Escolha seu usuário na aba Amigos.</div>'
     : on.length ? on.map(f => { const o = frOther(f), inf = FR.info[o.name] || {}; return `<div class="lbrow"><span class="dot on"></span><b>${esc(o.name)}</b>${inf.room && inf.room !== NET.code ? (inf.rp ? '<small>sala privada</small>' : `<button data-fj="${esc(inf.room)}">Entrar</button>`) : ''}</div>`; }).join('')
     : `<div class="hint" style="margin:0">Nenhum amigo online agora.${FR.list.size ? '' : ' Adicione amigos na aba Amigos.'}</div>`));
@@ -36187,7 +36191,7 @@ function lobbyUI() {
     const sub = pr.length ? `${prontos}/${pr.length} ${pr.length === 1 ? 'pronto' : 'prontos'}` : (st.mode !== 'zombies' && (st.bots | 0)) ? 'você e os bots' : 'só você';
     const gh = `<span>Iniciar partida</span><small>${sub}</small>`; if ($('#lbGo').innerHTML !== gh) $('#lbGo').innerHTML = gh;
     const ok = [...FR.list.entries()].filter(([, f]) => f.st === 'ok').sort(([, a], [, b]) => frOnline(frOther(b).name) - frOnline(frOther(a).name));
-    setHTMLm('lbFr', !PROF.user ? `<div class="hint">Entre na conta e escolha seu usuário (aba Amigos) para convidar amigos.${code ? ' Ou mande o código acima.' : ''}</div>`
+    setHTMLm('lbFr', !PROF.user ? `<div class="hint">${frSemConta() || (PROF.uid ? 'Escolha seu usuário na aba Amigos para convidar amigos.' : 'Entre na conta (aba Caixas) para convidar amigos.')}${code ? ' Mande o código acima.' : ''}</div>`
       : ok.length ? ok.slice(0, 6).map(([id, f]) => { const o = frOther(f), inRoom = d.pl.some(p => p.n === o.name), onl = frOnline(o.name); return `<div class="lsF"><span class="dot${onl ? ' on' : ''}"></span><b>${esc(o.name)}</b>${inRoom ? '<small>na sala</small>' : LB.sent.has(o.name) ? `<button type="button" data-fi="${id}" class="ghost sent">${LB_ICO.ok}Enviado</button>` : `<button type="button" data-fi="${id}"${onl ? '' : ' class="ghost"'}>Convidar</button>`}</div>`; }).join('')
       : `<div class="hint">Nenhum amigo adicionado ainda (aba Amigos).${code ? ' Mande o código acima.' : ''}</div>`); /* sala offline não tem código */
   } else {
