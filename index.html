@@ -34519,7 +34519,7 @@ function onMsgInner(m) {
     case 'zs': if (ZC.on) zOnSnap(m); break;
     case 'zdie': {
       ZC.gone.add(m.id);
-      if (m.by === C.myId) { stat('zk'); grantXP((m.hs ? 5 : 3) + (ZKIND[m.k]?.xp || 0)); zStreak(); if (m.w && isW(m.w)) wxpAdd(m.w, (m.hs ? 15 : 10) + (ZKIND[m.k]?.xp || 0) * 3); } // XP da arma (Armeiro) // especiais dão XP extra
+      if (m.by === C.myId) { if (m.w && isW(m.w)) wxpAdd(m.w, (m.hs ? 15 : 10) + (ZKIND[m.k]?.xp || 0) * 3); stat('zk'); grantXP((m.hs ? 5 : 3) + (ZKIND[m.k]?.xp || 0)); zStreak(); } /* QA onda 2: o XP da arma antes do stat/grantXP (que gravam o perfil): antes o do último abate só ia para o localStorage no abate seguinte e se perdia ao sair */ // XP da arma (Armeiro) // especiais dão XP extra
       if (Array.isArray(m.ex) && m.ex.length === 3) zBloatFx(m.ex);
       if (m.k === 6) { ZC.bo = 0; play('win'); centerMsg('CARNICEIRO DERROTADO', m.by ? 'abatido por ' + nameOf(m.by) : '', 3.5); }
       const zc = ZC.zs.get(m.id); if (!zc || zc.dead) break;
