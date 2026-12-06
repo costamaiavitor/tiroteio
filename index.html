@@ -951,9 +951,10 @@ button.ok{border-color:var(--ui-ok)!important}
 .ucBox{width:min(440px,92vw);padding:20px 22px 14px;background:var(--ui-bg-2);border:1px solid var(--ui-line);border-top:2px solid var(--ui-gold);box-shadow:0 30px 80px var(--ui-sh);animation:uiIn .2s var(--ui-ease)}
 .ucBox>b{display:block;font:500 34px/1 var(--ui-fd);letter-spacing:1.5px;text-transform:uppercase;color:#fff}
 .ucBox p{margin:8px 0 16px;font:600 15px/1.4 var(--ui-fb);color:var(--ui-tx-2)}
-.ucB{display:flex;gap:8px;justify-content:flex-end}
+.ucB{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
 .ucB button{height:42px;min-width:120px;padding:3px 18px 0;border-radius:0;font:400 22px/1 var(--ui-fd)!important;letter-spacing:2px;text-transform:uppercase}
 .ucB button.big{width:auto;background:var(--ui-bad);color:#fff;box-shadow:none}
+.ucB button{white-space:nowrap}.ucB button.big.pos{background:var(--ui-acc);color:var(--ui-ink)}
 .ucBox .kh{justify-content:flex-end;margin-top:10px}
 /* --- menu de pausa --- */
 #pause{background:radial-gradient(120% 90% at 30% 40%,rgba(10,12,15,.55),rgba(4,5,7,.82));backdrop-filter:blur(6px) saturate(80%);padding:0}
@@ -1204,7 +1205,7 @@ input[type=range]:focus{outline:0}input[type=range]:focus-visible::-webkit-slide
       <div class="pgright"><div class="arph">Presets</div><div id="pgPre" class="pgpre"></div></div>
       <div class="pgzoom"><button data-z="+" title="Aproximar">+</button><button data-z="-" title="Afastar">&minus;</button></div>
       <div id="pgInfo"></div>
-      <div class="pgfoot"><button id="pgRnd">Aleatório</button><button id="pgUndo">Desfazer</button><span id="pgSt"></span><button id="pgSave">Salvar</button></div>
+      <div class="pgfoot"><button id="pgRnd">Aleatório</button><button id="pgUndo">Desfazer</button><button id="pgDisc" title="Volta ao personagem salvo no perfil">Descartar alterações</button><span id="pgSt"></span><button id="pgSave">Salvar</button></div>
     </div>
     <!-- Caixas: conta, XP até a próxima caixa, as quatro caixas de raridade e a roleta -->
     <div data-pane="cases" id="casesPane" class="hidden">
@@ -1310,7 +1311,7 @@ input[type=range]:focus{outline:0}input[type=range]:focus-visible::-webkit-slide
     </section>
   </div>
 </div>
-<div id="uiConf" class="uiconf hidden" role="alertdialog" aria-modal="true"><div class="ucBox"><b id="ucT"></b><p id="ucP"></p><div class="ucB"><button id="ucNo" class="ghost">Cancelar</button><button id="ucOk" class="big">Sair</button></div><div class="kh"><kbd>Enter</kbd> confirma &middot; <kbd>Esc</kbd> cancela</div></div></div>
+<div id="uiConf" class="uiconf hidden" role="alertdialog" aria-modal="true"><div class="ucBox"><b id="ucT"></b><p id="ucP"></p><div class="ucB"><button id="ucNo" class="ghost">Cancelar</button><button id="ucAlt" class="ghost hidden"></button><button id="ucOk" class="big">Sair</button></div><div class="kh"><kbd>Enter</kbd> confirma &middot; <kbd>Esc</kbd> cancela</div></div></div>
 
 <script type="module">
 import * as THREE from 'three';
@@ -35404,7 +35405,7 @@ function skCard(it, extra = '') {
 }
 // ---------- aba Personagem: criar/editar o avatar (prévia 3D girável com zoom, categorias, presets, aleatório, desfazer, salvar) ----------
 // A prévia é o mesmo boneco do jogo (playerModel vestido com as peças do Worker), primeiro no nível médio e logo depois no fino.
-const AVE = { cfg: null, cod: '', hist: [], cat: 'rosto', e: null, ef: null, v: null };
+const AVE = { cfg: null, cod: '', base: '', hist: [], cat: 'rosto', e: null, ef: null, v: null }; /* base: o personagem do começo da edição (o salvo; sem nada salvo, o sorteado ao abrir) */
 const PG_CAT = {
   rosto: [['formato', 'Formato do rosto'], ['boca', 'Boca'], ['pele', 'Pele', 'cor'], ['olho', 'Olhos', 'cor'], ['cabelo', 'Cabelo'], ['corCabelo', 'Cor do cabelo', 'cor'], ['barba', 'Barba e bigode'], ['rosto', 'Acessórios de rosto (até 3)', 'multi']],
   cabeca: [['chapeu', 'Chapéu, capacete ou máscara'], ['k:chapeu', 'Cor do chapéu', 'pc']],
@@ -35419,12 +35420,19 @@ function pgUI() {
   const P = $('#pgPanel');
   if (!AVT.mod) { P.innerHTML = '<div class="hint">' + (AVT.falhou ? 'Não consegui carregar o editor de personagem (abra o jogo pelo site, não do disco).' : 'Carregando o editor...') + '</div>'; if (!AVT.falhou) avtMod().then(m => m && pgUI()); return; }
   const M = AVT.mod;
-  if (!AVE.cfg) { AVE.cod = pgSalvo() || M.codificar(M.aleatorio(1)); AVE.cfg = M.decodificar(AVE.cod); AVE.hist = []; }
+  if (!AVE.cfg) { AVE.cod = AVE.base = pgSalvo() || M.codificar(M.aleatorio(1)); AVE.cfg = M.decodificar(AVE.cod); AVE.hist = []; }
   pgStage(); pgPreset(); pgPainel(); pgPrevia(); pgEstado();
 }
+function pgRef() { return pgSalvo() || AVE.base; } /* para onde o Descartar volta */
+function pgSujo() { return !!AVE.cfg && AVE.cod !== pgRef(); }
 function pgEstado() {
-  const suj = AVE.cod !== pgSalvo(); $('#pgSt').textContent = suj ? 'Alterações não salvas' : 'Salvo no perfil'; $('#pgSt').classList.toggle('suj', suj);
-  $('#pgUndo').disabled = !AVE.hist.length; $('#pgSave').disabled = !suj;
+  const suj = pgSujo(), salvo = !!pgSalvo(); $('#pgSt').textContent = suj ? 'Alterações não salvas' : salvo ? 'Salvo no perfil' : 'Ainda não salvo no perfil'; $('#pgSt').classList.toggle('suj', suj || !salvo);
+  $('#pgUndo').disabled = !AVE.hist.length; $('#pgSave').disabled = !suj && salvo; $('#pgDisc').disabled = !suj;
+}
+function pgSalvar() { if (!PROF.data) return; PROF.data.av = AVE.cod; AVE.base = AVE.cod; save('avatar', AVE.cod); profSave(); skinsChanged(); pgEstado(); }
+function pgDescartar() { // volta ao personagem salvo (o Desfazer ainda traz de volta o que foi descartado)
+  if (!pgSujo() || !AVT.mod) return; AVE.hist.push(AVE.cod); if (AVE.hist.length > 60) AVE.hist.shift();
+  AVE.cod = pgRef(); AVE.cfg = AVT.mod.decodificar(AVE.cod); pgPainel(); pgPreset(); pgPrevia(); pgEstado();
 }
 function pgMuda(f) { // f altera AVE.cfg; guarda o anterior para o Desfazer
   const antes = AVE.cod; f(AVE.cfg); AVE.cfg = AVT.mod.normalizar(AVE.cfg); const c = AVT.mod.codificar(AVE.cfg);
@@ -35468,7 +35476,7 @@ function pgAcoes() {
   $('#pgPanel').addEventListener('input', e => { const i = e.target; if (i.type !== 'color') return; clearTimeout(AVE.ct); AVE.ct = setTimeout(() => pgMuda(c => { c.cores[i.dataset.pc] = i.value.toLowerCase(); }), 120); });
   $('#pgRnd').onclick = () => { const r = AVT.mod?.aleatorio((Math.random() * 4294967295) >>> 0); if (r) pgMuda(c => { for (const k of Object.keys(c)) delete c[k]; Object.assign(c, r); }); };
   $('#pgUndo').onclick = () => { if (!AVE.hist.length) return; AVE.cod = AVE.hist.pop(); AVE.cfg = AVT.mod.decodificar(AVE.cod); pgPainel(); pgPreset(); pgPrevia(); pgEstado(); };
-  $('#pgSave').onclick = () => { if (!PROF.data) return; PROF.data.av = AVE.cod; save('avatar', AVE.cod); profSave(); skinsChanged(); pgEstado(); };
+  $('#pgSave').onclick = pgSalvar; $('#pgDisc').onclick = pgDescartar;
   for (const b of document.querySelectorAll('#charPane [data-z]')) b.onclick = () => { if (AVE.v) AVE.v.zoom = clamp(AVE.v.zoom * (b.dataset.z === '+' ? .8 : 1.25), .35, 1.6); };
 }
 // palco 3D: renderer próprio no canvas da aba (como o do Arsenal); arrastar gira, roda/pinça/botões dão zoom, a categoria escolhe o foco
@@ -35752,11 +35760,12 @@ function mfOpen() {
   p.classList.remove('hidden', 'out'); mfPos(); $('#mnCard').classList.add('edit'); setTimeout(() => (p.querySelector('[data-mode].on') || p).focus?.(), 0);
 }
 function mfClose() { const p = $('#mfPop'); if (!p || p.classList.contains('hidden')) return; p.classList.add('hidden'); $('#mnCard')?.classList.remove('edit'); }
-function uiConfirm(t, txt, ok, fn) { // confirmação simples (sair da sala, remover jogador, sair da partida): Enter confirma, Esc cancela
-  $('#ucT').textContent = t; $('#ucP').textContent = txt; $('#ucOk').textContent = ok; UC.fn = fn;
+function uiConfirm(t, txt, ok, fn, alt) { // confirmação simples (sair da sala, remover jogador, sair da partida): Enter confirma, Esc cancela; alt = { txt, fn, no, pos }: um terceiro botão (ex.: "Descartar"; no: o texto do Cancelar; pos: o principal não é de perigo)
+  $('#ucT').textContent = t; $('#ucP').textContent = txt; $('#ucOk').textContent = ok; UC.fn = fn; UC.alt = alt?.fn || null;
+  $('#ucAlt').classList.toggle('hidden', !alt); $('#ucAlt').textContent = alt?.txt || ''; $('#ucNo').textContent = alt?.no || 'Cancelar'; $('#ucOk').classList.toggle('pos', !!alt?.pos);
   $('#uiConf').classList.remove('hidden'); setTimeout(() => $('#ucOk').focus(), 0);
 }
-function ucClose() { $('#uiConf').classList.add('hidden'); UC.fn = null; }
+function ucClose() { $('#uiConf').classList.add('hidden'); UC.fn = null; UC.alt = null; }
 function mnNovidades() { // quadradinhos verdes nas abas
   const d = PROF.data; $('#nvCx')?.classList.toggle('on', !!d && (cxN(d, 0) + cxN(d, 1) + cxN(d, 2) + cxN(d, 3)) > 0);
   $('#nvFr')?.classList.toggle('on', FR.inv.length > 0);
@@ -36143,6 +36152,9 @@ function applySettings() {
 const lastSt = load('lastSt', { map: 'arena', mode: 'rounds', rounds: 13, frags: 20, bots: 0, diff: 1, zmap: 'vila', zdiff: 1 });
 skinsInit(); pgAcoes(); (window.requestIdleCallback || setTimeout)(() => avtMod(), { timeout: 4000 });
 document.querySelectorAll('#menu .tabs button').forEach(b => b.onclick = () => {
+  if ($('#menu').dataset.tab === 'char' && b.dataset.tab !== 'char' && pgSujo()) { /* saindo do Personagem com alterações: salvar, descartar ou continuar editando */
+    uiConfirm('Alterações não salvas', 'O personagem tem alterações que ainda não foram salvas no perfil.', 'Salvar', () => { pgSalvar(); b.click(); }, { txt: 'Descartar', fn: () => { pgDescartar(); b.click(); }, no: 'Continuar editando', pos: 1 }); return;
+  }
   document.querySelectorAll('#menu .tabs button').forEach(x => x.classList.toggle('on', x === b));
   document.querySelectorAll('#menu [data-pane]').forEach(p => p.classList.toggle('hidden', p.dataset.pane !== b.dataset.tab));
   $('#menu').dataset.tab = b.dataset.tab; if (b.dataset.tab === 'char') save('vistoPg', 1); mnNovidades();
@@ -36183,6 +36195,7 @@ $('#btnSairCampo').onclick = () => { if (typeof window.sairCampoTiro === 'functi
 $('#lbReady').onclick = () => { if (!LB.on || NET.isHost) return; LB.ready = !LB.ready; sendToHost({ t: 'ready', r: LB.ready ? 1 : 0 }); lobbyUI(); };
 $('#lbRoom').onclick = e => { const b = e.target.closest('[data-cp]'); if (b) lbCopiar(b, b.dataset.cp === 'link' ? salaURL() : NET.code); };
 $('#ucOk').onclick = () => { const f = UC.fn; ucClose(); f?.(); };
+$('#ucAlt').onclick = () => { const f = UC.alt; ucClose(); f?.(); };
 $('#ucNo').onclick = () => ucClose();
 $('#uiConf').onclick = e => { if (e.target === e.currentTarget) ucClose(); };
 // teclado fora da partida: Enter = ação principal (jogar / iniciar / pronto), Esc = fecha o que estiver aberto ou sai do lobby; na pausa, Enter continua
