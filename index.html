@@ -35582,8 +35582,20 @@ function drawPlanta(cv, id) { // planta do mapa vista de cima, na hora de montar
   const sa = M.spawns || [], sb = M.spawnsB || sa.map(([x, z]) => [-x, -z]);
   for (const [lst, c] of [[sa, TEAMC.t], [sb, M.bomb ? TEAMC.ct : TEAMC.t]]) { g.fillStyle = c; for (const [x, z] of lst) { g.beginPath(); g.arc(X(x), Z(z), Math.max(2, .7 * S), 0, 7); g.fill(); } }
   g.textAlign = 'center'; g.textBaseline = 'middle';
-  if (M.areas) { g.font = '600 10px Rajdhani,sans-serif'; g.fillStyle = 'rgba(255,255,255,.75)'; const done = new Set(); for (const a of M.areas) { if (done.has(a[0]) || /^Bomb /.test(a[0])) continue; done.add(a[0]); g.fillText(a[0], X((a[1] + a[2]) / 2), Z((a[3] + a[4]) / 2)); } }
-  g.font = '800 18px Rajdhani,sans-serif'; for (const [k, r] of Object.entries(M.sites || {})) { g.fillStyle = '#ff6a5a'; g.fillText(k, X((r[0] + r[1]) / 2), Z((r[2] + r[3]) / 2)); }
+  // w3: rótulos sem se encostar (na Duna "Túnel de baixo" caía em cima de "Túnel de cima" e "Portas do B" em cima de "Meio da Defesa"):
+  // as letras dos bombs reservam o lugar delas; cada nome procura, dentro da área dele (com um pouco de folga), o ponto livre mais
+  // perto do meio; sem lugar livre, o nome fica de fora (melhor que um borrão de dois nomes)
+  const ocup = [], caixa = (t, x, y, h) => { const w = g.measureText(t).width + 4; return { x0: x - w / 2, x1: x + w / 2, y0: y - h / 2 - 2, y1: y + h / 2 + 2, t }; };
+  const livre = b => b.x0 >= 0 && b.y0 >= 0 && b.x1 <= cv.width && b.y1 <= cv.height && !ocup.some(o => b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0);
+  g.font = '800 18px Rajdhani,sans-serif'; const letras = Object.entries(M.sites || {}).map(([k, r]) => { const x = X((r[0] + r[1]) / 2), y = Z((r[2] + r[3]) / 2); ocup.push(caixa(k, x, y, 16)); return [k, x, y]; });
+  for (const [x, z] of [...sa, ...sb]) { const r = Math.max(2, .7 * S) + 1; ocup.push({ x0: X(x) - r, x1: X(x) + r, y0: Z(z) - r, y1: Z(z) + r }); } // os pontos de nascer também ficam à vista
+  if (M.areas) { g.font = '600 10px Rajdhani,sans-serif'; g.fillStyle = 'rgba(255,255,255,.75)'; const done = new Set(); for (const a of M.areas) { if (done.has(a[0]) || /^Bomb /.test(a[0])) continue; done.add(a[0]);
+    const cx = X((a[1] + a[2]) / 2), cy = Z((a[3] + a[4]) / 2), hw = Math.abs(X(a[2]) - X(a[1])) / 2 + 4, hh = Math.abs(Z(a[4]) - Z(a[3])) / 2 + 6, sx = Math.max(2, hw / 12), sy = Math.max(2, hh / 12), cand = [];
+    for (let dy = -hh; dy <= hh + 1e-6; dy += sy) for (let dx = -hw; dx <= hw + 1e-6; dx += sx) cand.push([dx, dy]);
+    cand.sort((p, q) => p[0] * p[0] + 4 * p[1] * p[1] - q[0] * q[0] - 4 * q[1] * q[1]);
+    for (const [dx, dy] of cand) { const b = caixa(a[0], cx + dx, cy + dy, 10); if (livre(b)) { ocup.push(b); g.fillText(a[0], cx + dx, cy + dy); break; } } } }
+  g.font = '800 18px Rajdhani,sans-serif'; for (const [k, x, y] of letras) { g.fillStyle = '#ff6a5a'; g.fillText(k, x, y); }
+  cv._rotulos = ocup.filter(b => b.t); // (testes: caixas dos nomes desenhados)
 }
 // ---------- escolha da partida: um componente só (aba Jogar e lobby pelo "Trocar", menu de pausa do host) ----------
 const mxHex = c => '#' + (c >>> 0).toString(16).padStart(6, '0');
@@ -38205,7 +38217,7 @@ requestAnimationFrame(frame);
 // ganchos de depuração (usados nos testes automáticos); só em desenvolvimento (DEBUG), nunca no site publicado
 if (DEBUG) queueMicrotask(() => { if (window.__T) Object.assign(window.__T, { DS, dsIntroStart, dsIntroEnd, dsEndScreen, dsMedal, dsLevelUp, dsMvp, warmMsg, centerMsg, feedAdd, showHitmarker, toast }); }); /* DS */
 if (DEBUG) window.__T = { get NOW() { return now; }, FPA, attOn, vxExport, vxbExport, VXB, VX, VXZ, vxzArma, vxzAlvos, vxzNucleo, vxzHash, VMC, THREE, FPW, fpw, akAnim, akPassada, showPause, attPartsProc, skinSwatch, MARKS, startFire, startSmoke, startDecoy, nades, losClear, srvHE, V3, srvEndRound, srvStartRound, srvKill, setTeam, srvTarget, botBuy, addMark, sendMark, srvState, decoys, openBuy, flashBang, spawnNade, srvDamage, srvHandle, fires, smokes, startHost, S, C, me, G, R, NET, W, MAPS, COL: () => COL, get NAV() { return NAV; }, nearestNode, segClear, footFree, onMsg, srvOnData, srvDrop, LB, PROF, sendToHost, buildMap, navPath, trace, camera, shoot, equip, knifeAttack, throwNade, srvBuy, srvStartMatch, broadcast,
-  CFG, applyQuality, renderer, Z, ZC, get ZD() { return ZD; }, FF, startReload, vmCam, vmRoot, thQ, THC, thPump, grantAllSkins, PROF, openBuy, closeBuy, KG, HAND3D, KANIM, ARMS, GRIP, FRAME, FPK, FPW, FPC, FPM, FPV, FPKNIFE, gunModel, get vmGun() { return vmGun; }, srvZUse, srvZHold, zHit, zStartRound, zSpawnOne, zCount, zHp, zHurt, zCands, keys, zUse, zInteract, spawnNade, zKill, zDrop, zEndRound,
+  CFG, drawPlanta, applyQuality, renderer, Z, ZC, get ZD() { return ZD; }, FF, startReload, vmCam, vmRoot, thQ, THC, thPump, grantAllSkins, PROF, openBuy, closeBuy, KG, HAND3D, KANIM, ARMS, GRIP, FRAME, FPK, FPW, FPC, FPM, FPV, FPKNIFE, gunModel, get vmGun() { return vmGun; }, srvZUse, srvZHold, zHit, zStartRound, zSpawnOne, zCount, zHp, zHurt, zCands, keys, zUse, zInteract, spawnNade, zKill, zDrop, zEndRound,
   sim(sec, dt = 1 / 60) { window.__simLock = true; if (window.__simNow) now = window.__simNow; for (let t = 0; t < sec; t += dt) { now += dt; tick(dt); } window.__simNow = now; } };
 if (DEBUG) Object.assign(window.__T, { remoteGunTpl, RGUN, VX2, VX3L, zBoxShow, arma3, setRemoteGun, getRemote, AR, arsenalUI, ATT, ARVX, arVox, arSnap, arModel: () => ARV, BIND, BIND_A, bindPoe, bindTira, bindPadrao, bindConflito, bindLoad, bHeld, kN, inputDown, inputUp, ctlUI, lostConnection, sairSala, MSQ, NET_: () => NET }); // testes (pendências de proporção, 3ª pessoa e Arsenal)
 if (DEBUG) Object.assign(window.__T, { c4Maos, maoBuild, vmScene, MAO, fpIK }); // E3: testes das mãos únicas
