@@ -35647,7 +35647,7 @@ function matchForm(el, st0, onChange) {
       ? row('Dificuldade', 'zdiff', ZDIFF.map((d, i) => [i, d.name])) + `<div class="zdesc"><b>${ZDIFF[st.zdiff].name}:</b> ${ZDIFF[st.zdiff].desc}</div>`
       : (st.mode === 'rounds'
         ? row('Formato', 'wing', [[0, 'Competitivo'], [1, 'Wingman 2x2', 'Meio mapa, o bomb alterna']]) + row('Rodadas p/ vencer', 'rounds', ROUNDS.map(n => [n, n])) + row('Fogo amigo', 'ff', [[1, 'Ligado'], [0, 'Desligado']])
-        : row('Variante', 'dmv', DMV_N.map((t, i) => [i, t])) + row('Abates p/ vencer', 'frags', FRAGS.map(n => [n, n])))
+        : row('Variante', 'dmv', DMV_N.map((t, i) => [i, t])) + (+st.dmv === 4 || +st.dmv === 2 ? '' : row('Abates p/ vencer', 'frags', FRAGS.map(n => [n, n])))) // w3: o Treino não acaba e a Corrida armada acaba nos níveis: sem "Abates p/ vencer"
         + row('Bots', 'bots', [0, 1, 2, 3, 4, 5, 6, 7].map(n => [n, n])) + row('Nível dos bots', 'diff', [[0, 'Fácil'], [1, 'Normal'], [2, 'Difícil']]);
     el.innerHTML = `<div class="mx m-${st.mode}">
       <div class="mxSec"><div class="mxL">Modo</div><div class="mxModes">${MX_MODES.map(([k, t, d]) => `<button type="button" data-mode="${k}"${st.mode === k ? ' class="on"' : ''}><span class="mxI">${MICON[k]}</span><b>${t}</b><small>${d}</small></button>`).join('')}</div></div>
@@ -35676,7 +35676,7 @@ function mxResumo(st) {
   st = st || {}; const md = ['dm', 'rounds', 'zombies'].includes(st.mode) ? st.mode : 'rounds', z = md === 'zombies', id = z ? (st.zmap && MAPS[st.zmap] ? st.zmap : st.map) : st.map, m = MAPS[id] || null, ch = [];
   if (z) ch.push('Dificuldade ' + (ZDIFF[clamp(st.zdiff | 0, 0, ZDIFF.length - 1)]?.name || ''), 'Até 4 jogadores');
   else {
-    if (md === 'dm') ch.push(DMV_N[st.dmv | 0] || DMV_N[0], (+st.frags || 20) + ' abates');
+    if (md === 'dm') ch.push(DMV_N[st.dmv | 0] || DMV_N[0], (st.dmv | 0) === 4 ? 'Sem fim' : (st.dmv | 0) === 2 ? GG.length + ' níveis' : (+st.frags || 20) + ' abates');
     else ch.push(st.wing ? 'Wingman 2x2' : 'Competitivo', (+st.rounds || 8) + ' rodadas', +st.ff === 0 ? 'Sem fogo amigo' : 'Fogo amigo');
     ch.push((st.bots | 0) ? `${st.bots | 0} ${(st.bots | 0) === 1 ? 'bot' : 'bots'} · ${['Fácil', 'Normal', 'Difícil'][clamp(st.diff ?? 1, 0, 2)]}` : 'Sem bots');
   }
