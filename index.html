@@ -35336,9 +35336,9 @@ function lobbyUI() {
     const sub = pr.length ? `${prontos}/${pr.length} ${pr.length === 1 ? 'pronto' : 'prontos'}` : (st.mode !== 'zombies' && (st.bots | 0)) ? 'você e os bots' : 'só você';
     const gh = `<span>Iniciar partida</span><small>${sub}</small>`; if ($('#lbGo').innerHTML !== gh) $('#lbGo').innerHTML = gh;
     const ok = [...FR.list.entries()].filter(([, f]) => f.st === 'ok').sort(([, a], [, b]) => frOnline(frOther(b).name) - frOnline(frOther(a).name));
-    setHTMLm('lbFr', !PROF.user ? '<div class="hint">Entre na conta e escolha seu usuário (aba Amigos) para convidar amigos. Ou mande o código acima.</div>'
+    setHTMLm('lbFr', !PROF.user ? `<div class="hint">Entre na conta e escolha seu usuário (aba Amigos) para convidar amigos.${code ? ' Ou mande o código acima.' : ''}</div>`
       : ok.length ? ok.slice(0, 6).map(([id, f]) => { const o = frOther(f), inRoom = d.pl.some(p => p.n === o.name), onl = frOnline(o.name); return `<div class="lsF"><span class="dot${onl ? ' on' : ''}"></span><b>${esc(o.name)}</b>${inRoom ? '<small>na sala</small>' : LB.sent.has(o.name) ? `<button type="button" data-fi="${id}" class="ghost sent">${LB_ICO.ok}Enviado</button>` : `<button type="button" data-fi="${id}"${onl ? '' : ' class="ghost"'}>Convidar</button>`}</div>`; }).join('')
-      : '<div class="hint">Nenhum amigo adicionado ainda (aba Amigos). Mande o código acima.</div>');
+      : `<div class="hint">Nenhum amigo adicionado ainda (aba Amigos).${code ? ' Mande o código acima.' : ''}</div>`); /* sala offline não tem código */
   } else {
     const eu = d.pl.find(p => p.id === C.myId); if (eu) LB.ready = !!eu.rd;
     const r = mxResumo(st); setHTMLm('lbWaitS', `${esc(r.nome)} · ${esc(r.mapa)}`);
