@@ -20605,7 +20605,7 @@ function vxbMat() { if (!VXB.mat) { VXB.mat = new THREE.MeshStandardMaterial({ v
 // ossos), y = ponta dos dedos (falanges média e distal: a luva de meio dedo deixa a pele), z = sombra (a cor cozida dividida pela média:
 // o relevo e a oclusão do arquivo continuam). O shader troca a cor pela da região (uniforms do material compartilhado): trocar o boneco
 // não remonta nada. Sem avatar (ou malha sem avR): a cor cozida de sempre. A skin da arma continua sem pintar os braços (fpSkin).
-const VXB_CLARO = .2; /* av2: canal máximo (linear) das cores do boneco nos braços */
+const VXB_CLARO = .35; /* av2: canal máximo (linear) das cores do boneco nos braços */
 const VXB_PUNHO = { tatica: .14, meio_dedo: .12, couro: .12, latex: .06, inverno: .24 }, VXB_MANGA = { longa: 2.02, arregacada: 1.45, curta: .45, nenhuma: 0 }; /* punho da luva (fração do antebraço a partir do pulso) e até onde a manga cobre (escala do avR.x) */
 function vxbAvMat(m) {
   const U = m.userData.av = { avOn: { value: 0 }, avSL: { value: 9 }, avSM: { value: 2.02 }, avLuva: { value: new THREE.Color() }, avPonta: { value: new THREE.Color() }, avManga: { value: new THREE.Color() }, avPele: { value: new THREE.Color() } };
@@ -20623,7 +20623,7 @@ function vxbAvatar() { /* cores do boneco salvo nos uniforms (barato: só refaz 
   let b; try { b = AVT.mod.bracos(AVT.mod.decodificar(cod)); } catch (e) { console.warn('vxb: avatar', e); VXB.avCod = cod; U.avOn.value = 0; return; }
   VXB.avCod = cod; const sem = b.luva === 'nenhuma' || !b.corLuva;
   U.avPele.value.set(b.pele); U.avLuva.value.set(sem ? b.pele : b.corLuva); U.avPonta.value.set(sem || b.luva === 'meio_dedo' ? b.pele : b.corLuva); U.avManga.value.set(b.corManga || b.pele);
-  for (const k of ['avLuva', 'avPonta', 'avManga']) { if (U[k].value.equals(U.avPele.value)) continue; const c = U[k].value, m = Math.max(c.r, c.g, c.b); if (m > VXB_CLARO) c.multiplyScalar(VXB_CLARO / m); } /* av2: tecido branco ou muito claro fica abaixo do branco puro (com a luz do mapa e o relevo multiplicado ele estourava em branco chapado, sem sombra) */
+  for (const k of ['avLuva', 'avPonta', 'avManga']) { if (U[k].value.equals(U.avPele.value)) continue; const c = U[k].value, m = .2126 * c.r + .7152 * c.g + .0722 * c.b; if (m > VXB_CLARO) c.multiplyScalar(VXB_CLARO / m); } /* av3: limita a luminância (só o tecido muito claro escurece; vermelho e azul vivos ficam como estão) */ /* av2: tecido branco ou muito claro fica abaixo do branco puro (com a luz do mapa e o relevo multiplicado ele estourava em branco chapado, sem sombra) */
   U.avSL.value = sem ? 9 : 2 - (VXB_PUNHO[b.luva] || .12); U.avSM.value = b.corManga ? VXB_MANGA[b.manga] ?? 2.02 : 0; U.avOn.value = 1;
 }
 function vxbRegiao(geo, o, h) { /* avR de cada face (4 vértices seguidos = uma face de um voxel): região pelo centro do voxel, pesos pela média dos cantos */
@@ -20935,7 +20935,7 @@ function fpBuild(id, ud, gun, dono = vmGun) { // dono: quem recebe os voxels das
 // perspectiva (medido; antes a mão ficava no meio da tela com o antebraço esticado); esc: escala do objeto na mão.
 // MAO.giro: giro extra do objeto [x, y, z] (rad); dois: com as duas mãos (C4); sem ele a mão esquerda some (como a faca).
 const MAO_ITENS = new Set(['nade', 'smoke', 'flashb', 'molotov', 'inc', 'decoy', 'semtex', 'clay', 'monkey']);
-const MAO = { off: /[?&]mao=0\b/.test(location.search), foraL: [-.1, -.45, .15], vo: [0, .06, .22], ve: [-.55, .2, 0], esc: 1.3, punho: [0, .0, .035], giro: [0, 0, 0], c4: { punho: [-.03, -.06, .17], giro: [.4, 0, 0], def: .35, tela: [-.03, .07, .05, .12], vo: [-.03, .035, 0], ve: [0, 0, 0], maos: [[-.1, .02, 0], [.06, .02, 0]], maosDef: [[-.07, .07, -.02], [.05, .07, -.02]] } }; // c4r: punho: a bomba entre as mãos (no fluxo de verdade das Rodadas ela ficava 13 cm à frente e 10 cm acima delas, longe); maos/maosDef: desvio dos pulsos [esq, dir] (m, câmera): uma de cada lado da bomba (as duas ficavam juntas no punho da pistola)
+const MAO = { off: /[?&]mao=0\b/.test(location.search), v: { p: [.11, -.085, -.27], e: [.12, 0, -.1] }, sh: [.04, -.08, .1] /* gr2: enquadramento e ombros próprios (eram os da pistola; a pegada nova dela escondia a granada no punho e esticava o braço) */, foraL: [-.1, -.45, .15], vo: [0, .06, .22], ve: [-.55, .2, 0], esc: 1.3, punho: [0, .05, .0], giro: [0, 0, 0], c4: { punho: [-.03, -.06, .17], giro: [.4, 0, 0], def: .35, tela: [-.03, .07, .05, .12], vo: [-.03, .035, 0], ve: [0, 0, 0], maos: [[-.1, .02, 0], [.06, .02, 0]], maosDef: [[-.07, .07, -.02], [.05, .07, -.02]] } }; // c4r: punho: a bomba entre as mãos (no fluxo de verdade das Rodadas ela ficava 13 cm à frente e 10 cm acima delas, longe); maos/maosDef: desvio dos pulsos [esq, dir] (m, câmera): uma de cada lado da bomba (as duas ficavam juntas no punho da pistola)
 function maoBuild(ud, obj, X = {}) {
   const pk = 'p:pistol', ak = 'p:rifle', P = FPK.pistol, bn = vxbNomes(P, { pack: 'pistol' })[0];
   if (!fpReady(pk) || !fpReady(ak)) { Promise.all([fpLoad(pk), fpLoad(ak)]).then(() => X.pronto?.()); return false; }
@@ -20957,8 +20957,8 @@ function maoBuild(ud, obj, X = {}) {
   const arm = sd => fpBone(root, 'UpArm_' + sd), Ai = A.clone().invert();
   const bra = sd => ({ cl: fpBone(root, 'Arm_' + sd), ua: fpBone(root, 'UpArm_' + sd), fa: fpBone(root, 'Forearm_' + sd), wr: fpBone(root, 'BoneTwist_01' + sd + '_end'), hand: fpBone(root, 'Hand_' + sd), sd: sd === 'L' ? -1 : 1 });
   const arms = [bra('L'), bra('R')]; for (const a of arms) { if (a.hand) a.r0 = new V3().setFromMatrixPosition(a.hand.matrixWorld).applyMatrix4(Ai); if (a.wr) a.w0 = new V3().setFromMatrixPosition(a.wr.matrixWorld).applyMatrix4(Ai); } /* w0: mo1 (a mão da molotov vai com o pulso) */
-  const ik = arms.every(a => a.cl && a.ua && a.fa && a.wr) ? { arms, sh: P.sh, Cb: new THREE.Matrix4().copy(body.matrixWorld).invert().multiply(A), body } : null; // ombros recuados como na pistola (corte das mangas fora da tela)
-  const V = P.v, k = FPH / P.hr, ve = M.ve || MAO.ve || [0, 0, 0], tq = new THREE.Quaternion().setFromEuler(new THREE.Euler(V.e[1] + ve[1], Math.PI + V.e[0] + ve[0], V.e[2] + ve[2], 'YXZ'));
+  const ik = arms.every(a => a.cl && a.ua && a.fa && a.wr) ? { arms, sh: MAO.sh, Cb: new THREE.Matrix4().copy(body.matrixWorld).invert().multiply(A), body } : null; // ombros recuados como na pistola (corte das mangas fora da tela)
+  const V = MAO.v, k = FPH / P.hr, ve = M.ve || MAO.ve || [0, 0, 0], tq = new THREE.Quaternion().setFromEuler(new THREE.Euler(V.e[1] + ve[1], Math.PI + V.e[0] + ve[0], V.e[2] + ve[2], 'YXZ'));
   const holder = new THREE.Group(); holder.matrixAutoUpdate = false; holder.matrix.compose(new V3(...V.p).add(new V3(...(M.vo || MAO.vo))), tq, new V3(k, k, k)).multiply(A.clone().invert()); holder.add(root);
   const mz = new THREE.Object3D(); pv.add(mz);
   ud.fps2 = { holder, root, mixer, clips, act: null, cur: '', P, pk: 'mao', mz, follow: [], ik, body, C: an.matrix, aq: new THREE.Quaternion(), ap: new V3(), sl: new V3(), mao: true };
