@@ -26038,7 +26038,7 @@ function srvDamage(vid, aid, raw, zone, w) {
   if (v.hp <= 0) srvKill(v, a && a !== v ? a : null, w, zone === 'head');
 }
 function srvKill(v, a, w, hs) {
-  v.alive = false; v.hp = 0; v.deaths++; v.diedAt = now; v.respawnAt = now + 3;
+  v.alive = false; v.hp = 0; v.deaths++; v.diedAt = now; v.respawnAt = now + 3; v.mortoSeq = S.mortoSeq = (S.mortoSeq | 0) + 1; // ordem das mortes (os dois times zerados no mesmo quadro: bombTick)
   if (isR()) { v.act = null; bombDrop(v); srvDeathDrop(v); v.kit = false; }
   const tk = isR() && a && a !== v && a.team === v.team; // matou aliado: -300 e -1 abate
   if (tk) { a.kills = Math.max(0, a.kills - 1); a.money = Math.max(0, a.money - 300); }
@@ -26291,6 +26291,10 @@ function bombTick() {
     }
     if (!nc) return srvEndRound('t', 'Defesa eliminada');
   } else {
+    if (!nc && !nt) { // QA onda 2: os dois times zerados no mesmo quadro (o último CT mata o último T e morre logo depois): vence quem eliminou o outro primeiro (antes era sempre o ataque)
+      const ult = tm => ps.reduce((m, p) => p.team === tm ? Math.max(m, p.mortoSeq | 0) : m, 0);
+      return ult('t') < ult('ct') ? srvEndRound('ct', 'Ataque eliminado') : srvEndRound('t', 'Defesa eliminada');
+    }
     if (!nc) return srvEndRound('t', 'Defesa eliminada');
     if (!nt) return srvEndRound('ct', 'Ataque eliminado');
     if (now >= S.phaseEnd) return srvEndRound('ct', 'O tempo acabou');
