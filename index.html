@@ -670,11 +670,12 @@ summary{cursor:pointer;color:#fff;font-weight:700}
 #zpw{bottom:auto;top:calc(var(--u)*5.6);gap:calc(var(--u)*.5);font-size:calc(var(--u)*.9)}
 #zpw div{padding:calc(var(--u)*.3) calc(var(--u)*.8) calc(var(--u)*.45);border-radius:0;background:rgba(6,8,10,.72);font-weight:700;letter-spacing:.1em;box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 45%,transparent)}
 #zpw i{height:2px}
-#zrem{top:calc(var(--u)*1.2);left:calc(var(--u)*1.2);font-size:calc(var(--u)*.85);font-weight:700;letter-spacing:var(--ds-ls-cap);text-transform:uppercase;color:var(--ds-tx2)}
+#hud:has(#zhud:not(.hidden)) #room{top:calc(var(--u)*2)}
+#zrem{top:calc(var(--u)*3.3);left:calc(var(--u)*1.2);font-size:calc(var(--u)*.85);font-weight:700;letter-spacing:var(--ds-ls-cap);text-transform:uppercase;color:var(--ds-tx2)}
 #zrem b{font-family:var(--ds-f-display);font-weight:500;font-size:1.6em;color:#fff;letter-spacing:0;vertical-align:-.12em}
-#zinfo{top:calc(var(--u)*.1);left:calc(var(--u)*1.2);font-size:calc(var(--u)*.72);font-weight:700;letter-spacing:var(--ds-ls-cap);text-transform:uppercase;color:var(--ds-tx3)}
+#zinfo{top:calc(var(--u)*.8);left:calc(var(--u)*1.2);font-size:calc(var(--u)*.72);font-weight:700;letter-spacing:var(--ds-ls-cap);text-transform:uppercase;color:var(--ds-tx3)}
 #zinfo b{color:#ff8a6a}
-#zcolE{top:calc(var(--u)*3.6);left:calc(var(--u)*1.2)}
+#zcolE{top:calc(var(--u)*5.6);left:calc(var(--u)*1.2)}
 #zstreak{font-family:var(--ds-f-display);font-weight:500;font-size:calc(var(--u)*2.4);letter-spacing:.08em;color:var(--ds-z-gold)}
 #zprompt{top:auto;bottom:calc(var(--u)*15);font-size:calc(var(--u)*1.2);font-weight:700}
 #zprompt span{display:inline-block;padding:calc(var(--u)*.4) calc(var(--u)*1.4);border-radius:0;background:linear-gradient(90deg,transparent,rgba(6,8,10,.82) 10% 90%,transparent)}
@@ -773,6 +774,7 @@ body.dsintro #click::before{display:none}
 @keyframes dsMvIn{from{opacity:0;transform:translateX(40px)}}
 /* ---------- fim de partida ---------- */
 #hud.ending>*:not(#dsEnd):not(#board){opacity:0!important}
+#hud.ending #board{z-index:2}
 #dsEnd{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--u)*1.4);padding:calc(var(--u)*2);background:radial-gradient(ellipse at 50% 20%,rgba(40,30,10,.55),rgba(4,5,7,.9) 70%);opacity:0;transition:opacity .5s;font-size:var(--u);pointer-events:none}
 #dsEnd.lose{background:radial-gradient(ellipse at 50% 20%,rgba(70,10,10,.5),rgba(4,5,7,.92) 70%)}
 #dsEnd.z{background:radial-gradient(ellipse at 50% 20%,rgba(90,0,0,.55),rgba(4,2,2,.94) 70%)}
@@ -34583,7 +34585,7 @@ function updateHud(dt) {
   if (now > toastT) $('#toast').style.opacity = 0;
   dsEndTick();
   // placar
-  const showB = C.showBoard || C.phase === 'over';
+  const showB = C.showBoard || (C.phase === 'over' && !DS.end); /* DS: com a tela de fim o placar só aparece no Tab */
   $('#board').classList.toggle('hidden', !showB);
   if (showB) dsBoard(st, ps, ZM);
   fpsN++; fpsT += dt; if (fpsT >= .5) { fps = Math.round(fpsN / fpsT); fpsN = 0; fpsT = 0; }
