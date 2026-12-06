@@ -25712,7 +25712,7 @@ function clientHeartbeat(dt) {
   const pn = performance.now(); if (NET.hbAt && pn - NET.hbAt > 2000 && NET.lastHost) NET.lastHost = Math.max(NET.lastHost, pn - 2000); NET.hbAt = pn; // esta aba ficou travada (não o host): as mensagens da fila ainda chegam
   NET.pingT = (NET.pingT || 0) - dt; if (NET.pingT > 0) return; NET.pingT = 1;
   sendToHostFast({ t: 'ping', c: Math.round(performance.now()) });
-  if (NET.lastHost && performance.now() - NET.lastHost > 20000) lostConnection();
+  if (NET.lastHost && performance.now() - NET.lastHost > 20000 && !(NET.esperaHost && performance.now() - NET.esperaHost < CARGA_MAX)) lostConnection();
 }
 function lostConnection() {
   if (LB.on && !inGame) { LB.on = false; lobbyUI(); $('#joinStatus').textContent = 'O host fechou a sala'; setTimeout(() => leaveGame('O host fechou a sala'), 2500); return; }
@@ -25743,6 +25743,7 @@ function srvOnData(conn, d) {
   if (!d || typeof d !== 'object') return;
   conn.lastSeen = performance.now();
   if (typeof d.t !== 'string') return;
+  if (d.t === 'carregou') { conn.carga = 0; return; } // QA onda 2: terminou de montar o mapa (ver CARGA_MAX)
   if (d.t === 'ping') { if (conn.pid && finN(d.c) && d.c > 0 && d.c < 1e12 && taxaOk(conn, 'ping')) sendFastTo(conn, { t: 'pong', c: d.c }); return; } // só depois do join: conexão sem jogador não ganha resposta
   if (d.t === 'join' && !conn.pid) {
     const recusa = txt => { try { conn.send({ t: 'err', txt }); } catch (e) { } setTimeout(() => { try { conn.close(); } catch (e) { } }, 1500); }; // fechar logo perdia o motivo no caminho (o amigo via só "Conexão recusada")
@@ -25758,7 +25759,7 @@ function srvOnData(conn, d) {
     for (let n = 2; [...S.players.values()].some(p => p.name === name); n++) name = nome0.slice(0, 12) + ' (' + n + ')';
     const np = srvAddPlayer(id, name, false); np.skins = cleanSk(d.sk); np.chaveLeft = chaveLeft; np.nome0 = nome0;
     if (S.music) setTimeout(() => { try { if (S.music) conn.send({ t: 'music', url: S.music.url, el: srvMusPos(), paused: S.music.paused ? 1 : 0 }); } catch (e) { } }, 800); // música da sala já tocando
-    conn.grace = performance.now() + GRACE_MAPA; // quem entra no meio monta o mapa antes de mandar o primeiro sinal
+    conn.grace = performance.now() + GRACE_MAPA; if (!S.lobby) conn.carga = performance.now(); // quem entra no meio monta o mapa antes de mandar o primeiro sinal (carga: ver CARGA_MAX)
     conn.send({ t: 'welcome', you: id, st: S.st, code: NET.code, hk: NET.hostKey, lobby: S.lobby ? 1 : 0 });
     if (S.lobby) { lobbySync(); return; }
     broadcast({ t: 'info', txt: name + ' entrou na sala' });
@@ -26374,10 +26375,14 @@ function srvState() {
 // quem fechou a aba sem avisar (o WebRTC às vezes demora pra perceber) sai depois de 20 s sem mandar nada (12 s derrubava PC fraco que travava carregando)
 let dropCheckT = 0;
 const GRACE_MAPA = 45000; // ms extras de tolerância para montar o mapa (PC fraco/celular) ao começar ou entrar na partida
+// QA onda 2: celular/PC fraco montando a Vila ou o Sanatório pode passar dos 45 + 20 s, e o host derrubava quem ainda estava montando (e o
+// cliente desistia do host que ainda montava). Enquanto o outro lado não deu sinal de que terminou ('carregou' do cliente; qualquer
+// mensagem do host depois do 'start'), espera até CARGA_MAX; a ligação que cai de verdade fecha pelo 'close' do PeerJS como sempre
+const CARGA_MAX = 180000;
 function srvCheckTimeouts() {
   const pn = performance.now(); if (dropCheckT && pn - dropCheckT > 3000) for (const c of NET.conns.values()) c.lastSeen = Math.max(c.lastSeen || 0, pn); // o host é que travou (montando o mapa): não culpa os outros
   if (pn < dropCheckT) return; dropCheckT = pn + 1000;
-  for (const conn of [...NET.conns.values()]) if (conn.lastSeen && pn - conn.lastSeen > 20000 && pn > (conn.grace || 0)) { try { conn.close(); } catch (e) { } srvDrop(conn); }
+  for (const conn of [...NET.conns.values()]) if (conn.lastSeen && pn - conn.lastSeen > 20000 && pn > (conn.grace || 0) && !(conn.carga && pn - conn.carga < CARGA_MAX)) { try { conn.close(); } catch (e) { } srvDrop(conn); }
 }
 function srvTick(dt) {
   srvCheckTimeouts();
@@ -34446,12 +34451,13 @@ function sanePl(pl) {
 }
 function onMsg(m) { try { onMsgInner(m); } catch (e) { console.warn('mensagem inválida', m?.t, e); } }
 function onMsgInner(m) {
+  if (NET.esperaHost && m.t !== 'start') NET.esperaHost = 0; // QA onda 2: o host terminou de montar o mapa (ver CARGA_MAX)
   if (!m || typeof m !== 'object') return;
   if (MAPA_CLI && m.t !== 'zreset' && m.t !== 'bye') MAPA_CLI = null; // 6-g07: qualquer outra mensagem do host pode ter mexido no mapa
   switch (m.t) {
     case 'welcome': { C.myId = String(m.you); C.st = saneSt(m.st); NET.code = String(m.code || '').slice(0, 10); /* sala só com convite: código de 10 (com 8 o código e o link copiados no lobby não serviam) */ NET.hostKey = typeof m.hk === 'string' ? m.hk.slice(0, 16) : null;
       if (m.lobby) { LB.on = true; lobbyUI(); break; }
-      NET.lastHost = performance.now() + GRACE_MAPA; ZC.snapTs = 0; buildMap(C.st.map); enterGame(); break; } // V3: quem entra no meio monta o mapa com a mesma folga do 'start' (o 1.º sinal de vida do tick só vem depois de montar)
+      NET.lastHost = performance.now() + GRACE_MAPA; ZC.snapTs = 0; buildMap(C.st.map); enterGame(); sendToHost({ t: 'carregou' }); break; } // V3: quem entra no meio monta o mapa com a mesma folga do 'start' (o 1.º sinal de vida do tick só vem depois de montar)
     case 'room': if (typeof m.code === 'string' && /^([A-Z0-9]{5}|[A-Z0-9]{10})$/.test(m.code)) { NET.code = m.code; NET.hostKey = typeof m.hk === 'string' ? m.hk.slice(0, 16) : NET.hostKey; updateRoomInfo(); toast('A sala tem um código novo: ' + m.code, 5); } break;
     case 'match':
       dsIntroEnd(); dsMatchSnap(); $('#hud').classList.remove('ending'); /* QA: partida nova pela pausa: XP da tela de fim conta daqui e a abertura roda de novo */
@@ -34617,7 +34623,7 @@ function onMsgInner(m) {
     }
     case 'lobby': m.st = saneSt(m.st); if (!Array.isArray(m.pl)) m.pl = []; for (const q of m.pl) { if (q && typeof q === 'object') { q.id = String(q.id); q.n = String(q.n ?? '').slice(0, 20); q.c = /^#[0-9a-f]{3,8}$/i.test(q.c) ? q.c : '#cccccc'; q.tm = q.tm === 't' || q.tm === 'ct' ? q.tm : ''; q.av = avtLimpa(q.av) || ''; q.rd = q.rd ? 1 : 0; } } LB.data = m; C.st = m.st; lobbyUI(); break;
     case 'tolobby': LB.on = true; LB.ready = false; toMenu(); lobbyUI(); break;
-    case 'start': NET.lastHost = performance.now() + GRACE_MAPA; LB.on = false; C.st = saneSt(m.st); ZC.snapTs = 0; buildMap(C.st.map); MAPA_CLI = curMapId; enterGame(); lobbyUI(); break; // 6-g07: MAPA_CLI
+    case 'start': NET.lastHost = performance.now() + GRACE_MAPA; NET.esperaHost = performance.now(); LB.on = false; C.st = saneSt(m.st); ZC.snapTs = 0; buildMap(C.st.map); MAPA_CLI = curMapId; enterGame(); lobbyUI(); sendToHost({ t: 'carregou' }); break; // 6-g07: MAPA_CLI
     case 'deny': toast(m.txt, 4); LB.on = false; lobbyUI(); $('#joinStatus').textContent = m.txt; setTimeout(() => leaveGame(String(m.txt || '')), 2500); break;
     case 'bboom': { const p = new V3(m.p[0], m.p[1] + .6, m.p[2]); boomFx(p); play('c4', p); for (let i = 0; i < 6; i++) puff(p.clone().add(new V3(rand(-3, 3), rand(0, 3), rand(-3, 3))), 0x555555, 4, 3); break; }
     case 'nade': { spawnNade(m.id, m.k, m.p, m.v); const rp = R.get(m.id); if (rp && isW(m.k)) { setRemoteGun(rp, m.k); rp.thT = now; } break; } // arremesso em 3ª pessoa
@@ -35988,7 +35994,7 @@ function toMenu() {
 }
 function lobbyStart() {
   mfClose(); const st = LB.getForm(); save('lastSt', st); if (st.mode === 'zombies' && !(DEBUG && window.__semSorteio)) st.seed = 1 + Math.floor(Math.random() * 2e9); /* zumbi-v2 (Etapa 7): semente da partida (lugares sorteados iguais em todos os PCs) */ S.st = C.st = st; S.lobby = false; LB.on = false; S.fromLobby = true;
-  for (const c of NET.conns.values()) c.grace = performance.now() + GRACE_MAPA; // cada um monta o mapa no seu PC: quem demora não cai
+  for (const c of NET.conns.values()) { c.grace = performance.now() + GRACE_MAPA; c.carga = performance.now(); } // cada um monta o mapa no seu PC: quem demora não cai
   broadcast({ t: 'start', st }, C.myId); // os outros montam o mapa antes do primeiro "spawn"
   buildMap(st.map); enterGame(); srvStartMatch(); lobbyUI();
 }
