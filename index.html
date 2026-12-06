@@ -34795,7 +34795,7 @@ function mxResumo(st) {
     else ch.push(st.wing ? 'Wingman 2x2' : 'Competitivo', (+st.rounds || 8) + ' rodadas', +st.ff === 0 ? 'Sem fogo amigo' : 'Fogo amigo');
     ch.push((st.bots | 0) ? `${st.bots | 0} ${(st.bots | 0) === 1 ? 'bot' : 'bots'} · ${['Fácil', 'Normal', 'Difícil'][clamp(st.diff ?? 1, 0, 2)]}` : 'Sem bots');
   }
-  return { md, z, id, m, nome: MODE_N[md], mapa: m?.name || id || '-', desc: m?.desc || '', ch };
+  return { md, z, id, m, nome: MODE_N[md], mapa: m?.name || id || '-', desc: m?.desc ? m.desc[0].toUpperCase() + m.desc.slice(1) : '', ch }; /* a descrição sozinha no cartão começa com maiúscula ("duas casas..." → "Duas casas...") */
 }
 function mxCard(st, { edit = false, tag = '' } = {}) {
   const r = mxResumo(st);
