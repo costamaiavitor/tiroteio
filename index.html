@@ -21333,7 +21333,7 @@ const _lz = { a: new V3(), b: new V3(), c: new V3() };
 function fpLaser(F) {
   if (F.lz === undefined) { F.lz = null; F.root.traverse(o => { if (o.isLine && o.userData.laser) F.lz = o; }); if (!F.lz) return; const p = F.lz.geometry.attributes.position; F.lzL = _lz.a.fromBufferAttribute(p, 1).sub(_lz.b.fromBufferAttribute(p, 0)).length(); }
   const L = F.lz, p = L.geometry.attributes.position; L.updateWorldMatrix(true, false); vmCam.updateMatrixWorld();
-  const e = _lz.a.fromBufferAttribute(p, 0), t = L.worldToLocal(vmCam.localToWorld(_lz.b.set(0, 0, -8)));
+  const pe = vmCam.projectionMatrix.elements, e = _lz.a.fromBufferAttribute(p, 0), t = L.worldToLocal(vmCam.localToWorld(_lz.b.set(8 * pe[8] / pe[0], 8 * pe[9] / pe[5], -8))); /* w2: o ponto que cai no meio da tela (a projeção da vmCam desliza na tela larga/estreita, vmAspecto): o feixe ia parar acima da retícula */
   t.sub(e).normalize().multiplyScalar(F.lzL).add(e); p.setXYZ(1, t.x, t.y, t.z); p.needsUpdate = true;
 }
 // Fuzis, snipers, escopetas e metralhadoras com braços prontos: o gunAnim (das armas feitas no código) não roda nelas, então a recarga
@@ -23337,10 +23337,11 @@ function updateViewmodel(dt) {
 }
 // Proporção da tela: a arma em 1ª pessoa tem o enquadramento do 16:9 em qualquer tela. Mais estreita (4:3, 16:10, celular): o ângulo
 // horizontal da vmCam fica o do 16:9 (a arma não escorrega para a direita/fora) e a imagem desce até a borda de baixo do 16:9 bater na
-// da tela; mais larga (21:9): a vertical fica e a imagem vai para o lado (desvio da lente, xa = onde a arma fica no 16:9). Mirando, os
+// da tela; mais larga (21:9): o ângulo horizontal também fica o do 16:9 (a vertical fecha: é o 16:9 cortado em cima, com a borda de baixo
+// dele na da tela, a arma no canto de baixo à direita e sem o resto dos braços que a tela larga mostrava nos lados). Mirando, os
 // desvios somem com a mira (a mira continua no centro: a vmCam não gira, só a projeção desliza). Celular em pé: a vertical abre no
 // máximo cap vezes (senão a arma ficava minúscula no canto) e o 16:9, mais largo que a tela, encosta a borda direita na dela.
-const VMASP = { r: 16 / 9, fov: 62, xa: .45, cap: 2.4, a: 0 };
+const VMASP = { r: 16 / 9, fov: 62, cap: 2.4, a: 0 };
 function vmAspecto(ak) {
   const a = innerWidth / innerHeight, R = VMASP.r, k = 1 - clamp(ak || 0, 0, 1);
   const f = a < R ? Math.min(R / a, VMASP.cap) : R / a, q = R / (a * f); /* w2: mais larga que 16:9: o ângulo horizontal fica o do 16:9 (a vertical fecha e a borda de baixo do 16:9 encosta na da tela). Antes a tela larga abria para os lados e mostrava o resto dos braços (o corte da manga e o braço esquerdo gigante) */ // f: quanto a vertical abre; q > 1: o 16:9 ficou mais largo que a tela (celular em pé, com o teto cap)
