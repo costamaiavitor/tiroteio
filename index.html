@@ -34458,6 +34458,7 @@ function onMsgInner(m) {
       NET.lastHost = performance.now() + GRACE_MAPA; ZC.snapTs = 0; buildMap(C.st.map); enterGame(); break; } // V3: quem entra no meio monta o mapa com a mesma folga do 'start' (o 1.º sinal de vida do tick só vem depois de montar)
     case 'room': if (typeof m.code === 'string' && /^([A-Z0-9]{5}|[A-Z0-9]{10})$/.test(m.code)) { NET.code = m.code; NET.hostKey = typeof m.hk === 'string' ? m.hk.slice(0, 16) : NET.hostKey; updateRoomInfo(); toast('A sala tem um código novo: ' + m.code, 5); } break;
     case 'match':
+      dsIntroEnd(); dsMatchSnap(); $('#hud').classList.remove('ending'); /* QA: partida nova pela pausa: XP da tela de fim conta daqui e a abertura roda de novo */
       C.st = saneSt(m.st); if (curMapId !== C.st.map) buildMap(C.st.map); else clearFx();
       me.alive = false; me.downed = false; for (const rp of R.values()) { rp.alive = rp.dead = rp.downed = false; rp.buf = []; }
       break;
@@ -34501,6 +34502,7 @@ function onMsgInner(m) {
       break;
     // ----- modo zumbis -----
     case 'zreset':
+      if (ZC.over) { dsMatchSnap(); $('#hud').classList.remove('ending'); } /* QA: recomeço depois do fim de jogo: XP da próxima tela de fim conta daqui */
       if (curMapId && MAPA_FRESCO !== curMapId && !(MAPA_CLI === curMapId && !me.alive)) buildMap(curMapId); // 6-g06: o mapa que acabou de ser montado nesta mesma tarefa já está no estado inicial
       MAPA_CLI = null; // 6-g07
       me.alive = false; me.downed = false; C.spec = null;
@@ -34913,7 +34915,7 @@ function dsEndScreen(win, zr) {
       ${mode !== 'zombies' ? `<div class="es"><div><small>Precisão</small><b>${pct(s.h | 0, s.s | 0)}</b></div><div><small>Headshots</small><b>${pct(s.hk | 0, s.k | 0)}</b></div><div><small>Dano</small><b>${Math.round(s.dmg || 0)}</b></div></div>` : ''}</div>
     <div class="ep"><div class="et">PROGRESSO</div><div class="exp"><span class="lv" data-a="${a.L}">${a.L}</span><div class="xt"><div class="xl"><b>Nível <span class="lvn">${a.L}</span></b><em>+${gain | 0} XP</em></div><div class="xb big"><i style="--f:${(a.x / a.c).toFixed(3)}"></i></div><small class="xn">${b.x | 0} / ${b.c} XP para o nível ${b.L + 1}</small></div></div>
       ${ws.length ? `<div class="et sm">XP DAS ARMAS</div>${ws.map(wRow).join('')}` : '<div class="ehint">Use armas para ganhar XP e desbloquear acessórios no Arsenal.</div>'}</div></div>
-    <div class="ef"><span class="eret">Voltando ao lobby...</span><span><span class="kc">Tab</span> placar completo</span></div>`;
+    <div class="ef"><span class="eret">${mode === 'zombies' ? 'Recomeçando...' : 'Voltando ao lobby...'}</span><span><span class="kc">Tab</span> placar completo</span></div>`;
   $('#hud').appendChild(el); $('#hud').classList.add('ending');
   DS.end = { t0: now, a, b, el, ups: b.L - a.L };
   requestAnimationFrame(() => { el.classList.add('on'); setTimeout(() => dsEndXp(), 900); });
@@ -34928,7 +34930,7 @@ function dsEndXp() { /* barra de XP: enche até o nível de cima (se subiu, vira
 function dsEndTick() {
   const E = DS.end; if (!E) return;
   if (!inGame || (!DS.endHold && C.phase !== 'over' && !ZC.over && now - E.t0 > 3)) { /* endHold: fotos dos testes */ E.el.remove(); DS.end = null; $('#hud').classList.remove('ending'); return; }
-  const t = C.phase === 'over' ? Math.max(0, Math.ceil(C.timeLeft)) : 0, r = E.el.querySelector('.eret'), txt = t ? `Voltando em ${t} s` : 'Voltando...';
+  const t = C.phase === 'over' ? Math.max(0, Math.ceil(C.timeLeft)) : 0, r = E.el.querySelector('.eret'), txt = C.st?.mode === 'zombies' ? (t ? `Recomeça em ${t} s` : 'Recomeçando...') : t ? `Voltando em ${t} s` : 'Voltando...'; /* QA: zumbis recomeçam a partida (não voltam ao lobby) */
   if (r.textContent !== txt) r.textContent = txt;
 }
 function dsBoard(st, ps, ZM) { /* placar do Tab: cabeçalho com mapa e modo, times em blocos, sua linha acesa */
