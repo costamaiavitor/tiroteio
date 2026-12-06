@@ -18071,48 +18071,56 @@ function b11bPerdido(W) {
 
 // ---------- navegação dos bots (grade automática) ----------
 let NAV = null;
-function footFree(x, z) {
-  const L = colQuery(x - .45, x + .45, z - .45, z + .45, CG.q2);
-  for (let k = 0; k < L.length; k++) { const b = COL[L[k]]; if (b.maxY <= .05) continue; if (x + .45 > b.minX && x - .45 < b.maxX && z + .45 > b.minZ && z - .45 < b.maxZ && b.minY < 1.8) return false; }
+// QA onda 2: grade de 1 m e folga de .38 (o corpo tem .34): na de 2 m com folga de .45 as portas das casas ficavam sem nó, o interior virava
+// uma ilha (favela: 156 de 524 nós fora do grafo principal; dust 32, armazém 12) e o bot que entrava numa casa não achava caminho, ia em
+// linha reta até a parede e ficava pulando no canto (o "bot parado no ar" da onda 1)
+const NAV_ST = 1, NAV_R = .38;
+function footFree(x, z, r = .45) {
+  const L = colQuery(x - r, x + r, z - r, z + r, CG.q2);
+  for (let k = 0; k < L.length; k++) { const b = COL[L[k]]; if (b.maxY <= .05) continue; if (x + r > b.minX && x - r < b.maxX && z + r > b.minZ && z - r < b.maxZ && b.minY < 1.8) return false; }
   return true;
 }
-function segClear(ax, az, bx, bz) {
+function segClear(ax, az, bx, bz, r = .45) {
   const d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d / .4);
-  for (let i = 1; i < n; i++) { const t = i / n; if (!footFree(lerp(ax, bx, t), lerp(az, bz, t))) return false; }
+  for (let i = 1; i < n; i++) { const t = i / n; if (!footFree(lerp(ax, bx, t), lerp(az, bz, t), r)) return false; }
   return true;
 }
 function buildNav(M) {
-  const st = 2, x0 = -M.w / 2 + 1, z0 = -M.d / 2 + 1, nx = Math.floor((M.w - 2) / st) + 1, nz = Math.floor((M.d - 2) / st) + 1;
+  const st = NAV_ST, x0 = -M.w / 2 + 1, z0 = -M.d / 2 + 1, nx = Math.floor((M.w - 2) / st) + 1, nz = Math.floor((M.d - 2) / st) + 1;
   const grid = new Int32Array(nx * nz).fill(-1), nodes = [];
-  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const x = x0 + i * st, z = z0 + j * st; if (footFree(x, z)) { grid[i * nz + j] = nodes.length; nodes.push({ x, z, n: [] }); } }
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const x = x0 + i * st, z = z0 + j * st; if (footFree(x, z, NAV_R)) { grid[i * nz + j] = nodes.length; nodes.push({ x, z, n: [] }); } }
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
     const a = grid[i * nz + j]; if (a < 0) continue;
     for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
       if (!di && !dj) continue; const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= nx || jj >= nz) continue;
       const b = grid[ii * nz + jj]; if (b < 0) continue;
-      if (segClear(nodes[a].x, nodes[a].z, nodes[b].x, nodes[b].z)) nodes[a].n.push(b);
+      if (segClear(nodes[a].x, nodes[a].z, nodes[b].x, nodes[b].z, NAV_R)) nodes[a].n.push(b);
     }
   }
   NAV = { nodes };
 }
-function nearestNode(x, z) {
-  let best = -1, bd = 1e9;
-  for (let i = 0; i < NAV.nodes.length; i++) { const n = NAV.nodes[i], d = (n.x - x) ** 2 + (n.z - z) ** 2; if (d < bd) { bd = d; best = i; } }
-  return best;
+// vis: o nó mais perto que se alcança em linha reta (o mais perto de todos pode estar do outro lado de uma parede fina)
+function nearestNode(x, z, vis) {
+  let best = -1, bd = 1e9; const N = NAV.nodes;
+  for (let i = 0; i < N.length; i++) { const n = N[i], d = (n.x - x) ** 2 + (n.z - z) ** 2; if (d < bd) { bd = d; best = i; } }
+  if (!vis || best < 0 || segClear(x, z, N[best].x, N[best].z, NAV_R)) return best;
+  let b2 = -1, d2 = 9; // até 3 m
+  for (let i = 0; i < N.length; i++) { const n = N[i], d = (n.x - x) ** 2 + (n.z - z) ** 2; if (d < d2 && segClear(x, z, n.x, n.z, NAV_R)) { d2 = d; b2 = i; } }
+  return b2 >= 0 ? b2 : best;
 }
 function navPath(ax, az, bx, bz) {
   if (!NAV || !NAV.nodes.length) return [[bx, bz]];
-  const s = nearestNode(ax, az), g = nearestNode(bx, bz);
+  const s = nearestNode(ax, az, true); let g = nearestNode(bx, bz);
   if (s < 0 || g < 0) return [[bx, bz]];
-  const prev = new Int32Array(NAV.nodes.length).fill(-2); prev[s] = -1;
-  const q = [s];
-  for (let qi = 0; qi < q.length; qi++) { const c = q[qi]; if (c === g) break; for (const n of NAV.nodes[c].n) if (prev[n] === -2) { prev[n] = c; q.push(n); } }
-  if (prev[g] === -2) return [[bx, bz]];
-  const path = []; for (let c = g; c !== -1; c = prev[c]) path.push([NAV.nodes[c].x, NAV.nodes[c].z]);
-  path.reverse();
-  // corta caminho: pula nós enquanto houver linha livre
+  const N = NAV.nodes, prev = new Int32Array(N.length).fill(-2); prev[s] = -1;
+  const q = [s]; let perto = s, pd = Infinity;
+  for (let qi = 0; qi < q.length; qi++) { const c = q[qi]; if (c === g) break; const dd = (N[c].x - bx) ** 2 + (N[c].z - bz) ** 2; if (dd < pd) { pd = dd; perto = c; } for (const n of N[c].n) if (prev[n] === -2) { prev[n] = c; q.push(n); } }
+  let fim = true; if (prev[g] === -2) { g = perto; fim = false; } // sem caminho até o alvo: vai até o ponto alcançável mais perto dele (antes ia em linha reta, contra a parede)
+  const path = []; for (let c = g; c !== -1; c = prev[c]) path.push([N[c].x, N[c].z]);
+  path.reverse(); if (fim && segClear(path[path.length - 1][0], path[path.length - 1][1], bx, bz, NAV_R)) path.push([bx, bz]);
+  // corta caminho: avança enquanto houver linha livre do ponto atual (grade de 1 m: o laço de trás para a frente custava caro nos caminhos longos)
   const out = []; let cur = [ax, az], i = 0;
-  while (i < path.length) { let j = path.length - 1; while (j > i && !segClear(cur[0], cur[1], path[j][0], path[j][1])) j--; out.push(path[j]); cur = path[j]; i = j + 1; }
+  while (i < path.length) { let j = i; while (j + 1 < path.length && segClear(cur[0], cur[1], path[j + 1][0], path[j + 1][1], NAV_R)) j++; out.push(path[j]); cur = path[j]; i = j + 1; }
   return out;
 }
 
@@ -38113,7 +38121,7 @@ setTimeout(() => { let q = Promise.resolve(); for (const k of Object.keys(FPM)) 
 requestAnimationFrame(frame);
 // ganchos de depuração (usados nos testes automáticos); só em desenvolvimento (DEBUG), nunca no site publicado
 if (DEBUG) queueMicrotask(() => { if (window.__T) Object.assign(window.__T, { DS, dsIntroStart, dsIntroEnd, dsEndScreen, dsMedal, dsLevelUp, dsMvp, warmMsg, centerMsg, feedAdd, showHitmarker, toast }); }); /* DS */
-if (DEBUG) window.__T = { get NOW() { return now; }, FPA, attOn, vxExport, vxbExport, VXB, VX, VXZ, vxzArma, vxzAlvos, vxzNucleo, vxzHash, VMC, THREE, FPW, fpw, akAnim, akPassada, showPause, attPartsProc, skinSwatch, MARKS, startFire, startSmoke, startDecoy, nades, losClear, srvHE, V3, srvEndRound, srvStartRound, srvKill, setTeam, srvTarget, botBuy, addMark, sendMark, srvState, decoys, openBuy, flashBang, spawnNade, srvDamage, srvHandle, fires, smokes, startHost, S, C, me, G, R, NET, W, MAPS, COL: () => COL, onMsg, srvOnData, srvDrop, LB, PROF, sendToHost, buildMap, navPath, trace, camera, shoot, equip, knifeAttack, throwNade, srvBuy, srvStartMatch, broadcast,
+if (DEBUG) window.__T = { get NOW() { return now; }, FPA, attOn, vxExport, vxbExport, VXB, VX, VXZ, vxzArma, vxzAlvos, vxzNucleo, vxzHash, VMC, THREE, FPW, fpw, akAnim, akPassada, showPause, attPartsProc, skinSwatch, MARKS, startFire, startSmoke, startDecoy, nades, losClear, srvHE, V3, srvEndRound, srvStartRound, srvKill, setTeam, srvTarget, botBuy, addMark, sendMark, srvState, decoys, openBuy, flashBang, spawnNade, srvDamage, srvHandle, fires, smokes, startHost, S, C, me, G, R, NET, W, MAPS, COL: () => COL, get NAV() { return NAV; }, nearestNode, segClear, footFree, onMsg, srvOnData, srvDrop, LB, PROF, sendToHost, buildMap, navPath, trace, camera, shoot, equip, knifeAttack, throwNade, srvBuy, srvStartMatch, broadcast,
   CFG, applyQuality, renderer, Z, ZC, get ZD() { return ZD; }, FF, startReload, vmCam, vmRoot, thQ, THC, thPump, grantAllSkins, PROF, openBuy, closeBuy, KG, HAND3D, KANIM, ARMS, GRIP, FRAME, FPK, FPW, FPC, FPM, FPV, FPKNIFE, gunModel, get vmGun() { return vmGun; }, srvZUse, srvZHold, zHit, zStartRound, zSpawnOne, zCount, zHp, zHurt, zCands, keys, zUse, zInteract, spawnNade, zKill, zDrop, zEndRound,
   sim(sec, dt = 1 / 60) { window.__simLock = true; if (window.__simNow) now = window.__simNow; for (let t = 0; t < sec; t += dt) { now += dt; tick(dt); } window.__simNow = now; } };
 if (DEBUG) Object.assign(window.__T, { remoteGunTpl, RGUN, VX2, VX3L, zBoxShow, arma3, setRemoteGun, getRemote, AR, arsenalUI, ATT, ARVX, arVox, arSnap, arModel: () => ARV, BIND, BIND_A, bindPoe, bindTira, bindPadrao, bindConflito, bindLoad, bHeld, kN, inputDown, inputUp, ctlUI, lostConnection, sairSala, MSQ, NET_: () => NET }); // testes (pendências de proporção, 3ª pessoa e Arsenal)
