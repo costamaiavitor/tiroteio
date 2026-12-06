@@ -25272,13 +25272,13 @@ function clientHeartbeat(dt) {
   if (NET.lastHost && performance.now() - NET.lastHost > 20000) lostConnection();
 }
 function lostConnection() {
-  if (LB.on && !inGame) { LB.on = false; lobbyUI(); $('#joinStatus').textContent = 'O host fechou a sala'; setTimeout(leaveGame, 2500); return; }
+  if (LB.on && !inGame) { LB.on = false; lobbyUI(); $('#joinStatus').textContent = 'O host fechou a sala'; setTimeout(() => leaveGame('O host fechou a sala'), 2500); return; }
   if (!inGame || NET.lost) return;
   NET.lost = true;
   document.exitPointerLock?.();
   $('#pause').classList.add('hidden');
   const c = $('#center'); c.innerHTML = '<div class="big">Conexão com o host perdida</div><div class="small">Volte ao menu e entre de novo</div>';
-  setTimeout(() => leaveGame(), 4000);
+  setTimeout(() => leaveGame('A conexão com o host caiu. Entre de novo pelo código.'), 4000);
 }
 
 // ================================================================
@@ -34165,7 +34165,7 @@ function onMsgInner(m) {
     case 'lobby': m.st = saneSt(m.st); if (!Array.isArray(m.pl)) m.pl = []; for (const q of m.pl) { if (q && typeof q === 'object') { q.id = String(q.id); q.n = String(q.n ?? '').slice(0, 20); q.c = /^#[0-9a-f]{3,8}$/i.test(q.c) ? q.c : '#cccccc'; q.tm = q.tm === 't' || q.tm === 'ct' ? q.tm : ''; q.av = avtLimpa(q.av) || ''; q.rd = q.rd ? 1 : 0; } } LB.data = m; C.st = m.st; lobbyUI(); break;
     case 'tolobby': LB.on = true; LB.ready = false; toMenu(); lobbyUI(); break;
     case 'start': NET.lastHost = performance.now() + GRACE_MAPA; LB.on = false; C.st = saneSt(m.st); ZC.snapTs = 0; buildMap(C.st.map); MAPA_CLI = curMapId; enterGame(); lobbyUI(); break; // 6-g07: MAPA_CLI
-    case 'deny': toast(m.txt, 4); LB.on = false; lobbyUI(); $('#joinStatus').textContent = m.txt; setTimeout(leaveGame, 2500); break;
+    case 'deny': toast(m.txt, 4); LB.on = false; lobbyUI(); $('#joinStatus').textContent = m.txt; setTimeout(() => leaveGame(String(m.txt || '')), 2500); break;
     case 'bboom': { const p = new V3(m.p[0], m.p[1] + .6, m.p[2]); boomFx(p); play('c4', p); for (let i = 0; i < 6; i++) puff(p.clone().add(new V3(rand(-3, 3), rand(0, 3), rand(-3, 3))), 0x555555, 4, 3); break; }
     case 'nade': { spawnNade(m.id, m.k, m.p, m.v); const rp = R.get(m.id); if (rp && isW(m.k)) { setRemoteGun(rp, m.k); rp.thT = now; } break; } // arremesso em 3ª pessoa
     case 'msg': centerMsg(String(m.txt ?? '').slice(0, 80), String(m.sub ?? '').slice(0, 160), finN(m.dur) ? clamp(m.dur, 0, 30) : 3); if (typeof m.snd === 'string') play(m.snd); break;
@@ -36157,6 +36157,7 @@ $('#inName').onblur = () => { if (!$('#inName').value.trim()) $('#inName').value
 { const q = new URLSearchParams(location.search), sala = q.get('sala'), h = q.get('h'); if (sala) { $('#inCode').value = sala.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10); /* 10: link da sala só com convite */ NET.linkKey = h && /^[A-Z0-9]{10}$/.test(h) ? h : null; $('#joinStatus').textContent = 'Código preenchido pelo link — clique em Entrar'; } }
 $('#btnHost').disabled = $('#btnHostPriv').disabled = $('#btnJoin').disabled = false;
 $('#btnHost').textContent = 'Jogar';
+try { const av = sessionStorage.getItem('tiroteio.aviso'); if (av) { sessionStorage.removeItem('tiroteio.aviso'); const st = $('#joinStatus'); st.textContent = av; st.className = 'status err'; } } catch (e) { }
 MFO.get = LB.getForm = matchForm($('#lbForm'), getHostForm(), mfMudou); MN.priv = !!load('salaPriv', 0);
 mnModos(); msqTopo(); mnNovidades();
 $('#mfBack').onclick = () => document.querySelector('#menu .tabs [data-tab="play"]').click();
@@ -36291,7 +36292,7 @@ function enterGame() {
   vmSetWeapon('knife'); updateRoomInfo();
   window.onbeforeunload = e => { releaseInput(); document.exitPointerLock?.(); e.preventDefault(); return ''; }; // se a pessoa cancelar, volta parada e na pausa
 }
-function leaveGame() { window.onbeforeunload = null; if (PROF.cloud) profSave(true); try { NET.peer?.destroy(); } catch (e) { } location.href = location.pathname; } // salva o XP dos últimos segundos antes de recarregar
+function leaveGame(aviso) { window.onbeforeunload = null; if (typeof aviso === 'string' && aviso) try { sessionStorage.setItem('tiroteio.aviso', aviso.slice(0, 160)); } catch (e) { } /* o motivo (removido, sala fechada, conexão caiu) aparece de novo depois de recarregar */ if (PROF.cloud) profSave(true); try { NET.peer?.destroy(); } catch (e) { } location.href = location.pathname; } // salva o XP dos últimos segundos antes de recarregar
 
 // ================================================================
 // Loop principal
