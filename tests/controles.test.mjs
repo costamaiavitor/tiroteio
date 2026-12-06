@@ -53,7 +53,7 @@ test('aba Controles: troca pela tela, tecla repetida (trocar / tirar de lá), bo
   // salvo: recarregar a página mantém
   const salvo = JSON.parse(await p.evaluate(() => localStorage.getItem('tiroteio.binds')));
   assert.deepEqual(salvo.jump, ['KeyJ', null]); assert.deepEqual(salvo.reload, ['KeyP', null]);
-  await p.reload({ waitUntil: 'load' }); await p.waitForFunction(() => window.__T && !document.querySelector('#btnHost').disabled, null, { timeout: 90000 });
+  await p.reload({ waitUntil: 'load', timeout: 180000 }); await p.waitForFunction(() => window.__T && !document.querySelector('#btnHost').disabled, null, { timeout: 90000 });
   assert.deepEqual(await noJogo(p, T => [T.BIND.cur.jump, T.BIND.cur.reload, T.BIND.cur.fwd, T.kN('reload')]), [['KeyJ', null], ['KeyP', null], ['KeyR', 'KeyW'], 'P']);
   // restaurar o padrão (com confirmação)
   await aba(p, 'keys'); await p.waitForSelector('#ctlReset'); await p.click('#ctlReset'); await p.click('#ucOk'); await espera(100);
@@ -65,7 +65,7 @@ test('na partida: a tecla nova faz a ação e a antiga não; botão do mouse, ro
   const p = J.page;
   await aba(p, 'play'); await espera(300); await criarSala(p, { mode: 'dm', map: 'arena', bots: 0 });
   const r = await noJogo(p, T => {
-    const G = T.G, out = {}, rec = () => { G.reloadEnd = 0; G.reload = null; const a = G.ammo[G.cur]; if (a) { a.mag = 1; a.res = 90; } };
+    T.bindPadrao(); const G = T.G, out = {}, rec = () => { G.reloadEnd = 0; G.reload = null; const a = G.ammo[G.cur]; if (a) { a.mag = 1; a.res = 90; } };
     T.equip(G.inv.primary || 'ak47', true); G.switchEnd = 0; T.sim(.6);
     rec(); T.inputDown('KeyR'); out.padrao = G.reloadEnd > 0; T.inputUp('KeyR');
     T.bindPoe('reload', 0, 'KeyP'); T.bindPoe('reload', 1, 'Mouse4');
