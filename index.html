@@ -25941,11 +25941,11 @@ function srvTick(dt) {
       let lead = null; for (const p of S.players.values()) if (!lead || p.kills > lead.kills) lead = p;
       if (isTDM()) { const sc = { t: S.tdmLeft?.t || 0, ct: S.tdmLeft?.ct || 0 }; for (const p of S.players.values()) if (sc[p.team] !== undefined) sc[p.team] += p.kills; S.score = sc;
         const win = sc.t >= st.frags * 2 ? 't' : sc.ct >= st.frags * 2 ? 'ct' : now >= S.phaseEnd && sc.t !== sc.ct ? (sc.t > sc.ct ? 't' : 'ct') : null;
-        if (win) { S.phase = 'over'; S.phaseEnd = now + 10; S.winner = win; for (const p of S.players.values()) sendTo(p.id, { t: 'mend', w: p.team === win ? p.id : null }); broadcast({ t: 'msg', txt: 'TIME ' + TDMN[win].toUpperCase() + ' VENCEU!', sub: `${sc.t} x ${sc.ct} — nova partida em 10s`, dur: 9, snd: 'win' }); srvState(); }
+        if (win) { S.phase = 'over'; S.phaseEnd = now + 10; S.winner = win; for (const p of S.players.values()) sendTo(p.id, { t: 'mend', w: p.team === win ? p.id : null }); broadcast({ t: 'msg', txt: 'TIME ' + TDMN[win].toUpperCase() + ' VENCEU!', sub: `${sc.t} x ${sc.ct} — ${S.fromLobby ? 'volta ao lobby' : 'nova partida'} em 10s`, dur: 9, snd: 'win' }); srvState(); }
         lead = null; }
       if (dmv() === 2) { lead = null; for (const p of S.players.values()) if (!lead || (p.gg | 0) > (lead.gg | 0)) lead = p; if (lead && (lead.gg | 0) < GG.length && now < S.phaseEnd) lead = null; }
       if (dmv() === 4) { lead = null; S.phaseEnd = now + 600; } // treino não acaba
-      if (lead && (dmv() === 2 || lead.kills >= st.frags || now >= S.phaseEnd)) { S.phase = 'over'; S.phaseEnd = now + 10; S.winner = lead.id; broadcast({ t: 'mend', w: lead.id }); broadcast({ t: 'msg', txt: lead.name + ' VENCEU!', sub: (dmv() === 2 ? 'Completou a corrida armada' : `${lead.kills} abates`) + ' — nova partida em 10s', dur: 9, snd: 'win' }); srvState(); }
+      if (lead && (dmv() === 2 || lead.kills >= st.frags || now >= S.phaseEnd)) { S.phase = 'over'; S.phaseEnd = now + 10; S.winner = lead.id; broadcast({ t: 'mend', w: lead.id }); broadcast({ t: 'msg', txt: lead.name + ' VENCEU!', sub: (dmv() === 2 ? 'Completou a corrida armada' : `${lead.kills} abates`) + (S.fromLobby ? ' — volta ao lobby em 10s' : ' — nova partida em 10s'), dur: 9, snd: 'win' }); srvState(); }
     } else if (S.phase === 'over' && now >= S.phaseEnd) srvAfterMatch();
   } else {
     switch (S.phase) {
