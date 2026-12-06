@@ -26456,6 +26456,10 @@ function botThink(p, dt) {
     b.yaw += clamp(ty, -mx, mx); b.pitch += clamp(Math.atan2(dy, hd) - b.pitch, -mx, mx);
     b.lastSeen = [tgt.pos[0], tgt.pos[2]]; b.lastSeenT = now;
     if (wid === 'knife') { wish.set(dx / hd, 0, dz / hd); }
+    else if (w.pellets && hd > 14) { /* QA: escopeta de longe chega perto pelo caminho (dois bots de escopeta a 40 m ficavam parados atirando um no outro sem acertar) */
+      if (now >= b.repathAt || !b.path.length) { b.path = navPath(pos.x, pos.z, tgt.pos[0], tgt.pos[2]); b.repathAt = now + 1.5; }
+      const nx = b.path[0]; if (nx) { const ex = nx[0] - pos.x, ez = nx[1] - pos.z, d = Math.hypot(ex, ez); if (d < .8) b.path.shift(); else wish.set(ex / d, 0, ez / d); }
+    }
     else if (D.strafe) { b.strafeT -= dt; if (b.strafeT <= 0) { b.strafeT = rand(.3, .9); b.strafeDir = Math.random() < .5 ? -1 : 1; } wish.set(Math.cos(b.yaw), 0, -Math.sin(b.yaw)).multiplyScalar(b.strafeDir * .6); }
     if (!frozen && !p.act && dmv() !== 4 && now >= b.reactAt && Math.abs(ty) < .12 && now >= b.nextFire && now >= b.reloadEnd) botShoot(p, tgt, D, wid, eye, td);
   } else {
