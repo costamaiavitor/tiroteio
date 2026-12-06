@@ -28905,7 +28905,7 @@ function zSpawnOne() {
     if (ZBAL.tipos[kind]) zTamanho(z, kind, D); // zumbi-v2: marcha, velocidade, dano e ritmo pelo tamanho do tipo (Brutamonte lento e forte, Veloz rápido e fraco)
     if (kind === 5) z.scrT = now + 3; // Gritador
     if (c.i >= 0) { const w = ZD.windows[c.i], d = rand(4, 7), t = rand(-2, 2); z.st = 'out'; z.win = c.i; P.set(w.x + w.n[0] * d + w.tx * t, 0, w.z + w.n[1] * d + w.tz * t); z.yaw = Math.atan2(w.n[0], w.n[1]); }
-    else { let x = c.x, zz = c.z; for (let k = 0; k < 6; k++) { const tx = c.x + rand(-1, 1), tz = c.z + rand(-1, 1), cc = ffCell(tx, tz); if (cc >= 0 && FF.walk[cc]) { x = tx; zz = tz; break; } } z.st = 'rise'; P.set(x, -1.8, zz); }
+    else { let x = c.x, zz = c.z; /* ex: ponto exato do chefe (raio e chão livre já conferidos); o desvio de ±1 m tirava o lacaio do raio */ if (!c.ex) for (let k = 0; k < 6; k++) { const tx = c.x + rand(-1, 1), tz = c.z + rand(-1, 1), cc = ffCell(tx, tz); if (cc >= 0 && FF.walk[cc]) { x = tx; zz = tz; break; } } z.st = 'rise'; P.set(x, -1.8, zz); }
   }
   campStatus(z); // O3-D03: vida, velocidade e ataque dos tipos da campanha
   z.maxHp = z.hp; z.chkX = P.x; z.chkZ = P.z;
@@ -32541,14 +32541,14 @@ const campChefeNp = () => { let n = 0; for (const p of S.players.values()) if (!
 // ---------- host: nascer (chefe e lacaios) pelo zSpawnOne, com o tipo e o lugar forçados e sem mexer na conta da rodada ----------
 function campChefeOnde(cands, onde) { // CAMP_G.nasce durante o nascimento forçado: troca os pontos (lista mexida no lugar)
   if (!onde) return;
-  if (finN(onde.x) && finN(onde.z)) { cands.length = 0; cands.push({ i: -1, x: onde.x, z: onde.z }); return; }
+  if (finN(onde.x) && finN(onde.z)) { cands.length = 0; cands.push({ i: -1, x: onde.x, z: onde.z, ex: 1 }); return; }
   if (onde === 'portoes' || Array.isArray(onde.win)) { const ok = cands.filter(c => c.i >= 0 && (!onde.win || onde.win.includes(c.i))); if (ok.length) { cands.length = 0; cands.push(...ok); } return; }
   if (onde === 'chao') { const ok = cands.filter(c => c.i < 0); if (ok.length) { cands.length = 0; cands.push(...ok); } return; }
   const R = onde.perto || (onde === 'perto' ? CAMP_CHEFE_BASE.lacPerto : null); if (!R) return;
   const tg = [...S.players.values()].filter(p => p.alive && !p.downed), act = zActive(); if (!tg.length) return;
   for (let k = 0; k < 90; k++) { // como o Carniceiro: um raio em volta de um jogador, em chão andável de sala aberta (depois de 60 tentativas, folga menor)
     const q = tg[Math.floor(Math.random() * tg.length)], a = Math.random() * Math.PI * 2, d = rand(R[0], R[1]), x = q.pos[0] + Math.cos(a) * d, z = q.pos[2] + Math.sin(a) * d, c = ffCell(x, z);
-    if (c >= 0 && FF.walk[c] && isFinite(FF.dist[c]) && act.has(zRoomAt(x, z)) && footFreeR(x, z, k < 60 ? .6 : .42)) { cands.length = 0; cands.push({ i: -1, x, z }); return; }
+    if (c >= 0 && FF.walk[c] && isFinite(FF.dist[c]) && act.has(zRoomAt(x, z)) && footFreeR(x, z, k < 60 ? .6 : .42)) { cands.length = 0; cands.push({ i: -1, x, z, ex: 1 }); return; }
   }
   let best = null, bd = Infinity; // sem chão livre no raio (corredor estreito): a janela ou o chão de sair mais perto de um jogador (antes: um ponto comum qualquer, às vezes a 30 m)
   for (const c of cands) { let d = Infinity; for (const q of tg) d = Math.min(d, Math.hypot(q.pos[0] - c.x, q.pos[2] - c.z)); if (d < bd) { bd = d; best = c; } }
