@@ -73,6 +73,22 @@ test('V11 reentrada: com o mesmo nome E o mesmo token recupera os pontos; só o 
   assert.equal(r.dinheiroImpostor, 500); assert.equal(r.dinheiroVolta, 7777);
 });
 
+// Onda 2 (QA): voltou antes de o host notar a queda (a ligação velha ainda aberta): com o mesmo nome E token tira o fantasma e recupera;
+// só com o nome (sem token) continua entrando como "Nome (2)" sem mexer no outro
+test('V11b reentrada antes do host notar a queda: o fantasma sai, o nome e os pontos voltam; sem o token não derruba ninguém', async () => {
+  const r = await noJogo(J.page, T => {
+    const tok = '89abcdef-0123-4567-89ab-cdef01234567';
+    const a = __entrar('Dora', { rk: tok }); T.S.players.get(a.pid).money = 4321;
+    const imp = __entrar('Dora'); const nomeImp = T.S.players.get(imp.pid)?.name, aVivo = T.S.players.has(a.pid); T.srvDrop(imp);
+    const b = __entrar('Dora', { rk: tok }); const pb = T.S.players.get(b.pid);
+    const o = { nomeImp, aVivo, fantasma: T.S.players.has(a.pid), velhaFechada: !!a.fechada, nome: pb?.name, dinheiro: pb?.money, doras: [...T.S.players.values()].filter(p => p.name.startsWith('Dora')).length };
+    T.srvDrop(b); return o;
+  });
+  assert.equal(r.nomeImp, 'Dora (2)'); assert.equal(r.aVivo, true, 'sem token não derruba o outro');
+  assert.equal(r.fantasma, false); assert.equal(r.velhaFechada, true);
+  assert.equal(r.nome, 'Dora'); assert.equal(r.dinheiro, 4321); assert.equal(r.doras, 1);
+});
+
 test('V04 shot: arma que não tem, origem longe e cadência estourada são recusados; tiro válido é repassado', async () => {
   const r = await noJogo(J.page, T => {
     const a = __entrar('Atirador'), b = __entrar('Plateia'), p = T.S.players.get(a.pid); T.sim(.5); p.anom = null; b.out.length = 0;

@@ -25756,6 +25756,7 @@ function srvOnData(conn, d) {
     let name = String(d.name || 'Jogador').normalize('NFKC').replace(INVISIVEIS, '').trim().slice(0, 16) || 'Jogador';
     const nome0 = name, rk = typeof d.rk === 'string' && /^[0-9a-f-]{8,40}$/i.test(d.rk) ? d.rk : null, chaveLeft = rk ? nome0 + '\u0000' + rk : nome0; // rk: token de reentrada (só quem tem nome E token recupera a partida)
     if (S.banidos?.has(chaveLeft) || S.banidos?.has('nome:' + nome0)) { conn.pid = null; NET.conns.delete(id); return recusa('Você foi removido desta sala pelo host'); }
+    if (rk) { const velho = [...S.players.values()].find(p => !p.isBot && p.id !== id && p.chaveLeft === chaveLeft), vc = velho && NET.conns.get(velho.id); if (vc && vc !== conn) srvDrop(vc); } // QA onda 2: voltou (mesmo nome E token) antes de o host notar a queda (até 20 s sem sinal): tira o fantasma parado no mapa, e nos Zumbis os pontos e armas voltam (antes entrava como "Nome (2)" e perdia tudo)
     for (let n = 2; [...S.players.values()].some(p => p.name === name); n++) name = nome0.slice(0, 12) + ' (' + n + ')';
     const np = srvAddPlayer(id, name, false); np.skins = cleanSk(d.sk); np.chaveLeft = chaveLeft; np.nome0 = nome0;
     if (S.music) setTimeout(() => { try { if (S.music) conn.send({ t: 'music', url: S.music.url, el: srvMusPos(), paused: S.music.paused ? 1 : 0 }); } catch (e) { } }, 800); // música da sala já tocando
