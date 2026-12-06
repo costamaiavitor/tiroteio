@@ -36140,7 +36140,7 @@ function lbSair() { // Esc ou "Sair" no lobby: confirma (o host fecha a sala par
 }
 function lbPriv(v) { // pública / só com convite (antes de criar a sala e, para o host, dentro dela)
   v = !!v; const hs = $('#hostStatus');
-  if (v && !PROF.user) { hs.textContent = 'Para sala só com convite, entre na conta e escolha seu usuário (aba Amigos).'; hs.className = 'status err'; v = false; }
+  if (v && !PROF.user) { hs.textContent = frSemConta() ? 'Sala só com convite precisa de conta, e as contas estão indisponíveis agora.' : PROF.uid ? 'Para sala só com convite, escolha seu usuário na aba Amigos.' : 'Para sala só com convite, entre na conta (aba Caixas) e escolha seu usuário (aba Amigos).'; hs.className = 'status err'; v = false; }
   else { hs.textContent = ''; hs.className = 'status'; }
   if (LB.on) { if (NET.isHost && LB.priv !== v) { LB.priv = v; frPing(true); lobbySync(); } lobbyUI(); return; }
   MN.priv = v; save('salaPriv', v ? 1 : 0); lobbyUI();
