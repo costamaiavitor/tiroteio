@@ -25191,6 +25191,7 @@ function hostOpenPeer(len) { // abre a sala no servidor de pareamento (len: 5 le
       toast(back ? 'Sala de volta no servidor de pareamento' : trocou ? 'Sala com código novo: ' + code : 'Sala criada! Código: ' + code, back ? 3 : 5);
     });
     peer.on('error', err => {
+      if (peer.destroyed) return; /* saiu do lobby (sairSala): o peer destruído não avisa mais nada */
       // código já usado: só troca de código antes de a sala abrir. Depois, "unavailable-id" vem da reconexão: ou o servidor ainda
       // segura o socket velho, ou alguém registrou o nosso código enquanto estávamos fora (e passaria a receber quem entra pelo link).
       // Destruir o peer derrubaria todos os jogadores, então ele é abandonado (as ligações diretas continuam) e abre-se um código novo.
@@ -36294,7 +36295,22 @@ function enterGame() {
   vmSetWeapon('knife'); updateRoomInfo();
   window.onbeforeunload = e => { releaseInput(); document.exitPointerLock?.(); e.preventDefault(); return ''; }; // se a pessoa cancelar, volta parada e na pausa
 }
-function leaveGame(aviso) { window.onbeforeunload = null; if (typeof aviso === 'string' && aviso) try { sessionStorage.setItem('tiroteio.aviso', aviso.slice(0, 160)); } catch (e) { } /* o motivo (removido, sala fechada, conexão caiu) aparece de novo depois de recarregar */ if (PROF.cloud) profSave(true); try { NET.peer?.destroy(); } catch (e) { } location.href = location.pathname; } // salva o XP dos últimos segundos antes de recarregar
+function sairSala(aviso) { // sair do lobby (ainda sem partida): sem recarregar a página. Fecha as ligações e o peer, zera a sala (S, LB, NET) e volta ao menu, com a cena 3D do menu viva
+  window.onbeforeunload = null; if (PROF.cloud) profSave(true);
+  S.lobby = false; S.fromLobby = false; S.players.clear(); S.nextId = 1; S.colorI = 0; S.phase = 'warmup'; /* antes de fechar: o srvDrop das ligações que caem não acha mais ninguém (não avisa nem sincroniza o lobby) */
+  for (const c of [...NET.conns.values(), ...(NET.pendL || [])]) try { c.close(); } catch (e) { }
+  try { NET.hostConn?.close(); } catch (e) { }
+  try { NET.peer?.destroy(); } catch (e) { }
+  B11P.cb.length = 0; /* PeerJS ainda baixando: a sala não abre depois */
+  NET.conns.clear(); Object.assign(NET, { peer: null, isHost: false, code: null, hostConn: null, online: false, joining: false, hostKey: null, linkKey: null, lost: false, lastHost: 0, pendL: [], pend: 0 });
+  Object.assign(LB, { on: false, priv: false, data: null, getForm: null, ready: false, erro: '', indo: false }); LB.allow.clear(); LB.sent.clear();
+  C.myId = null; C.st = null; C.players.clear(); musStop(); mfClose(); ucClose();
+  try { if (location.search) history.replaceState(null, '', location.pathname); } catch (e) { } /* o ?sala= do convite não entra de novo */
+  const st = $('#joinStatus'); st.textContent = typeof aviso === 'string' ? aviso.slice(0, 160) : ''; st.className = 'status' + (st.textContent ? ' err' : '');
+  $('#btnJoin').disabled = false;
+  toMenu(); lobbyUI(); updateRoomInfo(); frPing(true);
+}
+function leaveGame(aviso) { if (!inGame) return sairSala(aviso); /* do lobby: volta ao menu sem recarregar; de uma partida, recarrega (o mapa e o mundo do jogo não se desmontam) */ window.onbeforeunload = null; if (typeof aviso === 'string' && aviso) try { sessionStorage.setItem('tiroteio.aviso', aviso.slice(0, 160)); } catch (e) { } /* o motivo (removido, sala fechada, conexão caiu) aparece de novo depois de recarregar */ if (PROF.cloud) profSave(true); try { NET.peer?.destroy(); } catch (e) { } location.href = location.pathname; } // salva o XP dos últimos segundos antes de recarregar
 
 // ================================================================
 // Loop principal
@@ -37203,7 +37219,7 @@ requestAnimationFrame(frame);
 if (DEBUG) window.__T = { get NOW() { return now; }, FPA, attOn, vxExport, vxbExport, VXB, VX, VXZ, vxzArma, vxzAlvos, vxzNucleo, vxzHash, VMC, THREE, FPW, fpw, akAnim, akPassada, showPause, attPartsProc, skinSwatch, MARKS, startFire, startSmoke, startDecoy, nades, losClear, srvHE, V3, srvEndRound, srvStartRound, srvKill, setTeam, srvTarget, botBuy, addMark, sendMark, srvState, decoys, openBuy, flashBang, spawnNade, srvDamage, srvHandle, fires, smokes, startHost, S, C, me, G, R, NET, W, MAPS, COL: () => COL, onMsg, srvOnData, srvDrop, LB, PROF, sendToHost, buildMap, navPath, trace, camera, shoot, equip, knifeAttack, throwNade, srvBuy, srvStartMatch, broadcast,
   CFG, applyQuality, renderer, Z, ZC, get ZD() { return ZD; }, FF, startReload, vmCam, vmRoot, thQ, THC, thPump, grantAllSkins, PROF, openBuy, closeBuy, KG, HAND3D, KANIM, ARMS, GRIP, FRAME, FPK, FPW, FPC, FPM, FPV, FPKNIFE, gunModel, get vmGun() { return vmGun; }, srvZUse, srvZHold, zHit, zStartRound, zSpawnOne, zCount, zHp, zHurt, zCands, keys, zUse, zInteract, spawnNade, zKill, zDrop, zEndRound,
   sim(sec, dt = 1 / 60) { window.__simLock = true; if (window.__simNow) now = window.__simNow; for (let t = 0; t < sec; t += dt) { now += dt; tick(dt); } window.__simNow = now; } };
-if (DEBUG) Object.assign(window.__T, { remoteGunTpl, RGUN, VX2, VX3L, zBoxShow, arma3, setRemoteGun, getRemote, AR, arsenalUI, ATT, ARVX, arModel: () => ARV }); // testes (pendências de proporção, 3ª pessoa e Arsenal)
+if (DEBUG) Object.assign(window.__T, { remoteGunTpl, RGUN, VX2, VX3L, zBoxShow, arma3, setRemoteGun, getRemote, AR, arsenalUI, ATT, ARVX, arModel: () => ARV, lostConnection, sairSala, MSQ, NET_: () => NET }); // testes (pendências de proporção, 3ª pessoa e Arsenal)
 if (DEBUG) Object.assign(window.__T, { c4Maos, maoBuild, vmScene, MAO, fpIK }); // E3: testes das mãos únicas
 if (DEBUG) Object.assign(window.__T, { vxbAvatar, vxbRegiao, VXB, AVB, avbTodos, skinsChanged }); /* L1: braços com a luva e a manga do boneco */
 if (DEBUG) Object.assign(window.__T, { VX2, vxObj, vx3, vxAquecer, knBuild, vxDrena: () => { const t = performance.now(); while (VX2.fila.length) vxPasso(null, 1e9); return performance.now() - t; }, RGUN, remoteGunTpl, setRemoteGun, c4Maos, cloneShared, DROPM, vxBHAND: () => BHAND, vxWarm: () => !!WARM }); // vx2: medição
