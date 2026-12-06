@@ -140,6 +140,39 @@ export function bake(P, res, pad = 3, lim = null) { // lim = [zmin, zmax]: só e
   return { D, O, PT, nx, ny, nz, o, res, P };
 }
 
+// campo em pontos soltos (braços da primeira pessoa: os cubos são os do pacote, cada centro levado ao boneco): a mesma regra do bake
+// (adições e cortes na ordem, pinturas por último; dono = a adição mais perto da superfície, com o bias), primitivas guardadas em
+// caixas de `cel` m. Devolve f(x, y, z, res, out) -> out = { D, O, PT } (res: tamanho do cubo no boneco, para o dono perto da superfície)
+export function amostrador(P, cel = .012) {
+  P.forEach(prep);
+  const ordem = P.map((p, k) => k).sort((a, b) => (P[a].kind === 'paint') - (P[b].kind === 'paint') || a - b);
+  const mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9], mg = .008;
+  for (const p of P) { if (p.on && !p._on) p._on = new Set(p.on); for (let a = 0; a < 3; a++) { mn[a] = Math.min(mn[a], p.bb[a]); mx[a] = Math.max(mx[a], p.bb[a + 3]); } }
+  const o = mn.map(m => m - mg), n = [0, 1, 2].map(a => Math.max(1, Math.ceil((mx[a] - mn[a] + 2 * mg) / cel))), caixa = new Array(n[0] * n[1] * n[2]).fill(null);
+  if (!P.length) return (x, y, z, res, out) => { out.D = 1; out.O = out.PT = -1; return out; };
+  for (const k of ordem) { const b = P[k].bb, r = [0, 1, 2].map(a => [Math.max(0, Math.floor((b[a] - mg - o[a]) / cel)), Math.min(n[a] - 1, Math.floor((b[a + 3] + mg - o[a]) / cel))]);
+    for (let kk = r[2][0]; kk <= r[2][1]; kk++) for (let jj = r[1][0]; jj <= r[1][1]; jj++) for (let ii = r[0][0]; ii <= r[0][1]; ii++) { const c = ii + n[0] * (jj + n[1] * kk); (caixa[c] ||= []).push(k); } }
+  return (x, y, z, res, out) => {
+    out.D = 1; out.O = -1; out.PT = -1;
+    const ii = Math.floor((x - o[0]) / cel), jj = Math.floor((y - o[1]) / cel), kk = Math.floor((z - o[2]) / cel);
+    if (ii < 0 || jj < 0 || kk < 0 || ii >= n[0] || jj >= n[1] || kk >= n[2]) return out;
+    const L = caixa[ii + n[0] * (jj + n[1] * kk)]; if (!L) return out;
+    let D = 1, S = 1, O = -1, PT = -1; const m2 = 2 * res;
+    for (let q = 0; q < L.length; q++) { const k = L[q], p = P[k], b = p.bb, m = p.kind === 'paint' ? 0 : m2;
+      if (x < b[0] - m || y < b[1] - m || z < b[2] - m || x > b[3] + m || y > b[4] + m || z > b[5] + m) continue;
+      const e = p.Mi, lx = e[0] * x + e[4] * y + e[8] * z + e[12], ly = e[1] * x + e[5] * y + e[9] * z + e[13], lz = e[2] * x + e[6] * y + e[10] * z + e[14];
+      let d = sdf(p.t, p.p, lx, ly, lz); const lc = p.lc;
+      for (let c = 0; c < lc.length; c++) { const C = lc[c], dc = (lx - C[0]) * C[3] + (ly - C[1]) * C[4] + (lz - C[2]) * C[5]; if (dc > d) d = dc; }
+      d = d * p.s - p.inf;
+      if (p.kind === 'add') { if (d < D) D = d; if (d - p.bias < S && d < res * 1.5) { S = d - p.bias; O = k; } }
+      else if (p.kind === 'cut') { if (-d > D) D = -d; }
+      else if (d <= 0 && O >= 0 && (!p._on || p._on.has(P[O].tag))) PT = k;
+    }
+    out.D = D; out.O = O; out.PT = PT; return out;
+  };
+}
+// cor (sRGB 0..1) do dono/pintura de um ponto (amostrador)
+export function corPrim(P, O, PT, x, y, z) { const k = PT >= 0 ? PT : O; if (k < 0) return null; const p = P[k]; return typeof p.col === 'function' ? p.col(x, y, z, p) : (p._c || (p._c = hx(p.col))); }
 const lin = c => c.map(x => Math.pow(x, 2.2));
 function corCelula(G, idx, x, y, z) {
   let k = G.PT[idx]; if (k < 0) k = G.O[idx]; if (k < 0) return [1, 0, 1];
