@@ -26164,6 +26164,7 @@ function srvEndRound(win, why) {
   const R1 = S.st.rounds - 1, played = S.score.t + S.score.ct;
   if (S.score[win] >= srvTarget()) {
     S.phase = 'over'; S.phaseEnd = now + 10; S.winner = win;
+    srvState(); /* QA: placar e abates finais chegam antes do 'mend' (a tela de fim mostrava o placar de uma rodada antes) */
     for (const p of S.players.values()) sendTo(p.id, { t: 'mend', w: p.team === win ? p.id : null });
     broadcast({ t: 'msg', txt: TEAMN[win].toUpperCase() + ' VENCEU A PARTIDA!', sub: `${S.score.t} x ${S.score.ct}${mvp ? ' · MVP da rodada: ' + mvp.name : ''}`, dur: 9, snd: 'win' });
   } else {
@@ -26227,7 +26228,7 @@ function srvVote(p, k) { // Rodadas: render-se (todos os humanos do time concord
   if (k === 'gg') {
     p.ggAt = now; const ok = hum.filter(q => now - (q.ggAt ?? -99) < 30).length;
     for (const q of hum) sendTo(q.id, { t: 'info', txt: `${p.name} votou para render-se (${ok}/${hum.length})` });
-    if (ok >= hum.length) { const win = p.team === 't' ? 'ct' : 't'; S.phase = 'over'; S.phaseEnd = now + 10; S.winner = win; for (const q of S.players.values()) { q.ggAt = -99; sendTo(q.id, { t: 'mend', w: q.team === win ? q.id : null }); } broadcast({ t: 'msg', txt: tn.toUpperCase() + ' SE RENDEU', sub: `${TEAMN[win]} vence · ${S.score.t} x ${S.score.ct}`, dur: 9, snd: 'win' }); srvState(); }
+    if (ok >= hum.length) { const win = p.team === 't' ? 'ct' : 't'; S.phase = 'over'; S.phaseEnd = now + 10; S.winner = win; srvState(); for (const q of S.players.values()) { q.ggAt = -99; sendTo(q.id, { t: 'mend', w: q.team === win ? q.id : null }); } broadcast({ t: 'msg', txt: tn.toUpperCase() + ' SE RENDEU', sub: `${TEAMN[win]} vence · ${S.score.t} x ${S.score.ct}`, dur: 9, snd: 'win' }); srvState(); }
   } else if (k === 'pause') {
     const used = (S.touts ||= {}), key = p.team + (S.ot ? 'o' + S.ot : (S.score.t + S.score.ct) >= S.st.rounds - 1 ? 2 : 1);
     if (used[key]) return sendTo(p.id, { t: 'info', txt: 'Seu time já usou a pausa tática nesta metade' }); used[key] = 1;
@@ -26297,6 +26298,7 @@ function srvBuy(p, item) {
   if (isR() && !free && !(SPAWNS[p.team === 'ct' ? 'b' : 'a'] || []).some(sp => Math.hypot(sp[0] - p.pos[0], sp[2] - p.pos[2]) < 16)) return err('Fora da zona de compra: volte para a base do seu time');
   let cost = free ? 0 : it.price;
   if (!free && item === 'helmet' && p.armor >= 100 && !p.helmet) cost = 350; // só o capacete (já tem o colete cheio)
+  if (!free && item === 'helmet' && p.helmet && p.armor < 100) cost = W.kevlar.price; /* QA: já tem o capacete, só o colete gasto é trocado (como no CS2; cobrava os 1000 do conjunto) */
   if (p.money < cost) return err('Dinheiro insuficiente');
   if (it.slot === 'primary' || it.slot === 'secondary') { if (p.inv[it.slot] === item) return err('Você já tem'); if (p.money < cost) return err('Dinheiro insuficiente'); if (isR() && p.inv[it.slot]) srvDropW(p, p.inv[it.slot], p.pos, p.id); /* comprar outra larga a antiga no chão */ p.inv[it.slot] = item; if (S.st.mode === 'dm') p.pref[it.slot] = item; }
   else if (item === 'kevlar') { if (p.armor >= 100) return err('Colete já está cheio'); p.armor = 100; }
@@ -26382,11 +26384,11 @@ function srvTick(dt) {
       let lead = null; for (const p of S.players.values()) if (!lead || p.kills > lead.kills) lead = p;
       if (isTDM()) { const sc = { t: S.tdmLeft?.t || 0, ct: S.tdmLeft?.ct || 0 }; for (const p of S.players.values()) if (sc[p.team] !== undefined) sc[p.team] += p.kills; S.score = sc;
         const win = sc.t >= st.frags * 2 ? 't' : sc.ct >= st.frags * 2 ? 'ct' : now >= S.phaseEnd && sc.t !== sc.ct ? (sc.t > sc.ct ? 't' : 'ct') : null;
-        if (win) { S.phase = 'over'; S.phaseEnd = now + 10; S.winner = win; for (const p of S.players.values()) sendTo(p.id, { t: 'mend', w: p.team === win ? p.id : null }); broadcast({ t: 'msg', txt: 'TIME ' + TDMN[win].toUpperCase() + ' VENCEU!', sub: `${sc.t} x ${sc.ct} — nova partida em 10s`, dur: 9, snd: 'win' }); srvState(); }
+        if (win) { S.phase = 'over'; S.phaseEnd = now + 10; S.winner = win; srvState(); for (const p of S.players.values()) sendTo(p.id, { t: 'mend', w: p.team === win ? p.id : null }); broadcast({ t: 'msg', txt: 'TIME ' + TDMN[win].toUpperCase() + ' VENCEU!', sub: `${sc.t} x ${sc.ct} — ${S.fromLobby ? 'volta ao lobby' : 'nova partida'} em 10s`, dur: 9, snd: 'win' }); srvState(); }
         lead = null; }
       if (dmv() === 2) { lead = null; for (const p of S.players.values()) if (!lead || (p.gg | 0) > (lead.gg | 0)) lead = p; if (lead && (lead.gg | 0) < GG.length && now < S.phaseEnd) lead = null; }
       if (dmv() === 4) { lead = null; S.phaseEnd = now + 600; } // treino não acaba
-      if (lead && (dmv() === 2 || lead.kills >= st.frags || now >= S.phaseEnd)) { S.phase = 'over'; S.phaseEnd = now + 10; S.winner = lead.id; broadcast({ t: 'mend', w: lead.id }); broadcast({ t: 'msg', txt: lead.name + ' VENCEU!', sub: (dmv() === 2 ? 'Completou a corrida armada' : `${lead.kills} abates`) + ' — nova partida em 10s', dur: 9, snd: 'win' }); srvState(); }
+      if (lead && (dmv() === 2 || lead.kills >= st.frags || now >= S.phaseEnd)) { S.phase = 'over'; S.phaseEnd = now + 10; S.winner = lead.id; srvState(); broadcast({ t: 'mend', w: lead.id }); broadcast({ t: 'msg', txt: lead.name + ' VENCEU!', sub: (dmv() === 2 ? ((lead.gg | 0) >= GG.length ? 'Completou a corrida armada' : `Acabou o tempo · mais longe na corrida (nível ${Math.min(GG.length, (lead.gg | 0) + 1)}/${GG.length})`) : `${lead.kills} abates`) + (S.fromLobby ? ' — volta ao lobby em 10s' : ' — nova partida em 10s'), dur: 9, snd: 'win' }); srvState(); }
     } else if (S.phase === 'over' && now >= S.phaseEnd) srvAfterMatch();
   } else {
     switch (S.phase) {
@@ -26437,6 +26439,10 @@ function botThink(p, dt) {
     b.yaw += clamp(ty, -mx, mx); b.pitch += clamp(Math.atan2(dy, hd) - b.pitch, -mx, mx);
     b.lastSeen = [tgt.pos[0], tgt.pos[2]]; b.lastSeenT = now;
     if (wid === 'knife') { wish.set(dx / hd, 0, dz / hd); }
+    else if (w.pellets && hd > 14) { /* QA: escopeta de longe chega perto pelo caminho (dois bots de escopeta a 40 m ficavam parados atirando um no outro sem acertar) */
+      if (now >= b.repathAt || !b.path.length) { b.path = navPath(pos.x, pos.z, tgt.pos[0], tgt.pos[2]); b.repathAt = now + 1.5; }
+      const nx = b.path[0]; if (nx) { const ex = nx[0] - pos.x, ez = nx[1] - pos.z, d = Math.hypot(ex, ez); if (d < .8) b.path.shift(); else wish.set(ex / d, 0, ez / d); }
+    }
     else if (D.strafe) { b.strafeT -= dt; if (b.strafeT <= 0) { b.strafeT = rand(.3, .9); b.strafeDir = Math.random() < .5 ? -1 : 1; } wish.set(Math.cos(b.yaw), 0, -Math.sin(b.yaw)).multiplyScalar(b.strafeDir * .6); }
     if (!frozen && !p.act && dmv() !== 4 && now >= b.reactAt && Math.abs(ty) < .12 && now >= b.nextFire && now >= b.reloadEnd) botShoot(p, tgt, D, wid, eye, td);
   } else {
@@ -34440,6 +34446,7 @@ function onMsgInner(m) {
       NET.lastHost = performance.now() + GRACE_MAPA; ZC.snapTs = 0; buildMap(C.st.map); enterGame(); break; } // V3: quem entra no meio monta o mapa com a mesma folga do 'start' (o 1.º sinal de vida do tick só vem depois de montar)
     case 'room': if (typeof m.code === 'string' && /^([A-Z0-9]{5}|[A-Z0-9]{10})$/.test(m.code)) { NET.code = m.code; NET.hostKey = typeof m.hk === 'string' ? m.hk.slice(0, 16) : NET.hostKey; updateRoomInfo(); toast('A sala tem um código novo: ' + m.code, 5); } break;
     case 'match':
+      dsIntroEnd(); dsMatchSnap(); $('#hud').classList.remove('ending'); /* QA: partida nova pela pausa: XP da tela de fim conta daqui e a abertura roda de novo */
       C.st = saneSt(m.st); if (curMapId !== C.st.map) buildMap(C.st.map); else clearFx();
       me.alive = false; me.downed = false; for (const rp of R.values()) { rp.alive = rp.dead = rp.downed = false; rp.buf = []; }
       break;
@@ -34460,6 +34467,7 @@ function onMsgInner(m) {
       }
       for (const id of [...C.players.keys()]) if (!ids.has(id)) C.players.delete(id);
       for (const id of [...R.keys()]) if (!ids.has(id)) removeRemote(id);
+      if (C.st?.mode === 'rounds' && !$('#pause').classList.contains('hidden')) { const tm = myTm() + C.phase; if (tm !== C.tmBtn) { C.tmBtn = tm; teamBtn(); } } /* QA: o botão "Trocar para ..." segue o time que o host confirmou (o setTimeout de 400 ms chegava antes da resposta com ping alto) */
       if (m.z) zSyncWorld(m.z);
       break;
     }
@@ -34482,6 +34490,7 @@ function onMsgInner(m) {
       break;
     // ----- modo zumbis -----
     case 'zreset':
+      if (ZC.over) { dsMatchSnap(); $('#hud').classList.remove('ending'); } /* QA: recomeço depois do fim de jogo: XP da próxima tela de fim conta daqui */
       if (curMapId && MAPA_FRESCO !== curMapId && !(MAPA_CLI === curMapId && !me.alive)) buildMap(curMapId); // 6-g06: o mapa que acabou de ser montado nesta mesma tarefa já está no estado inicial
       MAPA_CLI = null; // 6-g07
       me.alive = false; me.downed = false; C.spec = null;
@@ -34794,6 +34803,7 @@ function dsIntroAllowed() { return !(window.__semIntro || navigator.webdriver) |
 function dsIntroStart(force) {
   if (!inGame || !C.st || !curMap || (!force && !dsIntroAllowed())) return false;
   if (!force && C.st.mode === 'dm') return false; /* mata-mata: já entra jogando (a varredura travava os controles 3,6 s e a proteção do renascer é de 2 s) */
+  if (!force && (C.st.mode === 'rounds' ? C.phase !== 'freeze' && C.phase !== 'warmup' : C.st.mode === 'zombies' && ZC.round >= 1)) return false; /* QA: quem entra no meio (ou termina de aquecer o mapa com a rodada valendo) não fica 4-7 s sem controle */
   const M = curMap, mode = C.st.mode, rm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const dur = rm ? 2.2 : mode === 'dm' ? 3.6 : 4.4, cd = mode === 'rounds' ? 0 : mode === 'dm' ? 0 : 3;
   const my = C.players.get(C.myId)?.tm, v = C.st.dmv | 0;
@@ -34894,7 +34904,7 @@ function dsEndScreen(win, zr) {
       ${mode !== 'zombies' ? `<div class="es"><div><small>Precisão</small><b>${pct(s.h | 0, s.s | 0)}</b></div><div><small>Headshots</small><b>${pct(s.hk | 0, s.k | 0)}</b></div><div><small>Dano</small><b>${Math.round(s.dmg || 0)}</b></div></div>` : ''}</div>
     <div class="ep"><div class="et">PROGRESSO</div><div class="exp"><span class="lv" data-a="${a.L}">${a.L}</span><div class="xt"><div class="xl"><b>Nível <span class="lvn">${a.L}</span></b><em>+${gain | 0} XP</em></div><div class="xb big"><i style="--f:${(a.x / a.c).toFixed(3)}"></i></div><small class="xn">${b.x | 0} / ${b.c} XP para o nível ${b.L + 1}</small></div></div>
       ${ws.length ? `<div class="et sm">XP DAS ARMAS</div>${ws.map(wRow).join('')}` : '<div class="ehint">Use armas para ganhar XP e desbloquear acessórios no Arsenal.</div>'}</div></div>
-    <div class="ef"><span class="eret">Voltando ao lobby...</span><span><span class="kc">${esc(kN('board'))}</span> placar completo</span></div>`;
+    <div class="ef"><span class="eret">${mode === 'zombies' ? 'Recomeçando...' : 'Voltando ao lobby...'}</span><span><span class="kc">${esc(kN('board'))}</span> placar completo</span></div>`;
   $('#hud').appendChild(el); $('#hud').classList.add('ending');
   DS.end = { t0: now, a, b, el, ups: b.L - a.L };
   requestAnimationFrame(() => { el.classList.add('on'); setTimeout(() => dsEndXp(), 900); });
@@ -34909,7 +34919,7 @@ function dsEndXp() { /* barra de XP: enche até o nível de cima (se subiu, vira
 function dsEndTick() {
   const E = DS.end; if (!E) return;
   if (!inGame || (!DS.endHold && C.phase !== 'over' && !ZC.over && now - E.t0 > 3)) { /* endHold: fotos dos testes */ E.el.remove(); DS.end = null; $('#hud').classList.remove('ending'); return; }
-  const t = C.phase === 'over' ? Math.max(0, Math.ceil(C.timeLeft)) : 0, r = E.el.querySelector('.eret'), txt = t ? `Voltando em ${t} s` : 'Voltando...';
+  const t = C.phase === 'over' ? Math.max(0, Math.ceil(C.timeLeft)) : 0, r = E.el.querySelector('.eret'), txt = C.st?.mode === 'zombies' ? (t ? `Recomeça em ${t} s` : 'Recomeçando...') : t ? `Voltando em ${t} s` : 'Voltando...'; /* QA: zumbis recomeçam a partida (não voltam ao lobby) */
   if (r.textContent !== txt) r.textContent = txt;
 }
 function dsBoard(st, ps, ZM) { /* placar do Tab: cabeçalho com mapa e modo, times em blocos, sua linha acesa */
@@ -35266,7 +35276,7 @@ function renderBuy() {
   if (!C.buyOpen) { hudCache.buy = null; return; }
   const free = C.st?.mode === 'dm' || C.phase === 'warmup', money = me.money;
   const card = (id, gear) => {
-    const w = W[id], up = id === 'helmet' && me.armor >= 100 && !me.helmet, pr = free ? 0 : up ? 350 : w.price, own = G.inv.primary === id || G.inv.secondary === id || (id === 'kevlar' && me.armor >= 100 && !me.helmet) || (id === 'helmet' && me.helmet && me.armor >= 100) || (w.slot === 'nade' && G.inv[id] >= (id === 'flash' ? 2 : 1));
+    const w = W[id], up = id === 'helmet' && me.armor >= 100 && !me.helmet, pr = free ? 0 : up ? 350 : id === 'helmet' && me.helmet && me.armor < 100 ? W.kevlar.price : w.price, own = G.inv.primary === id || G.inv.secondary === id || (id === 'kevlar' && me.armor >= 100) || (id === 'helmet' && me.helmet && me.armor >= 100) || (w.slot === 'nade' && G.inv[id] >= (id === 'flash' ? 2 : 1));
     const skin = PROF.data?.equipped?.[id] || '', url = gear ? null : thumbURL(id, skin), cls = own ? ' own' : pr > money ? ' no' : '';
     const pic = gear ? `<div class="bmico">${GEAR_ICON[id]}</div>` : url ? `<img src="${url}" alt="">` : `<img data-th="${id}:${skin}" alt="">`;
     return `<div class="bmc${cls}${gear ? ' gear' : ''}" data-buy="${id}"><span class="bmp">${free ? 'GRÁTIS' : '$' + pr}</span>${pic}<b>${esc(w.name)}</b>${own ? '<i>COMPRADO</i>' : ''}</div>`;
