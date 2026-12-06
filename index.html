@@ -483,6 +483,8 @@ summary{cursor:pointer;color:#fff;font-weight:700}
 .arpgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));grid-auto-rows:116px;gap:10px;align-content:start;padding-top:62px}
 .artile{position:relative;cursor:pointer;background:rgba(14,17,23,.78);border:1px solid rgba(255,255,255,.07);border-bottom:3px solid var(--rc);clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,0 100%);padding:6px 10px;overflow:hidden;transition:background .15s,transform .15s}
 .artile:hover{background:rgba(255,176,32,.1);transform:translateY(-2px)}
+.artile:focus-visible,.arsk:focus-visible{outline:2px solid var(--ui-gold);outline-offset:-2px}
+.arsk:hover{border-color:rgba(255,255,255,.3);border-bottom-color:var(--rc)}
 .artile img{display:block;width:100%;height:60px;object-fit:contain;filter:drop-shadow(0 3px 4px rgba(0,0,0,.6))}
 .artile img:not([src]){visibility:hidden}
 .artile b{display:block;font-family:Teko,Rajdhani,sans-serif;font-size:23px;font-weight:500;color:#fff;line-height:1;letter-spacing:1px;margin-top:4px}
@@ -35848,7 +35850,7 @@ function arsenalUI() {
     setHTMLm('arCats', `<h1 class="arh1">Arsenal</h1><div class="hint">Escolha uma arma para abrir o gunsmith dela: acessórios e skins. ${d.items.length}/${nAll} skins na coleção.</div>` + cats.map(([c, ws], i) => `<button data-cat="${i}" class="${i === AR.cat ? 'on' : ''}">${c}<small>${ws.length}</small></button>`).join(''));
     setHTMLm('arGrid', cats[AR.cat][1].map(w => {
       const f = d.equipped[w] || '', rar = f ? SKIN_BY[f].r : -1, url = thumbURL(w, f), n = arSkinOwned(w).size, ok = attOK(w);
-      return `<div class="artile" data-w="${w}" style="--rc:${rar >= 0 ? RARITY[rar].css : 'rgba(255,255,255,.12)'}">${url ? `<img src="${url}" alt="">` : `<img data-th="${w}:${f}" alt="">`}<b>${esc(itemInfo(w + ':x').wn)}</b><small><span>${ok ? 'Nv ' + wLevel(w).l + ' · ' : ''}${n}/${SKINS.length} skins${isKnife(w) && knifeInUse() === w ? ' · em uso' : ''}</span>${f ? `<i>${esc(SKIN_BY[f].name)}</i>` : ''}</small></div>`;
+      return `<div class="artile" data-w="${w}" tabindex="0" role="button" style="--rc:${rar >= 0 ? RARITY[rar].css : 'rgba(255,255,255,.12)'}">${url ? `<img src="${url}" alt="">` : `<img data-th="${w}:${f}" alt="">`}<b>${esc(itemInfo(w + ':x').wn)}</b><small><span>${ok ? 'Nv ' + wLevel(w).l + ' · ' : ''}${n}/${SKINS.length} skins${isKnife(w) && knifeInUse() === w ? ' · em uso' : ''}</span>${f ? `<i>${esc(SKIN_BY[f].name)}</i>` : ''}</small></div>`;
     }).join(''));
     return;
   }
@@ -35870,8 +35872,8 @@ function arsenalUI() {
     const own = arSkinOwned(w), eqF = d.equipped[w] || '';
     if (AR.sel === null) AR.sel = eqF; // começa na skin equipada
     const list = [...SKINS].sort((a, b) => (own.has(b.id) - own.has(a.id)) || b.r - a.r);
-    setHTMLm('arPanel', `<div class="arskh">Skins <b>${own.size}/${SKINS.length}</b></div><div class="arsks"><div class="arsk${AR.sel === '' ? ' on' : ''}" data-sk="" style="--rc:#5a6070">${eqF ? '' : '<i></i>'}<div class="sw def"></div><b>Padrão</b></div>` +
-      list.map(s => `<div class="arsk${own.has(s.id) ? '' : ' lock'}${AR.sel === s.id ? ' on' : ''}" data-sk="${s.id}" style="--rc:${RARITY[s.r].css}" title="${esc(s.name)} · ${RARITY[s.r].name}${own.has(s.id) ? '' : ' (ainda não tem)'}">${eqF === s.id ? '<i></i>' : ''}<div class="sw" style="background-image:url(${swatch(s.id)})"></div><b>${esc(s.name)}</b></div>`).join('') + '</div>');
+    setHTMLm('arPanel', `<div class="arskh">Skins <b>${own.size}/${SKINS.length}</b></div><div class="arsks"><div class="arsk${AR.sel === '' ? ' on' : ''}" data-sk="" tabindex="0" role="button" style="--rc:#5a6070">${eqF ? '' : '<i></i>'}<div class="sw def"></div><b>Padrão</b></div>` +
+      list.map(s => `<div class="arsk${own.has(s.id) ? '' : ' lock'}${AR.sel === s.id ? ' on' : ''}" data-sk="${s.id}" tabindex="0" role="button" style="--rc:${RARITY[s.r].css}" title="${esc(s.name)} · ${RARITY[s.r].name}${own.has(s.id) ? '' : ' (ainda não tem)'}">${eqF === s.id ? '<i></i>' : ''}<div class="sw" style="background-image:url(${swatch(s.id)})"></div><b>${esc(s.name)}</b></div>`).join('') + '</div>');
   }
   arFoot(); arStage(); arModel();
   ctArsenal(); /* campo de tiro: "Testar no campo" */
@@ -36113,6 +36115,7 @@ function skinsInit() {
   $('#cxCards').onclick = e => { const b = e.target.closest('button'); if (!b || b.disabled) return; if (b.dataset.open != null) openCaseUI(+b.dataset.open); else if (b.dataset.fuse) fuseCase(+b.dataset.fuse); };
   $('#arCats').onclick = e => { const b = e.target.closest('[data-cat]'); if (!b) return; AR.cat = +b.dataset.cat; arsenalUI(); };
   $('#arGrid').onclick = e => { const c = e.target.closest('[data-w]'); if (!c) return; AR.w = c.dataset.w; AR.tab = attOK(AR.w) ? 'att' : 'cus'; AR.sel = null; AR.slot = null; AR.hov = undefined; arsenalUI(); };
+  $('#arsenalPane').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[role="button"]:not(button)')) { e.preventDefault(); e.stopPropagation(); e.target.click(); } }); /* armas e skins são div: Tab + Enter/Espaço abrem como o clique */
   $('#arBack').onclick = () => { AR.w = null; AR.slot = null; $('#arTags').innerHTML = ''; $('#arSvg').innerHTML = ''; arsenalUI(); };
   document.querySelectorAll('#arSmith .artabs button').forEach(b => b.onclick = () => { if (b.disabled) return; AR.tab = b.dataset.at; AR.slot = null; AR.hov = undefined; AR.sel = null; arsenalUI(); });
   $('#arTags').onclick = e => { const b = e.target.closest('[data-slot]'); if (!b) return; AR.slot = AR.slot === b.dataset.slot ? null : b.dataset.slot; AR.hov = undefined; arsenalUI(); arTags(); };
