@@ -23335,9 +23335,9 @@ function updateViewmodel(dt) {
 const VMASP = { r: 16 / 9, fov: 62, xa: .45, cap: 2.4, a: 0 };
 function vmAspecto(ak) {
   const a = innerWidth / innerHeight, R = VMASP.r, k = 1 - clamp(ak || 0, 0, 1);
-  const f = a < R ? Math.min(R / a, VMASP.cap) : 1, q = R / (a * f); // f: quanto a vertical abre; q > 1: o 16:9 ficou mais largo que a tela (celular em pé, com o teto cap)
+  const f = a < R ? Math.min(R / a, VMASP.cap) : R / a, q = R / (a * f); /* w2: mais larga que 16:9: o ângulo horizontal fica o do 16:9 (a vertical fecha e a borda de baixo do 16:9 encosta na da tela). Antes a tela larga abria para os lados e mostrava o resto dos braços (o corte da manga e o braço esquerdo gigante) */ // f: quanto a vertical abre; q > 1: o 16:9 ficou mais largo que a tela (celular em pé, com o teto cap)
   if (a !== VMASP.a) { VMASP.a = a; vmCam.fov = 2 * Math.atan(Math.tan(VMASP.fov * Math.PI / 360) * f) * 180 / Math.PI; vmCam.aspect = a; vmCam.updateProjectionMatrix(); }
-  const sx = (a > R ? VMASP.xa * (1 - R / a) : q > 1 ? 1 - q : 0) * k, sy = -(1 - 1 / f) * k, e = vmCam.projectionMatrix.elements; // em pé: a borda direita do 16:9 na da tela
+  const sx = (q > 1 ? 1 - q : 0) * k, sy = -(1 - 1 / f) * k, e = vmCam.projectionMatrix.elements; // em pé: a borda direita do 16:9 na da tela
   if (e[8] !== -sx || e[9] !== -sy) { e[8] = -sx; e[9] = -sy; vmCam.projectionMatrixInverse.copy(vmCam.projectionMatrix).invert(); }
 }
 
