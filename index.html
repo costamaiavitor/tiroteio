@@ -20712,7 +20712,8 @@ function b08Itens(id) { // malhas que vão ser desenhadas: 'c|m:x' arma na mão 
 const b08Chaves = id => id.split('|').slice(1).filter(Boolean);
 function b08Fim(j, ok) { if (ok) { if (!b08Ok(j.id)) B08.n++; B08.ok.set(j.id, j.mapa); if (VX.on && j.id.startsWith('c|m:') && W[j.id.slice(4)]) setTimeout(() => { if (inGame && (UNI || C.st?.mode !== 'zombies')) remoteGunTpl(j.id.slice(4), null); }); } else if (B08.job.get(j.id) === j) B08.job.delete(j.id); B08.aq.delete(j); j.r(); } // vx2: o molde da arma dos bots já vai para a fila de voxel no aquecimento
 function b08Pedir(id) { // prepara no ócio; j.p resolve quando ficar pronta (ou quando o mapa mudar)
-  if (VX.on && id.startsWith('v|')) { const k = id.split('|'); vxLoad(vxNome(id)); vxLoad('bracos_' + (k[3] || k[1]).slice(2) + '_0'); } // vx: os arquivos da arma e dos braços também vêm no aquecimento
+  if (VX.on && id.startsWith('v|')) { const k = id.split('|'), m = k[2]?.slice(2), sup = m && FPM[m] && W[m]?.snd === 'silenced' && !W[m]?.sil; // USP-S/MP5-SD: o arquivo é o com supressor (o da USP sem ele não existe: era um 404 no console)
+    vxLoad(vxNome(id + (sup ? '|sup' : ''))); vxLoad('bracos_' + (k[3] || k[1]).slice(2) + '_0'); } // vx: os arquivos da arma e dos braços também vêm no aquecimento
   let j = B08.job.get(id); if (j && j.mapa === B08.mapa) return j;
   j = { id, mapa: B08.mapa }; j.p = new Promise(r => j.r = r); B08.job.set(id, j);
   if (b08Ok(id)) { j.r(); return j; }
