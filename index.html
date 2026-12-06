@@ -35639,7 +35639,7 @@ function ctlUI() {
   const linha = id => {
     const a = BIND_A[id]; let h = `<div class="ctlR${mud(id) ? ' mud' : ''}" data-row="${id}"><span class="sfN">${esc(a.txt)}${ctxT[a.ctx] ? `<small>${ctxT[a.ctx]}</small>` : ''}</span>${slotB(id, 0)}${slotB(id, 1)}<button type="button" class="ctlZ" data-ctlz="${id}" title="Voltar ao padrão (${esc(a.d.map(c => bindNome(c)).join(' / ') || 'sem tecla')})"${mud(id) ? '' : ' disabled'}>&#8634;</button></div>`;
     if (cap && cap.id === id) h += `<div class="ctlMsg">Aperte a tecla, o botão do mouse ou gire a roda para <b>${esc(a.txt)}</b>. <button type="button" class="ghost" data-ctlm="limpa">Deixar sem tecla</button><button type="button" class="ghost" data-ctlm="cancela">Cancelar (Esc)</button></div>`;
-    else if (M && M.id === id) h += `<div class="ctlMsg warn"><b>${esc(bindNome(M.code))}</b> já está em ${M.com.map(o => `“${esc(BIND_A[o].txt)}”`).join(' e ')}. <button type="button" class="ghost" data-ctlm="troca"${BIND.cur[id][M.slot] ? '' : ' title="A outra ação fica sem tecla"'}>Trocar${BIND.cur[id][M.slot] ? ` (lá fica ${esc(bindNome(BIND.cur[id][M.slot]))})` : ''}</button><button type="button" class="ghost" data-ctlm="limpa2">Tirar de lá</button><button type="button" class="ghost" data-ctlm="cancela">Cancelar</button></div>`;
+    else if (M && M.id === id) h += `<div class="ctlMsg warn"><b>${esc(bindNome(M.code))}</b> já está em ${M.com.map(o => `“${esc(BIND_A[o].txt)}”`).join(' e ')}. <button type="button" class="ghost" data-ctlm="troca"${BIND.cur[id][M.slot] ? '' : ' title="A outra ação fica sem tecla"'}>Trocar${BIND.cur[id][M.slot] ? ` (lá fica ${esc(bindNome(BIND.cur[id][M.slot]))})` : ''}</button><button type="button" class="ghost" data-ctlm="limpa2">Tirar de lá</button><button type="button" class="ghost" data-ctlm="cancela">Cancelar (Esc)</button></div>`;
     return h;
   };
   el.innerHTML = `<div class="sf ctl"><section class="sfG ctlTop"><h4>Controles</h4>
@@ -37099,7 +37099,15 @@ addEventListener('keydown', e => {
   }
   const mn = $('#menu'); if (mn.classList.contains('hidden')) return;
   if (!$('#mnNotas').classList.contains('hidden')) { if (e.key === 'Escape') { e.preventDefault(); $('#mnNotas').classList.add('hidden'); } return; } /* notas da atualização: Esc fecha (em qualquer aba) */
-  if (mn.dataset.tab !== 'play') return;
+  if (mn.dataset.tab !== 'play') { /* nas outras abas o Esc volta um passo: aviso de tecla repetida, armeiro -> lista de armas, aba -> Jogar (como o "Voltar" do rodapé) */
+    if (e.key !== 'Escape' || e.repeat) return;
+    if (typing) { ae.blur(); return; }
+    e.preventDefault();
+    if (mn.dataset.tab === 'keys' && CTL.msg) { CTL.msg = null; ctlUI(); }
+    else if (mn.dataset.tab === 'arsenal' && AR.w) $('#arBack').click();
+    else $('#mfBack').click();
+    return;
+  }
   const pop = !$('#mfPop').classList.contains('hidden');
   if (e.key === 'Escape') {
     if (pop) { e.preventDefault(); mfClose(); return; }
