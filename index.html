@@ -34816,6 +34816,7 @@ function dsIntroAllowed() { return !(window.__semIntro || navigator.webdriver) |
 function dsIntroStart(force) {
   if (!inGame || !C.st || !curMap || (!force && !dsIntroAllowed())) return false;
   if (!force && C.st.mode === 'dm') return false; /* mata-mata: já entra jogando (a varredura travava os controles 3,6 s e a proteção do renascer é de 2 s) */
+  if (!force && (C.st.mode === 'rounds' ? C.phase !== 'freeze' && C.phase !== 'warmup' : C.st.mode === 'zombies' && ZC.round >= 1)) return false; /* QA: quem entra no meio (ou termina de aquecer o mapa com a rodada valendo) não fica 4-7 s sem controle */
   const M = curMap, mode = C.st.mode, rm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const dur = rm ? 2.2 : mode === 'dm' ? 3.6 : 4.4, cd = mode === 'rounds' ? 0 : mode === 'dm' ? 0 : 3;
   const my = C.players.get(C.myId)?.tm, v = C.st.dmv | 0;
