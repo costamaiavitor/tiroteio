@@ -34865,12 +34865,14 @@ const DS_TIPS = {
 function dsLoadEl(W0) {
   let el = document.getElementById('warmMsg'); if (el) return el;
   const id = W0?.map || C.st?.map || curMapId, M = MAPS[id] || curMap || {}, mode = W0?.mode || C.st?.mode || 'dm', hex = c => '#' + (c ?? 0x333333).toString(16).padStart(6, '0');
-  const tips = [...(DS_TIPS[mode] || []), ...DS_TIPS.all], tip = kTxt(tips[Math.floor(Math.random() * tips.length)]).replace(/^Segure Tab\b/, 'Segure ' + kN('board')).replace(/\bcom Shift\b/, 'com ' + kN('walk')).replace(/^F compra\b/, kN('use') + ' compra').replace(/\bSegure E\b/g, 'Segure ' + kN('pick')); /* dicas com as teclas dos Controles */
+  const campo = !!M.campo || CAMPO.on || CAMPO.indo; /* cp2: o campo de tiro não é Mata-mata (nem tem placar): rótulo e dicas próprios */
+  const tips = campo ? [`${kN('pick')} na estação de armas (atrás de você) troca a arma, os acessórios, o Pack-a-Punch e a skin.`, `${kN('reset')} zera as estatísticas do campo.`, 'Marque "Mostrar impactos" na estação para ver onde cada bala caiu.', 'Alvos imortais: segure o tiro e veja o DPS da arma.']
+    : [...(DS_TIPS[mode] || []), ...DS_TIPS.all], tip = campo ? tips[Math.floor(Math.random() * tips.length)] : kTxt(tips[Math.floor(Math.random() * tips.length)]).replace(/^Segure Tab\b/, 'Segure ' + kN('board')).replace(/\bcom Shift\b/, 'com ' + kN('walk')).replace(/^F compra\b/, kN('use') + ' compra').replace(/\bSegure E\b/g, 'Segure ' + kN('pick')); /* dicas com as teclas dos Controles */
   el = document.createElement('div'); el.id = 'warmMsg'; el.className = 'dsload' + (mode === 'zombies' ? ' z' : '');
   el.style.setProperty('--sky', hex(M.skyTop ?? M.sky)); el.style.setProperty('--fog', hex(M.fogC ?? M.sky)); el.style.setProperty('--floor', hex(M.theme?.floor?.[1] ?? 0x4a4a44));
   el.innerHTML = `<div class="lart"><canvas></canvas></div><div class="lshade"></div>
     <div class="lbrand"><svg viewBox="0 0 64 64"><use href="#dsEmb"/></svg><svg class="wm" viewBox="-4 0 214 40"><use href="#dsWord"/></svg></div>
-    <div class="linfo"><small>${esc(MODE_N[mode] || '')}</small><h1>${esc(M.name || 'Carregando')}</h1><p>${esc(M.desc || '')}</p></div>
+    <div class="linfo"><small>${esc(campo ? 'TREINO' : MODE_N[mode] || '')}</small><h1>${esc(M.name || 'Carregando')}</h1><p>${esc(M.desc || '')}</p></div>
     <div class="ltip"><b>DICA</b><span>${esc(tip)}</span></div>
     <div class="lprog"><div class="lpct">Carregando o mapa... 0%</div><div class="lbar"><i></i></div></div>`;
   el.querySelector('.lart').dataset.nm = M.name || '';
