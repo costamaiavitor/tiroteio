@@ -25632,7 +25632,7 @@ function hostOpenPeer(len) { // abre a sala no servidor de pareamento (len: 5 le
       // segura o socket velho, ou alguém registrou o nosso código enquanto estávamos fora (e passaria a receber quem entra pelo link).
       // Destruir o peer derrubaria todos os jogadores, então ele é abandonado (as ligações diretas continuam) e abre-se um código novo.
       if (err.type === 'unavailable-id' && !NET.online && attempt < 4) { peer.destroy(); tryOpen(attempt + 1); }
-      else if (!NET.online) { toast('Não deu pra abrir a sala online (' + err.type + '). Jogando offline.', 6); if (LB.on) { LB.erro = 'Não deu para abrir a sala online (' + err.type + '). Dá para jogar contra bots.'; lobbyUI(); } }
+      else if (!NET.online) { toast('Não deu para abrir a sala online. Jogando offline.', 6); if (LB.on) { LB.erro = peerErroTxt(err.type) + ' Dá para jogar contra bots.'; lobbyUI(); } }
       else if (err.type === 'unavailable-id' && !peer.abandonado && peer.disconnected) { peer.abandonado = true; toast('O código da sala foi tomado por outra pessoa: abrindo um código novo', 6); tryOpen(0); }
       else console.warn('peer error', err);
     });
@@ -25659,6 +25659,12 @@ function hostOpenPeer(len) { // abre a sala no servidor de pareamento (len: 5 le
     });
   };
   tryOpen(0);
+}
+// erro do PeerJS em português (antes aparecia o tipo cru, ex.: "Erro de conexão: server-error")
+function peerErroTxt(t) {
+  if (['server-error', 'network', 'socket-error', 'socket-closed', 'disconnected', 'ssl-unavailable'].includes(t)) return 'Não deu para falar com o servidor de salas (sem internet ou bloqueado). Confira a conexão e tente de novo.';
+  if (t === 'browser-incompatible' || t === 'webrtc') return 'Este navegador não abriu a conexão direta (WebRTC). Tente o Chrome, o Edge ou o Firefox atualizados.';
+  return 'Erro de conexão (' + t + '). Tente de novo.';
 }
 function joinRoom(code) {
   const status = $('#joinStatus');
@@ -25697,7 +25703,7 @@ function joinRoom(code) {
     conn.on('close', () => { if (welcomed) lostConnection(); else fail('Conexão recusada'); });
     conn.on('error', err => { if (err?.type === 'message-too-big' || err?.type === 'not-open-yet') console.warn('conn', err); else if (welcomed) lostConnection(); });
   });
-  peer.on('error', err => { clearTimeout(timer); if (err.type === 'peer-unavailable') fail('Sala não encontrada: ' + code); else if (welcomed) console.warn(err); else fail('Erro de conexão: ' + err.type); });
+  peer.on('error', err => { clearTimeout(timer); if (err.type === 'peer-unavailable') fail('Sala não encontrada: ' + code); else if (welcomed) console.warn(err); else fail(peerErroTxt(err.type)); });
 }
 // cliente: "estou vivo" a cada 1 s (com a hora, para medir o ping); se o host sumir por 20 s, avisa.
 // Roda no tick (que o worker mantém em aba escondida): no setInterval o Chrome passa a 1 vez por minuto
