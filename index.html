@@ -35099,6 +35099,7 @@ const LB = { on: false, priv: false, allow: new Set(), sent: new Set(), data: nu
 function openLobby(priv) {
   if (LB.on) return;
   audioInit(); const st = MFO.get ? MFO.get() : getHostForm(); save('lastSt', st); LB.getForm = MFO.get || (() => st); LB.erro = '';
+  { const hs = $('#hostStatus'); hs.textContent = ''; hs.className = 'status'; } /* o aviso de antes ("só com convite" sem conta) ficava embaixo do lobby */
   NET.isHost = true; C.myId = 'h'; C.st = st; S.st = st; S.players.clear(); S.nextId = 1; S.colorI = 0; S.lobby = true;
   LB.on = true; LB.priv = priv;
   srvAddPlayer('h', CFG.name, false).skins = skEnvio();
