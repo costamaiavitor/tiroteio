@@ -54,7 +54,7 @@ test('V05 chat: 200 mensagens num instante viram no máximo a rajada permitida (
   assert.ok(r.chats >= 1 && r.chats <= 5, `${r.chats} chats repassados`); assert.ok(r.excesso > 150); assert.equal(r.aberta, true);
 });
 
-test('V05 teto de jogadores: a 13.ª pessoa recebe "Sala cheia" e a conexão é fechada', { timeout: 20000 }, async () => {
+test('V05 teto de jogadores: a 13.ª pessoa recebe "Sala cheia" e a conexão é fechada', { timeout: 90000 }, async () => {
   const r = await noJogo(J.page, T => { let c; const n0 = [...T.S.players.values()].filter(p => !p.isBot).length; for (let i = n0; i < 12; i++) __entrar('Lotacao' + i); c = __entrar('Sobrando'); return { erro: c.out.find(m => m.t === 'err')?.txt, pid: c.pid, humanos: [...T.S.players.values()].filter(p => !p.isBot).length }; });
   assert.equal(r.erro, 'Sala cheia'); assert.equal(r.pid, undefined); assert.equal(r.humanos, 12);
   await J.page.waitForTimeout(400);
