@@ -20859,8 +20859,10 @@ function fpBuild(id, ud, gun, dono = vmGun) { // dono: quem recebe os voxels das
     if (P.view !== 'pistol' && hl) {
       const L0 = new V3().setFromMatrixPosition(hl.matrixWorld).applyMatrix4(Ai), mc = mp.map(p => p.multiplyScalar(s)), dep = .09 * FPG * P.hr;
       const bottom = (c, z, lim) => { let y = 1e9; for (const p of c) if (Math.abs(p.z - z) < .015 * P.hr && p.y > lim && p.y < y) y = p.y; return y; };
-      const zT = D.lhZ != null ? D.lhZ * s : Math.min(L0.z, tips.muzzle.z * s * (D.lhf || .62)), yp = bottom(pc, L0.z, ptips.muzzle.y - dep), ym = D.syn ? fpSynFundo(D, Mi, s, zT, tips.muzzle.y * s - dep) : bottom(mc, zT, tips.muzzle.y * s - dep);
-      if (yp < 1e8 && ym < 1e8) lh = { hl, L0, d: new V3(0, ym - yp, zT - L0.z) };
+      const zT = Math.min(D.lhZ != null ? D.lhZ * s : Math.min(L0.z, tips.muzzle.z * s * (D.lhf || .62)), FPLH.zMax * FPG * P.hr), yp = bottom(pc, L0.z, ptips.muzzle.y - dep), ym = D.syn ? fpSynFundo(D, Mi, s, zT, tips.muzzle.y * s - dep) : bottom(mc, zT, tips.muzzle.y * s - dep);
+      const borda = (c, z, lim, sg) => { let x = -1e9; for (const p of c) if (Math.abs(p.z - z) < .015 * P.hr && p.y > lim && p.x * sg > x) x = p.x * sg; return x * sg; }; /* m1: lado do guarda-mão em que a mão fica */
+      let dx = 0; { let cx = 0, n = 0; for (const p of pc) if (Math.abs(p.z - L0.z) < .015 * P.hr) { cx += p.x; n++; } const sg = n && L0.x < cx / n ? -1 : 1, bp = borda(pc, L0.z, ptips.muzzle.y - dep, sg), bm = borda(mc, zT, tips.muzzle.y * s - dep, sg), lim = FPLH.dx * FPG * P.hr; if (Math.abs(bp) < 1e8 && Math.abs(bm) < 1e8) dx = clamp(bm - bp, -lim, lim); dx -= sg * FPLH.ox * FPG * P.hr; }
+      if (yp < 1e8 && ym < 1e8) lh = { hl, L0, d: new V3(dx, ym - yp - FPLH.dy * FPG * P.hr, zT - L0.z) };
     }
     if (F2) follow.push(F2);
     if (W[id]?.sil) { // M4A1-S: o modelo baixado é o da M4 sem nada no cano; o silenciador entra na boca e a boca (clarão, traçante) vai para a ponta dele
@@ -21101,7 +21103,7 @@ function fpAtt(id, ud, F, X) {
     ud.fab = null; ud.fabLens = null;
   }
   // mão esquerda na empunhadura (alvo do IK)
-  if (udA.lhAtt && lh && udA.lh && F.ik) {
+  if (udA.lhAtt && lh && udA.lh && F.ik && !pis) { /* m1: pistola (pacote da pistola: M1911, Five-seven, Python, C96, B23R) fica com a mão esquerda em concha embaixo da direita; levada à empunhadura sob a armação ela subia por cima da frente do ferrolho com o antebraço enorme no meio da tela */
     const dA = udA.lh.clone().applyMatrix4(G2A).sub(lh.clone().applyMatrix4(G2A)), K = F.ik;
     if (K.d) K.d.add(dA); else { K.hl = hl; K.L0 = new V3().setFromMatrixPosition(hl.matrixWorld).applyMatrix4(Ai); K.d = dA; }
     F.lhAtt = 1;
@@ -21951,6 +21953,11 @@ if (DEBUG) { const ganchos = () => window.__T ? Object.assign(window.__T, { AN, 
 // magZ: carregador do próprio pacote (AK-47) estacionado mais perto do olho que isso (m), fora da arma e da mão, não aparece (o pacote
 // guarda o carregador novo/velho em pontos que só ficavam fora da tela na câmera dele). Fora da recarga o carregador fica preso ao encaixe
 // (no saque o osso dele não acompanha a arma: a caixa da M249 aparecia solta no canto da tela).
+// m1: mão esquerda dos fuzis/SMGs/escopetas no modelo baixado: a mão do pacote segura o guarda-mão largo da arma dele; no modelo ela ficava
+// solta do lado (6 cm à esquerda do guarda-mão fino da Commando, dedos para cima no ar) e, nas compridas, esticada até perto da boca do
+// cano com o braço inteiro atravessando a tela. dx: até quanto a mão anda de lado para manter a mesma folga até a lateral do guarda-mão
+// (m reais); zMax: até onde ela vai à frente do gatilho (m reais); dy: quanto mais baixo que a folga do pacote (m reais: a palma embaixo)
+const FPLH = { dx: .06, zMax: .3, dy: .02, ox: .015, sh: [.16, -.16, -.06] };
 const FPIK = { clipMao: [-.07, -.03, -.03], solta: [.04, .08], magZ: -.3, magMao: .12, magNoLugar: .04, maoTela: -.9 }; // magMao, magNoLugar: m do jogo (na mão / encaixado); maoTela: y da mão na tela (-1 = borda de baixo)
 const _ik = { G: new THREE.Matrix4(), Gi: new THREE.Matrix4(), h: new V3(), t: new V3(), dl: new V3(), s: new V3(), e: new V3(), w: new V3(), u: new V3(), n: new V3(), q: new THREE.Quaternion(), pq: new THREE.Quaternion(), bq: new THREE.Quaternion(), a: new V3(), b: new V3(), c: new V3() };
 function fpRot(bone, from, to) { // gira o osso (no mundo) levando a direção from para to
@@ -22009,8 +22016,9 @@ function fpIK(F) {
   }
   if (K.mdw && !K.pushL) K.pushL = K.mdw.clone(); // D21: o carregador fora da arma vai com a mão desviada
   const ka = smooth(Math.min(1, (G.ads || 0) * ADS.adi)), Ao = F.ombro || F.P.ombro || ADS.ombro; // mirando: ombros mais para fora e para baixo (os antebraços não sobem na frente da arma); adi: os ombros vão na frente da arma (entrando e saindo da mira), senão no meio do caminho a arma já subiu e os antebraços ainda não desceram (o braço cobria até +1,7% da tela a mais que no quadril e na mira)
-  if (K.sh[0] || K.sh[1] || K.sh[2] || ka) for (const a of K.arms) { // ombros para fora/baixo/trás (no espaço da câmera)
-    I.c.setFromMatrixPosition(a.cl.matrixWorld).add(I.a.set((K.sh[0] + Ao[0] * ka) * a.sd, K.sh[1] + Ao[1] * ka, K.sh[2] + Ao[2] * ka));
+  if (K.sh[0] || K.sh[1] || K.sh[2] || ka || FPLH.sh[0] || FPLH.sh[1]) for (const a of K.arms) { // ombros para fora/baixo/trás (no espaço da câmera)
+    const xL = a.sd < 0 && F.P.view !== 'pistol' && !F.mao ? FPLH.sh : null; /* m1: ombro esquerdo dos fuzis mais para fora e para baixo: o braço curto do pacote puxava o ombro para o meio da tela (antebraço enorme embaixo, no meio); agora o antebraço vem de baixo à esquerda */
+    I.c.setFromMatrixPosition(a.cl.matrixWorld).add(I.a.set((K.sh[0] + (xL ? xL[0] * (1 - ka) : 0) + Ao[0] * ka) * a.sd, K.sh[1] + (xL ? xL[1] * (1 - ka) : 0) + Ao[1] * ka, K.sh[2] + (xL ? xL[2] * (1 - ka) : 0) + Ao[2] * ka));
     a.cl.position.copy(a.cl.parent.worldToLocal(I.c)); a.cl.updateMatrixWorld(true);
   }
   for (const a of K.arms) { // braço esticado no limite parece duro: o ombro chega mais perto até sobrar folga (cotovelo dobrado)
