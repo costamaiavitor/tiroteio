@@ -1519,6 +1519,7 @@ input[type=range]:focus{outline:0}input[type=range]:focus-visible::-webkit-slide
 #menu .campo span{font:400 21px/1 var(--ui-fd);letter-spacing:1.5px;text-transform:uppercase}
 #menu .campo small{font:600 13px var(--ui-fb);color:var(--ui-tx-3)}
 @media(max-height:820px){.mcH{height:112px}.mcT b{font-size:34px}#menu .pact button.big{height:56px;font-size:30px!important}.lbwait{height:56px}.mqmodes button{height:46px}.pzT{font-size:46px}#pause .pzTabs button{height:42px}.sfG{gap:8px;padding:10px 14px 12px}.prC>b{font-size:46px}}
+@media(min-width:2200px) and (min-height:1250px){#menu,#uiConf{zoom:1.333}} /* 2560x1440 e 3440x1440: o menu ficava em tamanho de 1080p (texto de 13 px numa tela enorme, tudo encolhido num canto) */
 @media(max-height:740px){.pcol,#menu .playgrid .pside{gap:8px}.mcH{height:96px}#menu .playgrid:not(.lbon) .pkeys{display:none}#menu .pact button.big{height:50px}.mqmodes button{height:38px}#menu .playgrid #sideFr.sidefr{padding:8px 14px!important;min-height:0}} /* 1280x720: "Amigos online" e o atalho do Enter ficavam embaixo do rodapé (o atalho sai fora da sala) */
 @media(max-width:1100px){.mfpop{min-width:0;width:calc(100vw - 420px)}.pzGrid{grid-template-columns:1fr}}
 </style>
@@ -36620,7 +36621,7 @@ function mfMudou(st) { // o formulário mudou: guarda, avisa a sala (host) e red
   if (LB.on && NET.isHost && !inGame) { S.st = C.st = st; lobbySync(); }
   mnModos();
 }
-function mfPos() { const p = $('#mfPop'), c = $('#pcol'); if (!c || p.classList.contains('hidden')) return; const r = c.getBoundingClientRect(), m = $('#menu').getBoundingClientRect(); p.style.left = (r.right - m.left + 18) + 'px'; p.style.top = (r.top - m.top) + 'px'; p.style.maxHeight = r.height + 'px'; }
+function mfPos() { const p = $('#mfPop'), c = $('#pcol'); if (!c || p.classList.contains('hidden')) return; const r = c.getBoundingClientRect(), m = $('#menu').getBoundingClientRect(); const z = parseFloat(getComputedStyle($('#menu')).zoom) || 1; /* menu ampliado em 1440p: o rect vem em pixels da tela, o estilo em pixels do menu */ p.style.left = (r.right - m.left) / z + 18 + 'px'; p.style.top = (r.top - m.top) / z + 'px'; p.style.maxHeight = r.height / z + 'px'; }
 function mfOpen() {
   if (LB.on && !NET.isHost) return; const p = $('#mfPop'); if (!p.classList.contains('hidden')) return;
   p.classList.remove('hidden', 'out'); mfPos(); $('#mnCard').classList.add('edit'); setTimeout(() => (p.querySelector('[data-mode].on') || p).focus?.(), 0);
