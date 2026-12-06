@@ -952,6 +952,7 @@ body.dsintro #click::before{display:none}
 #arPanel{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column}
 #arSmith .arleft{max-height:100%;min-height:0;box-sizing:border-box}
 #arPanel>*{flex:none}
+#arPanel>.arhint{flex:0 1 auto;min-height:0;overflow-y:auto;padding-right:4px;scrollbar-width:thin;scrollbar-color:var(--ds-acc) transparent} /* 720 px: a explicação cortava no meio da linha atrás do EQUIPADO; agora encolhe e rola */
 .arlv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:baseline;margin-bottom:10px}
 .arlv b{font-family:Teko,Rajdhani,sans-serif;font-size:22px;font-weight:500;color:#fff;letter-spacing:1px}
 .arlv span{font-size:12px;color:#8d97a5;text-align:right}
@@ -36733,7 +36734,7 @@ function arsenalUI() {
       h += `<div class="arph">${ATT_SLOTS[AR.slot]}</div><div class="aropts"><button class="aropt${cur ? '' : ' on'}" data-opt=""><b>${fab || 'Nenhum'}</b><small>${fab ? 'Já vem montada na arma' : 'Encaixe vazio'}</small></button>` + (trava ? '<div class="hint" style="margin-top:6px">Esta arma já vem com luneta de fábrica: não aceita outra mira.</div>' : ATT_ORDER.filter(a => ATT[a].slot === AR.slot && attCabe(w, a)).map(a => {
         const o = un.includes(a); return `<button class="aropt${a === cur ? ' on' : ''}${o ? '' : ' lock'}" data-opt="${a}"><b>${esc(ATT[a].name)}</b><small>${o ? esc(ATT[a].d) : 'Libera no nível ' + (ATT_ORDER.indexOf(a) + 2)}</small></button>`;
       }).join('')) + '</div>';
-    } else h += `<div class="hint">Clique numa etiqueta em volta da arma para trocar o acessório daquele encaixe (até ${ATT_MAX}, um por encaixe). Valem no modo Zumbi, também na arma do Pack-a-Punch. Mate zumbis com esta arma para subir de nível e liberar mais.</div>`;
+    } else h += `<div class="hint arhint">Clique numa etiqueta em volta da arma para trocar o acessório daquele encaixe (até ${ATT_MAX}, um por encaixe). Valem no modo Zumbi, também na arma do Pack-a-Punch. Mate zumbis com esta arma para subir de nível e liberar mais.</div>`;
     setHTMLm('arPanel', h);
   } else {
     const own = arSkinOwned(w), eqF = d.equipped[w] || '';
