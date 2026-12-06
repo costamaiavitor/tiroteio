@@ -67,3 +67,27 @@ test('infinito: mais zumbis, rodada mista com cães e Carniceiro, mais Carniceir
   assert.equal(r.caoR.dog, true); assert.equal(r.caoR.caes, 0);
   assert.deepEqual(J.erros, []);
 });
+
+// Onda 2 (QA): o sorteio dos especiais (mix) contava as vagas dos cães da rodada mista; um especial podia ficar com a última vaga de cão
+// e a rodada acabava com mistaCaes = 1 (um cão a menos; o teste acima falhava às vezes com "17 !== 18", dependia do Math.random).
+test('infinito: rodada mista nasce todos os cães mesmo com especiais na mistura (60 sorteios, só zSpawnOne)', { timeout: 600000 }, async () => {
+  if (await J.page.evaluate(() => window.__T.CAMP.modo !== 'infinito')) { // rodando sozinho (--test-name-pattern): liga o infinito como o teste de cima
+    await rodar(T => { T.S.st = { ...T.S.st, zmode: 'infinito', map: 'sanatorio', zmap: 'sanatorio' }; T.broadcast({ t: 'match', st: T.S.st }); T.srvStartMatch(); T.sim(.1); });
+    await esperaMapa('sanatorio');
+  }
+  const r = await rodar((T, H) => {
+    if (T.CAMP.modo !== 'infinito') return 'modo ' + T.CAMP.modo;
+    const ruins = [];
+    for (let i = 0; i < 60; i++) {
+      const m = H.rodada(25); let caes = 0, n = 0;
+      for (let k = 0; k < 2000 && T.Z.toSpawn > 0; k++) {
+        const antes = T.Z.nextId; if (!T.zSpawnOne()) continue; n++;
+        const z = T.Z.zs.get(antes); if (z?.dog) caes++; T.Z.zs.delete(antes);
+      }
+      if (caes !== m.caes || T.Z.mistaCaes !== 0) ruins.push({ i, esperado: m.caes, caes, sobra: T.Z.mistaCaes, n, mix: m.n });
+    }
+    H.limpa(); return ruins;
+  });
+  assert.deepEqual(r, [], 'rodadas com cão a menos ' + JSON.stringify(r.slice(0, 5)));
+  assert.deepEqual(J.erros, []);
+});

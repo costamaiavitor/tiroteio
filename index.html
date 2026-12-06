@@ -28832,7 +28832,7 @@ function zSpawnOne() {
   if (!Z.dogRound) {
     if (Z.reQ.length) { keep = Z.reQ[Z.reQ.length - 1]; kind = keep[0]; }
     else if (Z.bossQ > 0 && Z.toSpawn <= Z.bossAt) kind = 6;
-    else { const rem = Z.toSpawn - Z.bossQ; if (Z.mixN > 0 && Math.random() * rem < Z.mixN) { let k = Math.random() * Z.mixN; for (let i = 1; i < Z.mix.length && !kind; i++) { k -= Z.mix[i]; if (k < 0) kind = i; } if (!kind) kind = Z.mix.findIndex((x, i) => i && x > 0); if (kind < 0) kind = 0; } }
+    else { const rem = Z.toSpawn - Z.bossQ - Z.mistaCaes; /* QA onda 2: sem as vagas dos cães da rodada mista (um especial ficava com a última vaga de cão e a rodada acabava com um cão a menos) */ if (Z.mixN > 0 && rem > 0 && Math.random() * rem < Z.mixN) { let k = Math.random() * Z.mixN; for (let i = 1; i < Z.mix.length && !kind; i++) { k -= Z.mix[i]; if (k < 0) kind = i; } if (!kind) kind = Z.mix.findIndex((x, i) => i && x > 0); if (kind < 0) kind = 0; } }
   }
   const cao = !Z.dogRound && Z.mistaCaes > 0 && !keep && !kind && Math.random() * Math.max(1, Z.toSpawn - Z.bossQ) < Z.mistaCaes; // rodada mista do infinito: este nasce cão
   if (!cao) kind = campTipo(kind); // O3-D03: tipos da campanha e dos eventos (no clássico devolve o mesmo)
