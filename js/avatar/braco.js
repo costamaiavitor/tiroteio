@@ -1,0 +1,262 @@
+// Braços da primeira pessoa feitos do boneco (aba Personagem): a mesma roupa, luva, punho, manga, emblemas e pele do lobby, em voxel fino.
+// Entrada: o arquivo de voxels dos braços do pacote (formato 'VXB2', assets/vox/bracos_*_0.bin.gz: casca do braço no passo 2h e da mão
+// no passo h, cada voxel com até 4 ossos e pesos) e o esqueleto do pacote na pose de amarração. Cada osso do pacote ganha um mapa afim
+// para o boneco (braço: ombro -> cotovelo; antebraço: cotovelo -> pulso; mão: pulso -> nós dos dedos, com a palma; cada falange do pacote
+// para um trecho do dedo do boneco), com o comprimento do pacote e a grossura do boneco (a pele do boneco fica um pouco mais fina que a
+// manga do pacote: com a roupa, o braço ocupa a tela como antes). Os cubos são os da grade do pacote (mesmo passo, mão mais fina): cada
+// centro vai ao boneco pela média dos mapas dos ossos (pesos do voxel do pacote mais perto) e o campo do boneco (amostrador) diz se é
+// cheio e de que cor. Sai um 'VXB3' (a casca e as faces de cada cubo), com os pesos do pacote: monta no mesmo Worker e liga ao mesmo esqueleto.
+import * as THREE from '../../vendor/three@0.160.0/build/three.module.js';
+import { construir } from './avatar.js';
+import { amostrador, corPrim, hash3, wp, v } from './nucleo.js';
+
+const V3 = THREE.Vector3;
+const KEY = (i, j, k) => ((i + 4096) * 8192 + (j + 4096)) * 8192 + (k + 4096);
+const VIZ6 = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], V6 = Int8Array.from(VIZ6.flat());
+const V26 = []; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) if (a || b || c) V26.push(a, b, c);
+export const BRACO = { pele: .86, jit: .035, banda: [1, 1], fora: [60, 8], folga: [2.5, 4], claro: .35, rDedo: .011, rPol: .0145, mao: .95, rBraco: .085, rAnte: .07 }; /* pele: raio da pele do boneco / raio do braço do pacote; banda e fora: camadas em volta do arquivo e até onde a superfície é seguida (grossa, fina); folga: além do envelope do pacote (unidades finas); r*: raio máximo em volta do trecho do boneco */
+
+function le(buf) { /* 'VXB2' -> grossa (unidades 2h) e fina (h) */
+  const dv = new DataView(buf); if (buf.byteLength < 16 || dv.getUint32(0, true) !== 0x32425856) return null;
+  const hf = dv.getFloat32(4, true), nc = dv.getUint32(8, true), nf = dv.getUint32(12, true); let o = 16;
+  const ler = n => { const I = new Int32Array(n), J = new Int32Array(n), K = new Int32Array(n), BI = new Uint8Array(n * 4), BW = new Float32Array(n * 4);
+    for (let t = 0; t < n; t++, o += 17) { I[t] = dv.getInt16(o, true); J[t] = dv.getInt16(o + 2, true); K[t] = dv.getInt16(o + 4, true); let s = 0;
+      for (let q = 0; q < 4; q++) { BI[t * 4 + q] = dv.getUint8(o + 9 + q); s += BW[t * 4 + q] = dv.getUint8(o + 13 + q) / 255; } if (s > 0) for (let q = 0; q < 4; q++) BW[t * 4 + q] /= s; }
+    return { n, I, J, K, BI, BW }; };
+  const C = ler(nc), F = ler(nf); return { hf, C, F };
+}
+function grava(hf, Vc, Vf) { /* 'VXB3': o do vxbPack e mais 1 byte por voxel com as faces a desenhar */
+  const n = Vc.length + Vf.length, buf = new ArrayBuffer(16 + n * 18), dv = new DataView(buf); let o = 16;
+  dv.setUint32(0, 0x33425856, true); dv.setFloat32(4, hf, true); dv.setUint32(8, Vc.length, true); dv.setUint32(12, Vf.length, true);
+  for (const e of Vc.concat(Vf)) { dv.setInt16(o, e.i, true); dv.setInt16(o + 2, e.j, true); dv.setInt16(o + 4, e.k, true); for (let c = 0; c < 3; c++) dv.setUint8(o + 6 + c, e.c[c]);
+    for (let q = 0; q < 4; q++) { dv.setUint8(o + 9 + q, e.bi[q]); dv.setUint8(o + 13 + q, e.bw[q]); } dv.setUint8(o + 17, e.mk); o += 18; }
+  return buf;
+}
+const lado = n => { const m = /(?:^|[_\d])([LlRr])(?:$|[_\d])/.exec(n); return m ? m[1].toUpperCase() : ''; };
+// quadro (colunas x, y, z) com y no eixo e x pela referência; espelha: z trocado de sinal (mão do boneco do outro lado: polegar do outro lado)
+function quadro(a, b, ref, espelha = false) {
+  const y = b.clone().sub(a).normalize(), x = ref.clone().addScaledVector(y, -ref.dot(y));
+  if (x.lengthSq() < 1e-10) x.set(1, 0, 0).addScaledVector(y, -y.x); x.normalize(); const z = new V3().crossVectors(x, y);
+  if (espelha) z.negate(); return [x, y, z];
+}
+// mapa afim (12 números, linhas) do segmento do pacote (P0 -> P1, quadro Fp) ao do boneco (A0 -> A1, quadro Fa): eixo com o comprimento do
+// boneco, as outras duas direções com a escala rad
+// (ex: as direções x e z com escala própria e o centro deslocado: pacote cp -> boneco ca; na mão, espessura e largura da palma)
+function mapa(P0, P1, Fp, A0, A1, Fa, rad, ax = null, ex = null) {
+  const sy = ax ?? A1.distanceTo(A0) / Math.max(1e-6, P1.distanceTo(P0)), S = [ex ? ex.sx : rad, sy, ex ? ex.sz : rad], M = new Float64Array(12);
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) { let s = 0; for (let q = 0; q < 3; q++) s += Fa[q].getComponent(r) * S[q] * Fp[q].getComponent(c); M[r * 4 + c] = s; }
+  for (let r = 0; r < 3; r++) M[r * 4 + 3] = A0.getComponent(r) - (M[r * 4] * P0.x + M[r * 4 + 1] * P0.y + M[r * 4 + 2] * P0.z) + (ex ? Fa[0].getComponent(r) * (ex.ca - ex.sx * ex.cp) + Fa[2].getComponent(r) * (ex.caz - ex.sz * ex.cpz) : 0);
+  return M;
+}
+
+export function gerarBraco(cfg0, pack) {
+  const t0 = (typeof performance !== 'undefined' ? performance : Date).now();
+  const A = le(pack.vx); if (!A) throw new Error('braço: arquivo não é VXB2');
+  const { hf, C, F } = A, bones = pack.bones, nb = bones.length;
+  // ossos na pose de amarração, em unidades do cubo fino (posição da geometria / hf)
+  const bmI = new THREE.Matrix4().fromArray(pack.bm).invert(), PB = bones.map(b => new V3().setFromMatrixPosition(bmI.clone().multiply(new THREE.Matrix4().fromArray(b.inv).invert())).multiplyScalar(1 / hf));
+  const filhos = bones.map(() => []); bones.forEach((b, i) => { if (b.p >= 0) filhos[b.p].push(i); });
+  const ws = new Float64Array(nb); for (const S of [C, F]) for (let t = 0; t < S.n * 4; t++) ws[S.BI[t]] += S.BW[t];
+  const vale = i => ws[i] > 1e-3;
+  // centro de cada voxel do arquivo (unidades finas)
+  const pc = (S, t, g) => g ? [S.I[t] * 2 + 1, S.J[t] * 2 + 1, S.K[t] * 2 + 1] : [S.I[t] + .5, S.J[t] + .5, S.K[t] + .5];
+  // ---- papéis dos ossos por lado: 3 mão (pulso e tudo abaixo), 2 antebraço, 1 braço
+  const papel = new Int8Array(nb), ladoO = bones.map(b => lado(b.n)), L = {};
+  for (const s of ['L', 'R']) {
+    let H = -1; bones.forEach((b, i) => { if (ladoO[i] === s && /hand|wrist/i.test(b.n) && vale(i) && (H < 0 || ws[i] > ws[H])) H = i; }); if (H < 0) continue;
+    const sub = new Set(), pilha = [H]; while (pilha.length) { const i = pilha.pop(); sub.add(i); papel[i] = 3; pilha.push(...filhos[i]); }
+    bones.forEach((b, i) => { if (sub.has(i) || ladoO[i] !== s) return; if (/forearm|elbow|twist|lowerarm/i.test(b.n)) papel[i] = 2; else if (/arm|clav|shoulder/i.test(b.n)) papel[i] = 1; });
+    L[s] = { s, H, sub };
+  }
+  const ladoDe = new Array(nb).fill(''); for (const s in L) bones.forEach((b, i) => { if (papel[i] && (ladoO[i] === s || L[s].sub.has(i))) ladoDe[i] = s; });
+  // ---- juntas do pacote por lado
+  for (const s in L) {
+    const X = L[s];
+    let up = -1; bones.forEach((b, i) => { if (ladoDe[i] === s && papel[i] === 1 && vale(i) && (up < 0 || ws[i] > ws[up])) up = i; });
+    X.W = PB[X.H].clone();
+    const mist = new V3(); let nm = 0, wsum = 0;
+    for (const [S, g] of [[C, true], [F, false]]) for (let t = 0; t < S.n; t++) { let w1 = 0, w2 = 0; for (let q = 0; q < 4; q++) { const b = S.BI[t * 4 + q], w = S.BW[t * 4 + q]; if (ladoDe[b] !== s) continue; if (papel[b] === 1) w1 += w; else if (papel[b] === 2) w2 += w; }
+      if (w1 > .2 && w2 > .2) { const p = pc(S, t, g), w = Math.min(w1, w2) * (g ? 8 : 1); mist.x += p[0] * w; mist.y += p[1] * w; mist.z += p[2] * w; wsum += w; nm++; } }
+    let el = -1; bones.forEach((b, i) => { if (ladoDe[i] === s && papel[i] === 2 && vale(i) && (el < 0 || PB[i].distanceTo(PB[up] || X.W) < PB[el].distanceTo(PB[up] || X.W))) el = i; });
+    X.E = nm > 20 ? mist.multiplyScalar(1 / wsum) : el >= 0 ? PB[el].clone() : null;
+    X.S = up >= 0 ? PB[up].clone() : null;
+    if (!X.E || !X.S) { delete L[s]; continue; }
+    // dedos: cadeias que acabam numa folha, subindo até o pulso ou um galho (palma); falanges = os 3 últimos ossos com peso
+    const cad = [];
+    for (const i of X.sub) { if (filhos[i].some(f => X.sub.has(f))) continue; const ch = []; let b = i; while (b >= 0 && b !== X.H) { ch.unshift(b); const p = bones[b].p; if (p < 0 || p === X.H || filhos[p].length !== 1) break; b = p; }
+      const ok = ch.filter(vale); if (ok.length >= 2) cad.push(ok.slice(-3)); }
+    if (cad.length >= 5) {
+      const j0 = c => PB[c[0]], dmin = c => Math.min(...cad.filter(d => d !== c).map(d => j0(d).distanceTo(j0(c))));
+      let pol = cad.find(c => c.some(b => /thumb/i.test(bones[b].n))) || cad.reduce((a, c) => dmin(c) > dmin(a) ? c : a);
+      let resto = cad.filter(c => c !== pol); let ex = [0, 1], md = -1; for (let a = 0; a < resto.length; a++) for (let b = a + 1; b < resto.length; b++) { const d = j0(resto[a]).distanceTo(j0(resto[b])); if (d > md) { md = d; ex = [a, b]; } }
+      const ind = j0(resto[ex[0]]).distanceTo(j0(pol)) < j0(resto[ex[1]]).distanceTo(j0(pol)) ? resto[ex[0]] : resto[ex[1]];
+      resto.sort((a, b) => j0(a).distanceTo(j0(ind)) - j0(b).distanceTo(j0(ind))); X.dedos = resto.slice(0, 4).filter(c => c.length === 3); X.pol = pol.length === 3 ? pol : null;
+    } else { X.dedos = []; X.pol = null; }
+    // ponta de cada dedo: o voxel (do último osso) mais longe ao longo da última falange
+    X.ponta = c => { const a = PB[c[1]], b = PB[c[2]], d = b.clone().sub(a).normalize(); let m = b.distanceTo(a) * .8;
+      for (const [S, g] of [[C, true], [F, false]]) for (let t = 0; t < S.n; t++) { let w = 0; for (let q = 0; q < 4; q++) if (S.BI[t * 4 + q] === c[2]) w += S.BW[t * 4 + q]; if (w < .5) continue; const p = pc(S, t, g), e = (p[0] - b.x) * d.x + (p[1] - b.y) * d.y + (p[2] - b.z) * d.z; if (e > m) m = e; }
+      return b.clone().addScaledVector(d, m); };
+  }
+  if (!Object.keys(L).length) throw new Error('braço: esqueleto sem mão');
+  // ---- boneco: primitivas dos braços (quadros do braço, antebraço e mão; as soltas pelo segmento mais perto), na pose do lobby
+  const { B, k, cfg } = construir(cfg0), PR = B.P, ladoAv = { L: 1, R: -1 }, infL = { tatica: .0035, meio_dedo: .0035, couro: .003, latex: .0012, inverno: .008 }[cfg.luvas] || 0;
+  const segs = [], mapaF = new Map(); for (const s of [1, -1]) { const L1 = k['La' + s][0], L2 = k['La' + s][1];
+    k['E' + s] = wp(k['ua' + s], [0, L1, 0]); k['W' + s] = wp(k['la' + s], [0, L2, 0]);
+    mapaF.set(k['ua' + s], s).set(k['la' + s], s).set(k['hd' + s], s); segs.push([k['S' + s], k['E' + s], .06], [k['E' + s], k['W' + s], .05], [k['W' + s], k['G' + s], .05]); }
+  const tronco = [v(0, 0, 0).applyMatrix4(k.Fp), v(0, 0, 0).applyMatrix4(k.Fn), .16];
+  const dseg = (p, [a, b, r]) => { const ab = b.clone().sub(a), t = Math.max(0, Math.min(1, p.clone().sub(a).dot(ab) / Math.max(1e-9, ab.lengthSq()))); return a.clone().addScaledVector(ab, t).distanceTo(p) - r; };
+  const centro = p => p.t === 2 ? v((p.p[0] + p.p[3]) / 2, (p.p[1] + p.p[4]) / 2, (p.p[2] + p.p[5]) / 2).applyMatrix4(p.M) : v(0, 0, 0).applyMatrix4(p.M);
+  const tronco0 = new Set([k.Fp, k.Fw, k.Fc, k.Fn, k.Fh, k.Fr, ...[1, -1].flatMap(s => [k['th' + s], k['sh' + s], k['ft' + s]])]);
+  const doBraco = p => { if (mapaF.has(p.F)) return true; if (['uarm', 'larm', 'hand'].includes(p.reg)) return true; if (p.reg || tronco0.has(p.F)) return false;
+    const c = centro(p), da = Math.min(...segs.map(s => dseg(c, s))); return da < dseg(c, tronco) && da < .03; };
+  const PA = PR.filter(doBraco);
+  const amo = amostrador(PA), pele = amostrador(PA.filter(p => p.body && p.kind === 'add')), out = { D: 1, O: -1, PT: -1 };
+  const raio = (a, b, f, am) => { const d = b.clone().sub(a), c = a.clone().addScaledVector(d, f); d.normalize(); const u = new V3(1, 0, 0).addScaledVector(d, -d.x); if (u.lengthSq() < .01) u.set(0, 1, 0).addScaledVector(d, -d.y); u.normalize(); const w = new V3().crossVectors(d, u);
+    let s = 0, n = 0; for (let q = 0; q < 12; q++) { const th = q / 12 * Math.PI * 2, dir = u.clone().multiplyScalar(Math.cos(th)).addScaledVector(w, Math.sin(th)); let r = 0; for (; r < .15; r += .0005) { const p = c.clone().addScaledVector(dir, r); if (am(p.x, p.y, p.z, .002, out).D > 0) break; } if (r > .005 && r < .15) { s += r; n++; } } return n ? s / n : null; };
+  const raioP = (s, P0, P1, pap, f0, f1) => { const d = P1.clone().sub(P0), l2 = d.lengthSq(); let s2 = 0, n = 0;
+    for (const [S, g] of [[C, true], [F, false]]) for (let t = 0; t < S.n; t++) { let w = 0; for (let q = 0; q < 4; q++) { const b = S.BI[t * 4 + q]; if (ladoDe[b] === s && papel[b] === pap) w += S.BW[t * 4 + q]; } if (w < .8) continue;
+      const p = pc(S, t, g), e = ((p[0] - P0.x) * d.x + (p[1] - P0.y) * d.y + (p[2] - P0.z) * d.z) / l2; if (e < f0 || e > f1) continue; const q = P0.clone().addScaledVector(d, e); s2 += q.distanceTo(new V3(...p)); n++; }
+    return n ? s2 / n : null; };
+  // ---- mapas por osso
+  // envelope do pacote: por grupo de ossos (braço, antebraço, mão, cada falange), o raio máximo da casca do pacote em volta do eixo, por
+  // faixa ao longo do eixo e por ângulo. Um cubo só pode ser cheio dentro dele (com folga): a roupa do boneco não incha para longe da
+  // malha do pacote (nem tapa o vão entre os dedos) e o miolo continua cheio
+  const ENV = [], GR = new Int16Array(nb).fill(-1), NT = 18, NA = 16;
+  const envNovo = (P0, P1, ref) => { const Fq = quadro(P0, P1, ref); ENV.push({ P0: P0.clone(), x: Fq[0], y: Fq[1], z: Fq[2], L: Math.max(1, P1.distanceTo(P0)), R: new Float32Array(NT * NA), t0: 1e9 }); return ENV.length - 1; };
+  const envBin = (g, x, y, z) => { const E = ENV[g], dx = x - E.P0.x, dy = y - E.P0.y, dz = z - E.P0.z, t = (dx * E.y.x + dy * E.y.y + dz * E.y.z) / E.L, a = dx * E.x.x + dy * E.x.y + dz * E.x.z, c = dx * E.z.x + dy * E.z.y + dz * E.z.z;
+    envT = t; const it = Math.max(0, Math.min(NT - 1, Math.floor((t + .4) / 1.8 * NT))), ia = Math.floor((Math.atan2(c, a) / (2 * Math.PI) + .5) * NA) % NA; envR = Math.hypot(a, c); return it * NA + ia; };
+  let envR = 0, envT = 0;
+  const H0 = {}, MB = new Array(nb).fill(null), CK = new Array(nb).fill(null), info = { lados: {} }; /* CK: onde o ponto levado pode cair (falange: perto do trecho do dedo do boneco; mão: fora dos dedos dobrados do boneco) */
+  for (const s in L) {
+    const X = L[s], sa = ladoAv[s], H = k['hd' + sa], Sa = k['S' + sa], Ea = k['E' + sa], Wa = k['W' + sa];
+    const dobraP = X.W.clone().sub(X.E), dobraA = Wa.clone().sub(Ea), voltaP = X.S.clone().sub(X.E), voltaA = Sa.clone().sub(Ea);
+    // mão do boneco (local do quadro hd): nós (MCP) e pontas dos dedos (indicador primeiro), polegar
+    const ts = sa < 0 ? -1 : 1, xf = f => ts * (.0293 - f * .0195), dyf = f => f === 3 ? -.007 : f === 0 ? -.002 : f === 1 ? .002 : 0;
+    const dedA = [3, 2, 1, 0].map(f => [wp(H, [xf(f), .1 + dyf(f), .002]), wp(H, [xf(f), .101 + dyf(f), -.047])]);
+    const polA = [wp(H, [-ts * .036, .018, -.008]), wp(H, [-ts * .034, .058, -.034]), wp(H, [-ts * .032, .072, -.05])];
+    const nosP = X.dedos.map(c => PB[c[0]]), KP = nosP.reduce((a, p) => a.add(p), new V3()).multiplyScalar(1 / Math.max(1, nosP.length));
+    const KA = dedA.reduce((a, d) => a.add(d[0]), new V3()).multiplyScalar(1 / 4);
+    // palma: para onde as pontas dos dedos e o polegar vão (fora do plano pulso-nós)
+    const palmaP = new V3(); for (const c of X.dedos) palmaP.add(X.ponta(c).sub(PB[c[0]])); if (X.pol) palmaP.add(X.ponta(X.pol).sub(X.W).multiplyScalar(.5));
+    const palmaA = new V3(); for (const d of dedA) palmaA.add(d[1].clone().sub(d[0])); palmaA.add(polA[2].clone().sub(Wa).multiplyScalar(.5));
+    const FhP = quadro(X.W, X.dedos.length ? KP : X.W.clone().add(X.W.clone().sub(X.E)), palmaP), FhA0 = quadro(Wa, KA, palmaA);
+    const quir = (F, pol, W) => Math.sign(pol.clone().sub(W).dot(F[2]) || 1);
+    const esp = X.pol ? quir(FhP, X.ponta(X.pol), X.W) !== quir(FhA0, polA[2], Wa) : false, FhA = quadro(Wa, KA, palmaA, esp);
+    const largP = X.dedos.length >= 2 ? PB[X.dedos[0][0]].distanceTo(PB[X.dedos[X.dedos.length - 1][0]]) : null, largA = dedA[0][0].distanceTo(dedA[3][0]);
+    const syH = KA.distanceTo(Wa) / Math.max(1e-6, (X.dedos.length ? KP : X.W).distanceTo(X.W) || 1), radH = largP ? largA / largP : syH;
+    // grossura do braço: a pele do boneco um pouco mais fina que o braço do pacote
+    const rUP = raioP(s, X.S, X.E, 1, .35, .8), rFP = raioP(s, X.E, X.W, 2, .3, .7), rUA = raio(Sa, Ea, .55, pele), rFA = raio(Ea, Wa, .5, pele);
+    const syU = Ea.distanceTo(Sa) / X.E.distanceTo(X.S), syF = Wa.distanceTo(Ea) / X.W.distanceTo(X.E);
+    const lim = (r, sy) => Math.min(sy * 1.8, Math.max(sy * .55, r));
+    const radU = lim(rUP && rUA ? rUA / (BRACO.pele * rUP) : syU, syU), radF = lim(rFP && rFA ? rFA / (BRACO.pele * rFP) : syF, syF);
+    const Mup = mapa(X.S, X.E, quadro(X.S, X.E, dobraP), Sa, Ea, quadro(Sa, Ea, dobraA), radU);
+    const Mfo = mapa(X.E, X.W, quadro(X.E, X.W, voltaP), Ea, Wa, quadro(Ea, Wa, voltaA), radF);
+    // palma: espessura (x) e largura (z) da pele do boneco na mão do pacote (voxels da mão fora dos dedos, 3% a 97%), centro com centro
+    const fal = new Set([...X.dedos, ...(X.pol ? [X.pol] : [])].flat()), px = [], pz = [];
+    for (let t = 0; t < F.n; t++) { let w = 0; for (let q = 0; q < 4; q++) { const b = F.BI[t * 4 + q]; if (ladoDe[b] === s && papel[b] === 3 && !fal.has(b)) w += F.BW[t * 4 + q]; } if (w < .8) continue;
+      const p = new V3(F.I[t] + .5, F.J[t] + .5, F.K[t] + .5).sub(X.W), y = p.dot(FhP[1]) / Math.max(1, KP.distanceTo(X.W)); if (y < .25 || y > .85) continue; px.push(p.dot(FhP[0])); pz.push(p.dot(FhP[2])); }
+    const faixa = (L2, eixo, dir) => { let a0 = 0, a1 = 0, na = 0; for (const y of [.035, .05, .065]) { let lo = null, hi = null; for (let z = -.07; z <= .07; z += .001) { const l = [0, y, 0]; l[eixo] = z; const q = wp(H, l); if (pele(q.x, q.y, q.z, .002, out).D <= 0) { if (lo === null) lo = z; hi = z; } }
+      if (lo === null) continue; const l0 = [0, y, 0], l1 = [0, y, 0]; l0[eixo] = lo; l1[eixo] = hi; const ql = wp(H, l0).sub(Wa).dot(dir), qh = wp(H, l1).sub(Wa).dot(dir); a0 += Math.min(ql, qh); a1 += Math.max(ql, qh); na++; } return na ? [a0 / na, a1 / na] : null; };
+    const pct = A2 => { A2.sort((a, b) => a - b); return [A2[Math.floor(A2.length * .03)], A2[Math.floor(A2.length * .97)]]; };
+    let ex = null; const ax = faixa(2, 2, FhA[0]), az = faixa(0, 0, FhA[2]);
+    if (px.length > 50 && ax && az) { const [p0, p1] = pct(px), [q0, q1] = pct(pz), k2 = BRACO.mao, sx = (ax[1] - ax[0]) / (k2 * (p1 - p0)), sz = (az[1] - az[0]) / (k2 * (q1 - q0));
+      ex = { sx: Math.min(radH * 1.8, Math.max(radH * .5, sx)), cp: (p0 + p1) / 2, ca: (ax[0] + ax[1]) / 2, sz: Math.min(radH * 1.8, Math.max(radH * .5, sz)), cpz: (q0 + q1) / 2, caz: (az[0] + az[1]) / 2 }; }
+    X.exH = ex; H0[s] = H.clone().invert();
+    const Mhd = mapa(X.W, X.W.clone().add(FhP[1]), FhP, Wa, Wa.clone().add(FhA[1]), FhA, radH, syH, ex);
+    X.res = { 1: radU, 2: radF, 3: radH }; X.Mup = Mup; const Hi = H.clone().invert().elements;
+    const gU = envNovo(X.S, X.E, dobraP); ENV[gU].ombro = 1; const gF = envNovo(X.E, X.W, voltaP), gH = envNovo(X.W, X.W.clone().add(FhP[1].clone().multiplyScalar(KP.distanceTo(X.W) || 30)), FhP[0]);
+    bones.forEach((b, i) => { if (ladoDe[i] !== s) return; GR[i] = papel[i] === 3 ? gH : papel[i] === 2 ? gF : gU; MB[i] = papel[i] === 3 ? Mhd : papel[i] === 2 ? Mfo : Mup; CK[i] = papel[i] === 3 ? { t: 2, Hi } : papel[i] === 2 ? { t: 1, a: Ea, b: Wa, r: BRACO.rAnte } : { t: 1, a: Sa, b: Ea, r: BRACO.rBraco }; });
+    // falanges: o trecho do dedo do boneco na proporção das falanges do pacote
+    const falange = (c, poli) => { const J = [PB[c[0]], PB[c[1]], PB[c[2]], X.ponta(c)], lp = [J[1].distanceTo(J[0]), J[2].distanceTo(J[1]), J[3].distanceTo(J[2])], tp = lp[0] + lp[1] + lp[2];
+      const seg = [], la = []; let ta = 0; for (let q = 0; q + 1 < poli.length; q++) { la.push(poli[q + 1].distanceTo(poli[q])); ta += la[q]; }
+      const em = f => { let d = f * ta; for (let q = 0; q < la.length; q++) { if (d <= la[q] || q === la.length - 1) return poli[q].clone().lerp(poli[q + 1], Math.min(1, d / la[q])); d -= la[q]; } };
+      const JA = [0, lp[0] / tp, (lp[0] + lp[1]) / tp, 1].map(em);
+      let rp = 0, np = 0; for (let t = 0; t < F.n; t++) { let w = 0, q2 = -1; for (let q = 0; q < 4; q++) { const k3 = c.indexOf(F.BI[t * 4 + q]); if (k3 >= 0 && F.BW[t * 4 + q] > w) { w = F.BW[t * 4 + q]; q2 = k3; } } if (w < .8 || q2 < 0) continue;
+        const p = new V3(F.I[t] + .5, F.J[t] + .5, F.K[t] + .5), d = J[q2 + 1].clone().sub(J[q2]), e = Math.max(0, Math.min(1, p.clone().sub(J[q2]).dot(d) / d.lengthSq())); if (e < .2 || e > .8) continue; rp += p.distanceTo(J[q2].clone().addScaledVector(d, e)); np++; }
+      const ra = raio(JA[0], JA[2], .5, pele), rr = np > 20 && ra ? Math.min(radH * 1.8, Math.max(radH * .5, ra / (BRACO.mao * rp / np))) : radH;
+      for (let q = 0; q < 3; q++) { const Fp = quadro(J[q], J[q + 1], FhP[0]), Fa = quadro(JA[q], JA[q + 1], FhA[0], esp); seg.push(mapa(J[q], J[q + 1], Fp, JA[q], JA[q + 1], Fa, rr)); }
+      c.forEach((b, q) => { GR[b] = envNovo(J[q], J[q + 1], FhP[0]); MB[b] = seg[q]; CK[b] = { t: 1, a: JA[q], b: JA[q + 1], r: (poli.length === 3 ? BRACO.rPol : BRACO.rDedo) + infL }; }); };
+    X.dedos.forEach((c, n) => falange(c, dedA[n]));
+    if (X.pol) falange(X.pol, polA);
+    info.lados[s] = { avatar: sa, espelho: esp, palma: ex, rUP, rFP, rUA, rFA, radU, radF, radH, syU, syF, syH, dedos: X.dedos.length, pol: !!X.pol, S: X.S.toArray().map(x => +x.toFixed(1)), E: X.E.toArray().map(x => +x.toFixed(1)), W: X.W.toArray().map(x => +x.toFixed(1)) };
+  }
+  for (const [S, g] of [[C, true], [F, false]]) for (let t = 0; t < S.n; t++) { let bw = 0, b = -1; for (let q = 0; q < 4; q++) if (S.BW[t * 4 + q] > bw) { bw = S.BW[t * 4 + q]; b = S.BI[t * 4 + q]; } if (bw < .5 || GR[b] < 0) continue;
+    const p = pc(S, t, g), k2 = envBin(GR[b], p[0], p[1], p[2]), E = ENV[GR[b]]; if (envR > E.R[k2]) E.R[k2] = envR; if (envT < E.t0) E.t0 = envT; }
+  for (const E of ENV) { let soma = 0, n2 = 0; for (const r of E.R) if (r > 0) { soma += r; n2++; }
+    for (let it = 0; it < 4; it++) { const R2 = E.R.slice(); for (let a = 0; a < NT; a++) for (let b = 0; b < NA; b++) { const k2 = a * NA + b; if (R2[k2] > 0) continue; let m = 0; for (const [da, db] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a2 = a + da; if (a2 < 0 || a2 >= NT) continue; m = Math.max(m, R2[a2 * NA + (b + db + NA) % NA]); } E.R[k2] = m; } }
+    for (let k2 = 0; k2 < E.R.length; k2++) if (!E.R[k2]) E.R[k2] = n2 ? soma / n2 : 1e9; }
+  const dentroEnv = (b, x, y, z, folga) => { const g = GR[b]; if (g < 0) return true; const k2 = envBin(g, x, y, z), E = ENV[g]; return envR <= E.R[k2] + folga && !(E.ombro && envT < E.t0); }; /* ombro: a ponta cortada do braço do pacote fecha ali */
+  const ladoMaisPerto = (x, y, z) => { let m = null, md = 1e18; for (const s in L) { const d = L[s].S.distanceToSquared(new V3(x, y, z)) + L[s].W.distanceToSquared(new V3(x, y, z)); if (d < md) { md = d; m = s; } } return m; };
+  // ---- fonte dos pesos: os voxels do arquivo (grossa e fina) numa tabela
+  const NS = C.n + F.n, SBI = new Uint8Array(NS * 4), SBW = new Float32Array(NS * 4); SBI.set(C.BI); SBI.set(F.BI, C.n * 4); SBW.set(C.BW); SBW.set(F.BW, C.n * 4);
+  const pmao = src => { let w = 0; for (let q = 0; q < 4; q++) if (papel[SBI[src * 4 + q]] === 3) w += SBW[src * 4 + q]; return w; };
+  // centro de um cubo -> boneco (média dos mapas dos ossos); devolve a escala (m do boneco por unidade fina) do osso de maior peso
+  const pa = [0, 0, 0];
+  const leva = (x, y, z, src) => { let ax = 0, ay = 0, az = 0, wt = 0, rm = 0, bw = -1;
+    for (let q = 0; q < 4; q++) { const w = SBW[src * 4 + q]; if (!(w > 0)) continue; const b = SBI[src * 4 + q]; let M = MB[b], s = ladoDe[b];
+      if (!M) { s = ladoMaisPerto(x, y, z); M = s && L[s].Mup; } if (!M) continue;
+      ax += w * (M[0] * x + M[1] * y + M[2] * z + M[3]); ay += w * (M[4] * x + M[5] * y + M[6] * z + M[7]); az += w * (M[8] * x + M[9] * y + M[10] * z + M[11]); wt += w;
+      if (w > bw) { bw = w; rm = L[s]?.res[papel[b] || 1] || 0; } }
+    if (!wt) return 0; pa[0] = ax / wt; pa[1] = ay / wt; pa[2] = az / wt; return rm; };
+  // o ponto levado (pa) cabe no osso de maior peso? (fora da mão do pacote os mapas dos dedos e da palma caíam em outros dedos do boneco)
+  const _a = new V3(), _b = new V3(), _p = new V3();
+  const pode = (src, cx, cy, cz, folga) => { let bw = -1, b = 0; for (let q = 0; q < 4; q++) if (SBW[src * 4 + q] > bw) { bw = SBW[src * 4 + q]; b = SBI[src * 4 + q]; } if (!dentroEnv(b, cx, cy, cz, folga)) return false; const c = CK[b]; if (!c) return true;
+    if (c.t === 1) { _p.set(pa[0], pa[1], pa[2]); _a.subVectors(c.b, c.a); const t = Math.max(0, Math.min(1, _b.subVectors(_p, c.a).dot(_a) / _a.lengthSq())); return _p.distanceTo(_b.copy(c.a).addScaledVector(_a, t)) <= c.r; }
+    const e = c.Hi, y = e[1] * pa[0] + e[5] * pa[1] + e[9] * pa[2] + e[13], z = e[2] * pa[0] + e[6] * pa[1] + e[10] * pa[2] + e[14], x = e[0] * pa[0] + e[4] * pa[1] + e[8] * pa[2] + e[12]; return !((y > .03 && z < -.02) || (y > .09 && z < -.012) || y < -.05 || y > .13 || x < -.065 || x > .065 || z > .05 || z < -.04); };
+  // ---- uma grade (passo 2 = grossa, 1 = fina): banda em volta do arquivo, depois a superfície do boneco seguida para fora da banda.
+  // Células numa tabela de espalhamento com arrays tipados (i, j, k, voxel do arquivo de onde vêm os pesos, estado, distância da banda);
+  // filas com as coordenadas empacotadas num número (a tabela pode crescer no meio)
+  let amostras = 0;
+  const PK = (i, j, k) => ((i + 2048) * 4096 + (j + 2048)) * 4096 + (k + 2048);
+  const grade = (st, R, Rf, quer) => {
+    let cap = 1 << 18, m = cap - 1, n = 0, KI = new Int16Array(cap), KJ = new Int16Array(cap), KK = new Int16Array(cap), US = new Uint8Array(cap), SRC = new Int32Array(cap), ST = new Uint8Array(cap), DD = new Uint8Array(cap);
+    const hs = (i, j, k) => (Math.imul(i, 73856093) ^ Math.imul(j, 19349663) ^ Math.imul(k, 83492791)) & m;
+    const acha = (i, j, k) => { let h = hs(i, j, k); while (US[h]) { if (KI[h] === i && KJ[h] === j && KK[h] === k) return h; h = (h + 1) & m; } return -1 - h; };
+    const cresce = () => { const o = { KI, KJ, KK, US, SRC, ST, DD }, oc = cap; cap *= 2; m = cap - 1; KI = new Int16Array(cap); KJ = new Int16Array(cap); KK = new Int16Array(cap); US = new Uint8Array(cap); SRC = new Int32Array(cap); ST = new Uint8Array(cap); DD = new Uint8Array(cap);
+      for (let x = 0; x < oc; x++) if (o.US[x]) { const h = -1 - acha(o.KI[x], o.KJ[x], o.KK[x]); KI[h] = o.KI[x]; KJ[h] = o.KJ[x]; KK[h] = o.KK[x]; US[h] = 1; SRC[h] = o.SRC[x]; ST[h] = o.ST[x]; DD[h] = o.DD[x]; } };
+    const poe = (i, j, k, src, d) => { let h = acha(i, j, k); if (h >= 0) return -1; if (n * 2 > cap) { cresce(); h = acha(i, j, k); } h = -1 - h; KI[h] = i; KJ[h] = j; KK[h] = k; US[h] = 1; SRC[h] = src; ST[h] = 0; DD[h] = d; n++; return h; };
+    let fila = [];
+    const semente = (i, j, k, src) => { if (poe(i, j, k, src, 0) >= 0) fila.push(PK(i, j, k)); };
+    const S0 = st === 2 ? C : F, S1 = st === 2 ? F : C;
+    for (let t = 0; t < S0.n; t++) semente(S0.I[t], S0.J[t], S0.K[t], st === 2 ? t : C.n + t);
+    for (let t = 0; t < S1.n; t++) { const src = st === 2 ? C.n + t : t;
+      if (st === 2) semente(Math.floor(S1.I[t] / 2), Math.floor(S1.J[t] / 2), Math.floor(S1.K[t] / 2), src);
+      else if (pmao(src) > .25) for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) for (let c = 0; c < 2; c++) semente(S1.I[t] * 2 + a, S1.J[t] * 2 + b, S1.K[t] * 2 + c, src); }
+    const banda = fila.slice(), des = x => { const k = x % 4096, r = (x - k) / 4096, j = r % 4096; return [(r - j) / 4096 - 2048, j - 2048, k - 2048]; };
+    for (let r = 1; r <= R; r++) { const nova = []; for (const x of fila) { const [i, j, k] = des(x), src = SRC[acha(i, j, k)]; for (let q = 0; q < 18; q += 3) { const a = V6[q], b = V6[q + 1], c = V6[q + 2]; if (poe(i + a, j + b, k + c, src, 0) >= 0) { nova.push(PK(i + a, j + b, k + c)); banda.push(PK(i + a, j + b, k + c)); } } } fila = nova; }
+    const cheio = h => { if (ST[h]) return ST[h] === 1; const rm = leva((KI[h] + .5) * st, (KJ[h] + .5) * st, (KK[h] + .5) * st, SRC[h]); amostras++;
+      if (!rm || !pode(SRC[h], (KI[h] + .5) * st, (KJ[h] + .5) * st, (KK[h] + .5) * st, BRACO.folga[st - 1])) { ST[h] = 2; return false; } /* fora do envelope do pacote: vazio, a superfície fecha ali */ ST[h] = amo(pa[0], pa[1], pa[2], rm * st, out).D <= 0 ? 1 : 2; return ST[h] === 1; };
+    const cel = (i, j, k, src, d) => { let h = acha(i, j, k); if (h >= 0) return h; /* distância da banda: a menor dos vizinhos que já existem + 1 */
+      for (let q = 0; q < 18; q += 3) { const g = acha(i + V6[q], j + V6[q + 1], k + V6[q + 2]); if (g >= 0 && DD[g] + 1 < d) d = DD[g] + 1; } return poe(i, j, k, src, Math.min(255, d)); };
+    const sup = (i, j, k) => { const h = acha(i, j, k); if (!cheio(h)) return false; const src = SRC[h], d = DD[h] + 1;
+      for (let q = 0; q < 18; q += 3) { const g = cel(i + V6[q], j + V6[q + 1], k + V6[q + 2], src, d); if (!cheio(g)) return true; } return false; };
+    const saida = [], fora = new Set(); let fila2 = [];
+    for (const x of banda) { const [i, j, k] = des(x); if (sup(i, j, k) && quer(SRC[acha(i, j, k)])) { fora.add(x); saida.push(i, j, k, SRC[acha(i, j, k)]); fila2.push(x); } }
+    while (fila2.length) { const nova = []; for (const x of fila2) { const k = x % 4096, r = (x - k) / 4096, j = r % 4096, i = (r - j) / 4096 - 2048, h0 = acha(i, j - 2048, k - 2048), src = SRC[h0], d = DD[h0] + 1;
+      for (let q = 0; q < 78; q += 3) { const a = i + V26[q], b = j - 2048 + V26[q + 1], c = k - 2048 + V26[q + 2], y = PK(a, b, c); if (fora.has(y)) continue; const h = cel(a, b, c, src, d); if (DD[h] > Rf) continue;
+        if (sup(a, b, c)) { const s2 = SRC[acha(a, b, c)]; if (quer(s2)) { fora.add(y); saida.push(a, b, c, s2); nova.push(y); } } } } fila2 = nova; }
+    // faces de cada cubo (bit f = vizinho f vazio no boneco, ou cheio mas da outra grade: a costura braço | mão fica fechada). O arquivo
+    // leva as faces prontas ('VXB3'): o lado de dentro da casca nunca é desenhado (sem isso, quase o dobro de triângulos)
+    for (let x = 0; x < saida.length; x += 4) { const i = saida[x], j = saida[x + 1], k = saida[x + 2], h0 = acha(i, j, k); let mk = 0;
+      for (let q = 0, f = 0; q < 18; q += 3, f++) { const g = cel(i + V6[q], j + V6[q + 1], k + V6[q + 2], SRC[h0], DD[h0] + 1); if (!cheio(g) || !quer(SRC[g])) mk |= 1 << f; } saida[x + 3] = SRC[h0] * 64 + mk; }
+    info['cel' + st] = n; return saida;
+  };
+  info.tPrep = Math.round((typeof performance !== 'undefined' ? performance : Date).now() - t0);
+  const Vc = grade(2, BRACO.banda[0], BRACO.fora[0], src => pmao(src) <= .5), Vf = grade(1, BRACO.banda[1], BRACO.fora[1], src => pmao(src) > .5);
+  info.tGrade = Math.round((typeof performance !== 'undefined' ? performance : Date).now() - t0);
+  // ---- cor (sRGB 0..255, chuvisco do voxel fino) e pesos
+  const lin = x => Math.pow(x, 2.2), srgb = x => Math.pow(x, 1 / 2.2);
+  const fecha = (V, st) => { const r = [];
+    for (let x = 0; x < V.length; x += 4) { const i = V[x], j = V[x + 1], k = V[x + 2], src = Math.floor(V[x + 3] / 64), mk = V[x + 3] % 64, rm = leva((i + .5) * st, (j + .5) * st, (k + .5) * st, src); amo(pa[0], pa[1], pa[2], rm * st, out);
+      let c = corPrim(PA, out.O, out.PT, pa[0], pa[1], pa[2]); if (!c) { amo(pa[0], pa[1], pa[2], .06, out); c = corPrim(PA, out.O, out.PT, pa[0], pa[1], pa[2]) || [.5, .5, .5]; }
+      const pele = (out.PT >= 0 ? PA[out.PT] : PA[out.O])?.tag === 'pele', jt = 1 + (hash3(i, j, k) - .5) * 2 * BRACO.jit; c = [c[0] * jt, c[1] * jt, c[2] * jt];
+      if (pele) { const l = c[0] * .3 + c[1] * .59 + c[2] * .11; if (l > .75) c = c.map(y => y * .75 / l); }
+      else { const cl = c.map(y => lin(Math.min(1, Math.max(0, y)))), mm = .2126 * cl[0] + .7152 * cl[1] + .0722 * cl[2]; if (mm > BRACO.claro) c = cl.map(y => srgb(y * BRACO.claro / mm)); }
+      const bi = [], bw = []; let tot = 0; for (let q = 0; q < 4; q++) { bi.push(SBI[src * 4 + q]); const w = Math.round(SBW[src * 4 + q] * 255); bw.push(w); tot += w; } bw[0] += 255 - tot;
+      r.push({ i, j, k, mk, c: c.map(y => Math.round(Math.min(1, Math.max(0, y)) * 255)), bi, bw }); }
+    return r; };
+  const oc = fecha(Vc, 2), of = fecha(Vf, 1);
+  info.voxels = [oc.length, of.length]; info.arquivo = [C.n, F.n]; info.amostras = amostras; info.prims = PA.length;
+  info.ms = Math.round((typeof performance !== 'undefined' ? performance : Date).now() - t0);
+  return { buf: grava(hf, oc, of), info };
+}
