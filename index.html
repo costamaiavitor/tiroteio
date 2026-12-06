@@ -25870,7 +25870,7 @@ function noCone(p, z, range, cosA) {
   return d.dot(f) >= Math.cos(Math.acos(clamp(cosA, -1, 1)) + .44);
 }
 // limite de mensagens por conexão e por tipo: [por segundo, rajada]. Jogo normal: pos 30/s, hold 7/s, zhit até ~20/s em escopeta/Trovão
-const TAXA = { pos: [45, 70], shot: [25, 40], zhit: [60, 90], hit: [40, 60], hold: [15, 30], use: [10, 20], chat: [2, 5], skins: [1, 3], ping: [5, 10], nade: [5, 10], zclay: [5, 10], zfx: [5, 10], selfdmg: [5, 10], bomb: [10, 20], buy: [10, 20], suicide: [2, 4], '*': [20, 40] };
+const TAXA = { pos: [45, 70], shot: [25, 40], zhit: [60, 90], hit: [40, 60], hold: [15, 30], use: [10, 20], chat: [2, 5], skins: [1, 3], ping: [5, 10], nade: [5, 10], zclay: [5, 10], zfx: [5, 10], selfdmg: [5, 10], bomb: [10, 20], buy: [10, 20], suicide: [2, 4], am: [6, 12], '*': [20, 40] }; // (w3 am: munição para o HUD de quem assiste)
 function taxaOk(conn, t) {
   const k = Object.hasOwn(TAXA, t) ? t : '*', [r, B] = TAXA[k], tb = (conn.taxa ||= {}), pn = performance.now(), b = tb[k] || (tb[k] = { n: B, t: pn }); // tipo desconhecido cai no balde '*' (não cria um balde por nome inventado)
   // QA onda 2: posição e ping (os fluxos contínuos) depois de um silêncio (o host travou e chegam de uma vez) valem o que coube no tempo, até 30 s (e esse saldo não é cortado pelas mensagens seguintes): a fila represada não conta como enxurrada (o excesso juntava a cada travada do host e derrubava um jogador inocente com 2000)
@@ -26035,6 +26035,10 @@ function srvHandle(pid, m) {
       for (const q of S.players.values()) if (q.team === p.team) sendTo(q.id, { t: 'mark', id: pid, p: m.p.map(r2) }); break;
     }
     case 'skins': p.skins = cleanSk(m.sk); S.skDirty = true; break;
+    case 'am': { // w3: pente e reserva da arma na mão (só para quem assiste: o HUD do espectador); o host não confere (não muda nada no jogo)
+      const a = m.a; if (!isW(m.w) || now - (p.amT ?? -9) < .1 || a !== null && !(Array.isArray(a) && a.length === 2 && a.every(v => Number.isInteger(v) && v >= 0 && v <= 9999))) return;
+      p.amT = now; p.am = a ? [a[0], a[1], m.w] : undefined; break;
+    }
     case 'nade': p.prot = 0; if (!p.alive || p.downed || p.act || !isW(m.k) || W[m.k].slot !== 'nade' || m.k === 'clay' || !vec3(m.p) || !vec3(m.v) || !(p.inv[m.k] > 0)
       || Math.hypot(m.p[0] - p.pos[0], m.p[1] - p.pos[1] - 1.5, m.p[2] - p.pos[2]) > 4 || Math.hypot(m.v[0], m.v[1], m.v[2]) > 30) return; p.inv[m.k]--; broadcast({ t: 'nade', id: pid, k: m.k, p: m.p, v: m.v }, pid); break;
     case 'musReq': if (tNow() - (p.musT ?? -9) < 1) return; p.musT = tNow(); srvMusic(pid, m); break; // no máximo um pedido por segundo
@@ -26384,6 +26388,7 @@ function srvState() {
     if (zmode) Object.assign(o, { hs: p.hs, dw: p.downs, rvs: p.revives, pk: p.perks, dn: p.downed ? 1 : 0, bl: p.downed && !p.selfRev ? r2(Math.max(0, p.bleedAt - now)) : 0,
       rv: p.downed && p.revBy && now - p.revLast < 1.3 ? r2(p.revProg / (S.players.get(p.revBy)?.perks.includes('qr') ? 2 : 4)) : 0, mh: p.maxHp, bw: p.bowie ? 1 : 0 });
     if (isTDM()) o.tm = p.team; if (dmv() === 2) o.gg = p.gg | 0;
+    o.am = p.isBot ? (p.bot?.magW ? [p.bot.mag | 0, -1, p.bot.magW] : undefined) : p.am; // w3: munição (HUD de quem assiste; bot: só o pente, a reserva não acaba)
     if (isR()) Object.assign(o, { as: p.as || 0, mvp: p.mvp || 0, tm: p.team, kt: p.kit ? 1 : 0, ac: p.act ? [r2(p.act.end - now), p.act.k === 'p' ? BOMB.plant : p.kit ? BOMB.kit : BOMB.defuse] : 0 });
     pl.push(o);
   }
@@ -34477,7 +34482,7 @@ function sanePl(pl) {
   for (const k of ['hp', 'ar', 'm', 'rw', 'mh', 'bl', 'rv']) pl[k] = +pl[k] || 0;
   for (const k of ['k', 'd', 'hs', 'dw', 'rvs', 'gg']) pl[k] = pl[k] | 0;
   pl.tm = pl.tm === 't' || pl.tm === 'ct' ? pl.tm : undefined; pl.pk = Array.isArray(pl.pk) ? pl.pk.filter(k => Object.hasOwn(ZPERKS, k)) : [];
-  pl.ac = Array.isArray(pl.ac) && finN(pl.ac[0]) && finN(pl.ac[1]) ? pl.ac : 0; pl.sk = pl.sk && typeof pl.sk === 'object' ? cleanSk(pl.sk) : pl.sk;
+  pl.ac = Array.isArray(pl.ac) && finN(pl.ac[0]) && finN(pl.ac[1]) ? pl.ac : 0; pl.am = Array.isArray(pl.am) && pl.am.length === 3 && Number.isInteger(pl.am[0]) && Number.isInteger(pl.am[1]) && isW(pl.am[2]) ? pl.am : null; pl.sk = pl.sk && typeof pl.sk === 'object' ? cleanSk(pl.sk) : pl.sk;
   return pl;
 }
 function onMsg(m) { try { onMsgInner(m); } catch (e) { console.warn('mensagem inválida', m?.t, e); } }
@@ -34705,15 +34710,15 @@ const fmtT = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + '
 let hudCache = {}, fps = 0, fpsN = 0, fpsT = 0;
 // barra de vida (todos os modos); o rastro branco mostra o dano que acabou de levar
 let hpLast = '';
-function hpBar(mh, hv = me.hp) {
-  const el = $('#hpbar');
+function hpBar(mh, hv = me.hp, outro = null) { // outro: jogador assistido (espectador): a vida dele, sem a borda vermelha de vida baixa
+  const el = $('#hpbar'), dn = outro ? !!outro.dn : me.downed;
   if (!mh) { if (hpLast !== 'off') { el.classList.add('hidden'); hpLast = 'off'; $('#lowhp').classList.remove('on'); } return; }
-  const hp = Math.max(0, Math.round(hv)), f = me.downed ? 0 : clamp(hp / mh, 0, 1), key = hp + '/' + mh + (me.downed ? 'd' : '');
+  const hp = Math.max(0, Math.round(hv)), f = dn ? 0 : clamp(hp / mh, 0, 1), key = hp + '/' + mh + (dn ? 'd' : '') + (outro ? 'o' : '');
   if (key === hpLast) return; hpLast = key;
-  el.classList.remove('hidden'); el.classList.toggle('low', f <= .3); el.classList.toggle('mid', f > .3 && f <= .55); el.classList.toggle('dn', !!me.downed);
-  el.querySelector('b').textContent = me.downed ? 'CAÍDO' : hp; el.querySelector('small').textContent = me.downed ? '' : '/ ' + mh;
+  el.classList.remove('hidden'); el.classList.toggle('low', f <= .3); el.classList.toggle('mid', f > .3 && f <= .55); el.classList.toggle('dn', dn);
+  el.querySelector('b').textContent = dn ? 'CAÍDO' : hp; el.querySelector('small').textContent = dn ? '' : '/ ' + mh;
   const k = `scaleX(${f.toFixed(3)})`; el.querySelector('.fill').style.transform = k; el.querySelector('.trail').style.transform = k;
-  $('#lowhp').classList.toggle('on', f <= .3 && f > 0 && !ZC.on);
+  $('#lowhp').classList.toggle('on', !outro && f <= .3 && f > 0 && !ZC.on);
 }
 function setHTML(id, html) { if (hudCache[id] !== html) { hudCache[id] = html; $('#' + id).innerHTML = html; } }
 // ===== DS: HUD (ícones, medalhas, banners, abertura da partida, tela de carga e tela de fim) =====
@@ -34744,20 +34749,26 @@ function dsIcon(id) { // ícone da arma pelo tipo do modelo (granadas: o da loja
 const DS = { cls: {}, mk: { t: -9, n: 0 }, life: 0, end: null, intro: null, x0: null };
 function dsClass(el, k, v) { if (DS.cls[k] !== v) { DS.cls[k] = v; el.className = v; } }
 const DS_SHIELD = (cap) => `<svg viewBox="0 0 20 20"><path d="M10 1.5L17.5 4.5V10C17.5 14.5 14.2 17.3 10 18.6C5.8 17.3 2.5 14.5 2.5 10V4.5Z" fill="${cap ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2"/>${cap ? '<path d="M6 8.5H14" stroke="#0b0d10" stroke-width="2"/>' : ''}</svg>`;
-function dsArmor() { /* colete (e capacete) embaixo da vida */
-  const a = Math.max(0, me.armor | 0);
-  return `<div class="dsar${a ? '' : ' zero'}">${DS_SHIELD(me.helmet)}<div class="ab"><i style="transform:scaleX(${(Math.min(100, a) / 100).toFixed(2)})"></i></div><b>${a}</b></div>`;
+const AMS = { k: '', t: -9 };
+function amEnvia(a) { /* w3: o pente e a reserva vão para o host (no máximo ~5x/s, só quando mudam): quem assiste vê a munição de quem está vivo */
+  const k = G.cur + ':' + (a ? a.mag + ':' + a.res : '');
+  if (k === AMS.k && Math.abs(now - AMS.t) < 3 || Math.abs(now - AMS.t) < .2) return; AMS.k = k; AMS.t = now; /* (de 3 em 3 s mesmo sem mudar: host novo, reconexão) */
+  sendToHost({ t: 'am', w: G.cur, a: a ? [Math.max(0, a.mag | 0), Math.max(0, a.res | 0)] : null });
 }
-function dsAmmo(w, a, wname) { /* painel da arma: ícone, nome, pente/reserva, pente em gomos e aviso de recarga */
-  const pap = /_pap$/.test(G.cur || '') || !!w?.pap, top = `<div class="dsw"><span class="wn${pap ? ' pap' : ''}">${esc(wname)}</span><span class="wi">${dsIcon(G.cur)}</span></div>`;
+function dsArmor(ar = me.armor, hm = me.helmet) { /* colete (e capacete) embaixo da vida (w3: ou o do jogador assistido) */
+  const a = Math.max(0, ar | 0);
+  return `<div class="dsar${a ? '' : ' zero'}">${DS_SHIELD(hm)}<div class="ab"><i style="transform:scaleX(${(Math.min(100, a) / 100).toFixed(2)})"></i></div><b>${a}</b></div>`;
+}
+function dsAmmo(w, a, wname, id = G.cur, outro = false) { /* painel da arma: ícone, nome, pente/reserva, pente em gomos e aviso de recarga (w3 outro: a do jogador assistido, sem avisos; reserva < 0 = não se sabe) */
+  const pap = /_pap$/.test(id || '') || !!w?.pap, top = `<div class="dsw"><span class="wn${pap ? ' pap' : ''}">${esc(wname)}</span><span class="wi">${dsIcon(id)}</span></div>`;
   let cnt = '', mb = '', st = '', hint = '';
-  if (G.cur === 'dmach') cnt = `<div class="dsc"><b class="mg">${Math.max(0, Math.ceil(ZC.dmEnd - now))}</b><span class="rs">s</span></div>`;
+  if (id === 'dmach') { if (!outro) cnt = `<div class="dsc"><b class="mg">${Math.max(0, Math.ceil(ZC.dmEnd - now))}</b><span class="rs">s</span></div>`; }
   else if (a) {
-    const cap = Math.max(1, a.mag, w?.mag ? wMag(G.cur) : a.mag), f = a.mag / cap;
-    cnt = `<div class="dsc">${akOn() ? `<b class="ak">${akPL(a)}</b>` : ''}<b class="mg">${a.mag}</b><span class="sl"></span><span class="rs">${a.res}</span></div>`;
+    const cap = Math.max(1, a.mag, w?.mag ? (outro ? w.mag : wMag(id)) : a.mag), f = a.mag / cap;
+    cnt = `<div class="dsc">${!outro && akOn() ? `<b class="ak">${akPL(a)}</b>` : ''}<b class="mg">${a.mag}</b>${a.res >= 0 ? `<span class="sl"></span><span class="rs">${a.res}</span>` : ''}</div>`;
     mb = cap <= 40 ? `<div class="dsmb">${'<i></i>'.repeat(a.mag)}${'<i class="o"></i>'.repeat(cap - a.mag)}</div>` : `<div class="dsmb bar"><i style="transform:scaleX(${f.toFixed(2)})"></i></div>`;
-    if (!G.reloadEnd && !G.reload) { if (a.mag === 0) { st = 'em'; hint = a.res > 0 ? `RECARREGUE <span class="kc">${esc(kN('reload'))}</span>` : 'SEM MUNIÇÃO'; } else if (f <= .25 && w?.slot !== 'knife') { st = 'lo'; hint = a.res > 0 ? `POUCA MUNIÇÃO <span class="kc">${esc(kN('reload'))}</span>` : 'POUCA MUNIÇÃO'; } }
-  } else if (w?.slot === 'nade') cnt = `<div class="dsc"><b class="mg">${G.inv[G.cur] || 0}</b></div>`;
+    if (!outro && !G.reloadEnd && !G.reload) { if (a.mag === 0) { st = 'em'; hint = a.res > 0 ? `RECARREGUE <span class="kc">${esc(kN('reload'))}</span>` : 'SEM MUNIÇÃO'; } else if (f <= .25 && w?.slot !== 'knife') { st = 'lo'; hint = a.res > 0 ? `POUCA MUNIÇÃO <span class="kc">${esc(kN('reload'))}</span>` : 'POUCA MUNIÇÃO'; } }
+  } else if (w?.slot === 'nade' && !outro) cnt = `<div class="dsc"><b class="mg">${G.inv[G.cur] || 0}</b></div>`;
   dsClass($('#ammo'), 'ammo', st);
   return top + cnt + mb + (hint ? `<div class="dsrl">${hint}</div>` : '');
 }
@@ -35040,11 +35051,16 @@ function updateHud(dt) {
     hpBar(ZM ? (C.players.get(C.myId)?.mh || 100) : 100, ZM && ZC.hpS != null ? ZC.hpS : me.hp);
     const a = G.ammo[G.cur];
     const wname = G.cur === 'knife' && ZC.bowie ? 'Faca Bowie' : (w?.name || '');
-    setHTML('ammo', dsAmmo(w, a, wname));
+    setHTML('ammo', dsAmmo(w, a, wname)); amEnvia(a);
     const k4 = a => BIND.cur[a]?.[0] ? kN(a) : kN('nades'), n4 = kN('nades'); /* Controles: a tecla de cada ficha (a granada com tecla própria mostra a dela) */
     const sl = [[kN('slot1'), G.inv.primary], [kN('slot2'), G.inv.secondary], [kN('slot5'), G.inv.third], ['', hasW('dmach') ? 'dmach' : null], [kN('slot3'), 'knife'], [k4('he'), G.inv.he ? 'he' : null], [n4, G.inv.semtex ? 'semtex' : null], [k4('smoke'), G.inv.smoke ? 'smoke' : null], [k4('flash'), G.inv.flash ? 'flash' : null], [k4('molotov'), G.inv.molotov ? 'molotov' : null], [k4('molotov'), G.inv.inc ? 'inc' : null], [k4('decoy'), G.inv.decoy ? 'decoy' : null], [n4, G.inv.monkey ? 'monkey' : null], [n4, G.inv.clay ? 'clay' : null]].filter(s => s[1]);
     setHTML('slots', dsSlots(sl, ZM));
-  } else { setHTML('hp', ''); setHTML('ammo', ''); setHTML('slots', ''); hpBar(0); }
+  } else { // w3: assistindo alguém: a vida, o colete e a munição dele (a munição vem do host no 'state': am = [pente, reserva, arma])
+    const q = inGame && C.spec && R.get(C.spec)?.alive ? C.players.get(C.spec) : null, rw = q && R.get(C.spec).w, aw = rw && W[rw], am = q?.am && q.am[2] === rw ? q.am : null;
+    if (q) { hpBar(ZM ? q.mh || 100 : 100, q.hp, q); setHTML('hp', ZM ? '' : dsArmor(q.ar, q.hm)); setHTML('ammo', aw ? dsAmmo(aw, am && aw.slot !== 'knife' && aw.slot !== 'nade' ? { mag: am[0], res: am[1] } : null, aw.name || '', rw, true) : ''); }
+    else { setHTML('hp', ''); setHTML('ammo', ''); hpBar(0); }
+    setHTML('slots', '');
+  }
   setHTML('money', st.mode === 'rounds' && C.phase !== 'warmup' ? '$' + me.money : '');
   // recarga
   const rl = $('#reload'); rl.classList.toggle('hidden', !G.reloadEnd || !me.alive);
