@@ -18845,7 +18845,7 @@ const PAP_CORES = {
 };
 function gunTextures() {
   if (GTX) return GTX;
-  const S = 256, mk = (draw, srgb = true) => { const c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'); draw(g); const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = MAX_ANISO; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
+  const S = 256, mk = (draw, srgb = true) => { const c = document.createElement('canvas'); c.width = c.height = S; const g = ctxLeitura(c); draw(g); const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = MAX_ANISO; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
   const noise = (g, amt, px = 1) => { const img = g.getImageData(0, 0, S, S), d = img.data; for (let y = 0; y < S; y += px) for (let x = 0; x < S; x += px) { const n = (Math.random() - .5) * amt; for (let yy = 0; yy < px; yy++) for (let xx = 0; xx < px; xx++) { const i = ((y + yy) * S + x + xx) * 4; d[i] += n; d[i + 1] += n; d[i + 2] += n; } } g.putImageData(img, 0, 0); };
   const edgeWear = (g, a, w = 14) => { // quinas gastas (a UV de cada face vai de 0 a 1, então a borda da textura = quina da peça)
     for (const [x0, y0, x1, y1, rx, ry, rw, rh] of [[0, 0, w, 0, 0, 0, w, S], [S, 0, S - w, 0, S - w, 0, w, S], [0, 0, 0, w, 0, 0, S, w], [0, S, 0, S - w, 0, S - w, S, w]]) {
