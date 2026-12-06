@@ -1515,6 +1515,7 @@ input[type=range]:focus{outline:0}input[type=range]:focus-visible::-webkit-slide
 #menu .campo span{font:400 21px/1 var(--ui-fd);letter-spacing:1.5px;text-transform:uppercase}
 #menu .campo small{font:600 13px var(--ui-fb);color:var(--ui-tx-3)}
 @media(max-height:820px){.mcH{height:112px}.mcT b{font-size:34px}#menu .pact button.big{height:56px;font-size:30px!important}.lbwait{height:56px}.mqmodes button{height:46px}.pzT{font-size:46px}#pause .pzTabs button{height:42px}.sfG{gap:8px;padding:10px 14px 12px}.prC>b{font-size:46px}}
+@media(max-height:740px){.pcol,#menu .playgrid .pside{gap:8px}.mcH{height:96px}#menu .playgrid:not(.lbon) .pkeys{display:none}#menu .pact button.big{height:50px}.mqmodes button{height:38px}#menu .playgrid #sideFr.sidefr{padding:8px 14px!important;min-height:0}} /* 1280x720: "Amigos online" e o atalho do Enter ficavam embaixo do rodapé (o atalho sai fora da sala) */
 @media(max-width:1100px){.mfpop{min-width:0;width:calc(100vw - 420px)}.pzGrid{grid-template-columns:1fr}}
 </style>
 <!-- Bibliotecas servidas do próprio repositório (vendor/: mesmas versões e bytes das CDNs, hashes em vendor/HASHES.md): uma CDN comprometida
@@ -35949,7 +35950,7 @@ function frUI() {
   setHTMLm('invBar', inGame || LB.on ? '' : FR.inv.map(i => `<div class="invb"><span><b>${esc(i.fromName)}</b> te chamou para ${i.priv ? 'uma sala só com convite' : 'uma sala'}${i.mode ? ' · ' + esc(i.mode) : ''}</span><span style="flex:1"></span><button data-ij="${esc(i.id)}">Entrar</button><button data-ix="${esc(i.id)}">Recusar</button></div>`).join(''));
   // quadro lateral da tela Jogar: amigos online (com atalho para a sala deles)
   const on = [...FR.list.values()].filter(f => f.st === 'ok' && frOnline(frOther(f).name));
-  setHTMLm('sideFr', '<h3>Amigos online</h3>' + (!PROF.uid ? `<div class="hint" style="margin:0">${frSemConta() || 'Entre na conta (aba Caixas) para ver amigos e convites.'}</div>`
+  setHTMLm('sideFr', '<h3>Amigos online</h3>' + (!PROF.uid ? `<div class="hint" style="margin:0">${frSemConta().replace(/:.*/, '.') || 'Entre na conta (aba Caixas) para ver amigos e convites.'}</div>`
     : !PROF.user ? '<div class="hint" style="margin:0">Escolha seu usuário na aba Amigos.</div>'
     : on.length ? on.map(f => { const o = frOther(f), inf = FR.info[o.name] || {}; return `<div class="lbrow"><span class="dot on"></span><b>${esc(o.name)}</b>${inf.room && inf.room !== NET.code ? (inf.rp ? '<small>sala privada</small>' : `<button data-fj="${esc(inf.room)}">Entrar</button>`) : ''}</div>`; }).join('')
     : `<div class="hint" style="margin:0">Nenhum amigo online agora.${FR.list.size ? '' : ' Adicione amigos na aba Amigos.'}</div>`));
