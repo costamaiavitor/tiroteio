@@ -19085,6 +19085,7 @@ function gunModel(id, fp = false, skin = null) {
   return g;
 }
 let ATT_PV = null, GM_PROC = false; // Arsenal (menu): prévia dos acessórios e arma feita no código (sem a baixada)
+const CAMPO = { on: false, painel: false, att: {}, sk: {} }; /* Campo de tiro: estado (o resto fica na seção "Campo de tiro", perto do fim) */
 let GM_VM = false; // gunModel chamado pela primeira pessoa (lá a arma baixada entra com os braços prontos, não aqui)
 // arma baixada no lugar da procedural fora da primeira pessoa: o gatilho fica logo acima/à frente do ponto da mão (ud.rh) e o tamanho é o real
 function dlGun(g, id, M) {
@@ -23418,20 +23419,22 @@ const akOK = id => attOK(id) && ['pistol', 'deagle', 'revolver'].includes(W[attB
 const attCabe = (id, a) => !ATT[a].pistol || akOK(id);
 function attOn(id) { // acessórios valendo agora (só no modo Zumbi)
   if (ATT_PV) return ATT_PV.list; // prévia do Arsenal (menu): os acessórios escolhidos, sem mexer no jogo
-  if (!ZC.on || !attOK(id)) return []; // só no modo Zumbi
+  if (!(ZC.on || CAMPO.on) || !attOK(id)) return []; /* só no modo Zumbi (e no campo de tiro) */
   return attEq(id);
 }
 function attEq(id) { // acessórios equipados no Armeiro e liberados (sem olhar o modelo da mão)
+  if (CAMPO.on) return ctAttEq(id); /* campo de tiro: os escolhidos na estação de armas */
   const un = new Set(attUnlocked(id));
   return (PROF.data?.att?.[attBase(id)] || []).filter(a => un.has(a) && ATT[a] && attCabe(id, a) && !(ATT[a].slot === 'optic' && fabLuneta(id))); // luneta de fábrica: sem outra mira
 }
 // uni2: algum acessório equipado tem peça na arma (vis ≠ 0 e a arma tem lugar para ela)? Aí o fpAtt monta as peças no modelo baixado
-const attPecas = id => (ATT_PV ? ATT_PV.list : ZC.on && attOK(id) ? attEq(id) : []).some(a => { const s = ATTV.sem[attBase(id)] || []; return ATT[a].vis !== 0 && !s.includes(ATT[a].slot) && !s.includes(a); }); // ATT_PV: Armeiro (menu), arVox
+const attPecas = id => (ATT_PV ? ATT_PV.list : (ZC.on || CAMPO.on) && attOK(id) ? attEq(id) : []).some(a => { const s = ATTV.sem[attBase(id)] || []; return ATT[a].vis !== 0 && !s.includes(ATT[a].slot) && !s.includes(a); }); // ATT_PV: Armeiro (menu), arVox
 function attStat(id, k) { let v = 1; for (const a of attOn(id)) if (ATT[a][k] != null) v *= ATT[a][k]; return v; }
 const attHas = (id, k) => attOn(id).some(a => ATT[a][k]);
 const wMag = id => Math.max(1, Math.round(W[id].mag * attStat(id, 'magX')));
 let WXP_SAVE = 0;
 function wxpAdd(id, n) {
+  if (CAMPO.on) return; /* campo de tiro: sem XP de arma */
   if (!PROF.data || !attOK(id)) return;
   const b = attBase(id), before = wLevel(b).l;
   PROF.data.wxp = PROF.data.wxp || {}; PROF.data.wxp[b] = (PROF.data.wxp[b] || 0) + n;
@@ -23801,7 +23804,7 @@ function calcSpread(w) {
   const hs = Math.hypot(me.vel.x, me.vel.z), mf = clamp((hs - 1.4) / (RUN - 1.4), 0, 1);
   s += (w.move || 0) * mf * attStat(G.cur, 'moveX');
   if (!me.onGround) s += w.air ?? .15;
-  if (!ZC.on && !w.pellets && G.shots > 1 && now - G.lastShot < .35) s += (w.sprayX ?? (w.slot === 'primary' ? (w.spread < .006 ? .0028 : .0016) : .002)) * Math.min(G.shots - 1, 9); // modos CS: rajada longa abre (como no CS), tiro a tiro e rajada curta acertam
+  if (!ZC.on && !(CAMPO.on && w.zw) && !w.pellets && G.shots > 1 && now - G.lastShot < .35) s += (w.sprayX ?? (w.slot === 'primary' ? (w.spread < .006 ? .0028 : .0016) : .002)) * Math.min(G.shots - 1, 9); // modos CS: rajada longa abre (como no CS), tiro a tiro e rajada curta acertam
   if (me.crouch && me.onGround) s *= .75;
   s *= 1 - .45 * (G.ads || 0); // mirando: mais precisão
   s *= attStat(G.cur, 'spr') * (G.ads > .5 ? 1 : attStat(G.cur, 'hip')); // acessórios do Armeiro (modo Zumbi)
@@ -23868,17 +23871,18 @@ function shoot(esq) {
   else if (w.frost) frostBlast(w, mz);
   else {
     const spread = calcSpread(w), o = camera.position.clone(), base = new V3(0, 0, -1).applyQuaternion(camera.quaternion);
-    const zmode = ZC.on, cands = zmode ? zCands() : remoteCands(), ends = [], dmgBy = new Map();
+    const zmode = ZC.on, cands = zmode ? zCands() : CAMPO.on ? ctCands() : remoteCands(), ends = [], dmgBy = new Map();
     for (let i = 0; i < (w.pellets || 1); i++) {
       const d = perturb(base, spread), res = trace(o, d, 250, cands);
       ends.push([r3(res.p.x), r3(res.p.y), r3(res.p.z)]);
       if (i < 4) tracer(mz, res.p, w.tracer);
+      if (CAMPO.on) ctPelota(res, w, dmgBy); /* campo de tiro: impactos, respingo e o raio da Wunderwaffe nos alvos */
       if (res.id) {
         const mult = res.zone === 'head' ? (w.head || 4) * (zPerk('ds') ? 1.5 : 1) : res.zone === 'legs' ? .75 : res.zone === 'fraco' ? campFracoMult(res.id) : 1; // O3-D07: ponto fraco do chefe
         const dmg = w.dmg * mult * Math.pow(w.rm || 1, res.t / 10 / attStat(G.cur, 'rangeX')) * attStat(G.cur, 'dmgX');
         const cur = dmgBy.get(res.id) || { dmg: 0, zone: 'legs', sp: false };
         cur.dmg += dmg; cur.sp = false; if (res.zone === 'fraco' || (res.zone === 'head' && cur.zone !== 'fraco') || (res.zone === 'body' && cur.zone === 'legs')) cur.zone = res.zone; // O3-D07: 'fraco' vale mais que a cabeça
-        dmgBy.set(res.id, cur); puff(res.p, zmode ? 0x6a0000 : 0xa01010, .35, .3, 0); bloodSplat(res.p);
+        dmgBy.set(res.id, cur); if (!(CAMPO.on && ctSemSangue(res.id))) { puff(res.p, zmode ? 0x6a0000 : 0xa01010, .35, .3, 0); bloodSplat(res.p); }
       } else if (!w.splash) impact(res.p, res.n);
       if (w.splash && zmode) zSplash(res.p, w, dmgBy, res.n);
       if (w.chain && zmode && !res.id) { // Wunderwaffe: a bola de energia pega o zumbi mais perto do ponto de impacto (o host faz o resto da corrente)
@@ -23886,6 +23890,7 @@ function shoot(esq) {
         if (best) dmgBy.set(best.sid, { dmg: w.dmg, zone: 'body', sp: true });
       }
     }
+    if (CAMPO.on) ctTiro(dmgBy, w); /* campo de tiro: acertos nos alvos do campo (saem do dmgBy) */
     let hs = false;
     for (const [id, h] of dmgBy) {
       if (zmode) { sendToHost({ t: 'zhit', v: +id.slice(1), dmg: Math.round(h.dmg), z: h.zone, w: G.cur, sp: h.sp ? 1 : 0 }); zFlinch(ZC.zs.get(+id.slice(1)), h.zone, h.sp ? .95 : clamp(.3 + h.dmg / 500, .3, 1), me.pos); }
@@ -23917,7 +23922,8 @@ function knifeAttack(heavy) {
     return;
   }
   if (W[G.cur]?.slot === 'knife') sendToHost({ t: 'shot', w: G.cur, o: [r3(o.x), r3(o.y), r3(o.z)], e: [], hv: heavy ? 1 : undefined }); // os outros veem o golpe (3ª pessoa)
-  const res = trace(o, d, w.range, remoteCands());
+  const res = trace(o, d, w.range, CAMPO.on ? ctCands() : remoteCands());
+  if (CAMPO.on && res.id && ctFaca(res, heavy)) return; /* campo de tiro */
   if (res.id) {
     const rp = R.get(res.id); const back = rp && Math.abs(angDiff(rp.yaw, me.yaw)) < 1.1;
     const dmg = heavy ? (back ? 180 : w.alt) : (back ? 90 : w.dmg);
@@ -24427,6 +24433,7 @@ function explodeMonkey(n) {
   const p = n.pos.clone(); p.y += .1;
   boomFx(p);
   if (NET.isHost && Z.on) zExplode(p, n.owner, 6, 0, 'monkey', true);
+  if (CAMPO.on) ctExplosao(p, 'monkey'); /* campo de tiro */
 }
 // ---------- flash, fogo e decoy ----------
 const fires = [], decoys = [];
@@ -24469,6 +24476,7 @@ function updateFires(dt) {
     if (NET.isHost && !Z.on && now < f.end && (f.tick -= dt) <= 0) { // dano: 10 a cada 0,25 s em quem está dentro (40 por segundo)
       f.tick = .25;
       for (const q of S.players.values()) if (q.alive && Math.hypot(q.pos[0] - f.pos.x, q.pos[2] - f.pos.z) < 3 && Math.abs(q.pos[1] - f.pos.y) < 1.6) srvDamage(q.id, f.owner, 10, 'body', 'fire');
+      if (CAMPO.on) ctFogo(f); /* campo de tiro: fogo nos alvos */
     }
     if (now > f.end + .4) { f.sp.forEach(sp => { fxGroup.remove(sp); sp.material.dispose(); }); fires.splice(i, 1); }
   }
@@ -25148,6 +25156,7 @@ function srvHandle(pid, m) {
   }
 }
 function srvDamage(vid, aid, raw, zone, w) {
+  if (CAMPO.on && vid === C.myId) return; /* campo de tiro: o jogador não toma dano (granada, C4, queda) */
   const v = S.players.get(vid); if (!v || !v.alive) return;
   const a0 = S.players.get(aid), ff = teamMode() && a0 && a0 !== v && a0.team === v.team;
   if (ff && (!S.st.ff || isTDM())) return; // fogo amigo desligado (no Mata-mata em times, sempre)
@@ -25458,6 +25467,7 @@ function botBuy(p) {
   if (ct && p.money >= 400 && p.inv.primary) srvBuy(p, 'kit');
 }
 function srvHE(pos, ownerId, type) {
+  if (CAMPO.on) { ctExplosao(pos, type); return; } /* campo de tiro */
   if (S.st.mode === 'zombies') { if (Z.on) type === 'semtex' ? zExplode(pos, ownerId, 5.5, 500, 'semtex', false) : zExplode(pos, ownerId, 6.5, 350, 'he', false); return; }
   const owner = S.players.get(ownerId);
   for (const p of S.players.values()) {
@@ -27442,6 +27452,7 @@ function thunderBlast(w, mz) { // Arma Trovão: onda de ar que derruba tudo num 
     if (dist > range) continue; d.divideScalar(dist); if (d.dot(f) < cosA && dist > 2.2) continue; if (!losClear(o, c)) continue;
     sendToHost({ t: 'zhit', v: zc.id, dmg: 1e7, z: 'body', w: G.cur }); n++;
   }
+  if (CAMPO.on) n += ctCone(o, f, range, cosA); /* campo de tiro */
   if (n) { showHitmarker(false); play('hit'); } // zv2-A10: som de acerto como no Winter's Howl (só o marcador aparecia)
   thunderFx(mz, f, range);
   sendToHost({ t: 'shot', w: G.cur, o: [r3(mz.x), r3(mz.y), r3(mz.z)], e: [[r3(mz.x + f.x * 8), r3(mz.y + f.y * 8), r3(mz.z + f.z * 8)]] });
@@ -27461,6 +27472,7 @@ function frostBlast(w, mz) { // Winter's Howl: cone de gelo; quem sobrevive fica
   hits.sort((a, b) => a[0] - b[0]);
   for (const [dist, zc, c] of hits.slice(0, F.n)) { sendToHost({ t: 'zhit', v: zc.id, dmg: Math.round(w.dmg * (1 - .4 * dist / F.range)), z: 'body', w: G.cur, sp: 1 }); puff(c, 0xcff0ff, .6, .4, 0); }
   if (hits.length) { showHitmarker(false); play('hit'); }
+  if (CAMPO.on && ctGelo(o, f, w)) { showHitmarker(false); play('hit'); } /* campo de tiro */
   frostFx(mz, f, w);
   sendToHost({ t: 'shot', w: G.cur, o: [r3(mz.x), r3(mz.y), r3(mz.z)], e: [[r3(mz.x + f.x * 8), r3(mz.y + f.y * 8), r3(mz.z + f.z * 8)]] });
 }
@@ -34167,6 +34179,7 @@ addEventListener('keydown', e => {
   }
   if (e.code === 'Tab') { e.preventDefault(); C.showBoard = true; return; }
   if (C.buyOpen && (e.code === 'KeyB' || e.code === 'Escape')) { e.preventDefault(); closeBuy(); return; }
+  if (CAMPO.painel && (e.code === 'KeyE' || e.code === 'Escape')) { e.preventDefault(); ctPainel(false); return; } /* campo de tiro: estação de armas */
   if (!locked()) return;
   syncMods(e);
   if (['Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(e.code) || e.ctrlKey) e.preventDefault();
@@ -34192,7 +34205,8 @@ addEventListener('keydown', e => {
     case 'KeyU': openChat(true); e.preventDefault(); break;
     case 'KeyG': if (C.bombHand && me.alive) { sendToHost({ t: 'drop', w: 'knife' }); C.bombHand = false; G.switchEnd = Math.max(G.switchEnd, now + .35); }
       else if (C.st?.mode !== 'zombies' && me.alive) { if (G.cur === 'knife' && !(C.bomb?.s === 'carried' && C.bomb.by === C.myId)) toast('Não dá para largar a faca', 1.5); else if (W[G.cur]?.slot === 'nade') toast('Granada não se larga: jogue com o clique', 1.5); else sendToHost({ t: 'drop', w: G.cur }); } break;
-    case 'KeyE': if (C.st?.mode !== 'zombies' && me.alive && !C.eTip) sendToHost({ t: 'pick' }); break;
+    case 'KeyE': if (CAMPO.on && ctUsar()) break; if (C.st?.mode !== 'zombies' && me.alive && !C.eTip) sendToHost({ t: 'pick' }); break;
+    case 'KeyH': if (CAMPO.on) ctZerar(); break; /* campo de tiro: zera as estatísticas */
     case 'KeyZ': sendMark(); break;
     case 'KeyK': if (C.st?.mode === 'rounds') switchTeam(); break;
     case 'KeyL': if (ZC.on) { CFG.lant = !CFG.lant; save('lant', CFG.lant); play('empty'); toast(CFG.lant ? 'Lanterna ligada (L)' : 'Lanterna desligada (L)'); } break;
@@ -34259,7 +34273,7 @@ function requestLock() {
 document.addEventListener('pointerlockchange', () => {
   if (!inGame) return;
   if (locked()) { $('#pause').classList.add('hidden'); $('#click').classList.add('hidden'); }
-  else if (C.buyOpen) { for (const k in keys) keys[k] = false; mouseDown = false; G.adsHold = false; } // loja aberta: o mouse fica solto para clicar
+  else if (C.buyOpen || CAMPO.painel) { for (const k in keys) keys[k] = false; mouseDown = false; G.adsHold = false; } // loja aberta: o mouse fica solto para clicar
   else if (!C.chatOpen) { showPause(); for (const k in keys) keys[k] = false; mouseDown = false; G.adsHold = false; }
 });
 function cycleSpec() {
@@ -34555,7 +34569,7 @@ function frStart() {
   }, frErr));
   frPing(true); FR.iv = setInterval(() => { frPing(true); frSeen(); }, 60e3);
 }
-function stat(k, v = 1) { const d = PROF.data; if (!d) return; const t = d.st || (d.st = {}); t[k] = k === 'zr' ? Math.max(t[k] || 0, v) : (t[k] || 0) + v; profSave(); }
+function stat(k, v = 1) { const d = PROF.data; if (!d || CAMPO.on) return; const t = d.st || (d.st = {}); t[k] = k === 'zr' ? Math.max(t[k] || 0, v) : (t[k] || 0) + v; profSave(); }
 function frPing(force) { // "visto agora", a sala em que estou (amigos entram por ela) e as estatísticas (ranking entre amigos)
   if (!PROF.cloud || !PROF.user) return;
   const room = (LB.on || inGame) && NET.code ? NET.code : '';
@@ -34826,6 +34840,7 @@ function lobbyUI() {
 }
 // ---------- recompensas: XP → caixas ----------
 function grantXP(n, nivel = true) { // nivel: XP de jogo (abates, rodadas, partidas) também sobe o nível; skin repetida não
+  if (CAMPO.on) return; /* campo de tiro: sem XP nem caixas */
   const d = PROF.data; if (!d || !(n > 0)) return;
   if (nivel) { const a = msqNivel(d); d.txp = Math.min(1e9, (d.txp || 0) + n); const b = msqNivel(d); if (b > a && inGame) { toast('Subiu para o nível ' + b + '!', 3); play('kaching'); } }
   d.xp += n; let got = 0;
@@ -34855,7 +34870,7 @@ const itemInfo = it => { const [w, f] = it.split(':'), s = SKIN_BY[f]; return { 
 const isKnife = w => w === 'knife' || w === 'karambit';
 const knifeInUse = () => PROF.data?.equipped?._faca === 'karambit' ? 'karambit' : 'knife';
 let SKIN_PV = null; // arVox: a skin da prévia do Arsenal na montagem da arma da mão
-function skinOf(id) { if (!id || W[id]?.pap) return null; if (SKIN_PV?.id === id) return SKIN_PV.f; return PROF.data?.equipped?.[id] || null; }
+function skinOf(id) { if (!id || W[id]?.pap) return null; if (SKIN_PV?.id === id) return SKIN_PV.f; if (CAMPO.on && Object.hasOwn(CAMPO.sk, id)) return CAMPO.sk[id] || null; /* campo de tiro */ return PROF.data?.equipped?.[id] || null; }
 function equipItem(it, on) {
   const d = PROF.data, { w, f } = itemInfo(it); if (!d || !d.items.includes(it)) return;
   if (on) { d.equipped[w] = f; if (w === 'karambit') d.equipped._faca = 'karambit'; else if (w === 'knife') delete d.equipped._faca; } else if (d.equipped[w] === f) delete d.equipped[w];
@@ -35346,6 +35361,7 @@ function arsenalUI() {
       list.map(s => `<div class="arsk${own.has(s.id) ? '' : ' lock'}${AR.sel === s.id ? ' on' : ''}" data-sk="${s.id}" style="--rc:${RARITY[s.r].css}" title="${esc(s.name)} · ${RARITY[s.r].name}${own.has(s.id) ? '' : ' (ainda não tem)'}">${eqF === s.id ? '<i></i>' : ''}<div class="sw" style="background-image:url(${swatch(s.id)})"></div><b>${esc(s.name)}</b></div>`).join('') + '</div>');
   }
   arFoot(); arStage(); arModel();
+  ctArsenal(); /* campo de tiro: "Testar no campo" */
 }
 // palco 3D do gunsmith: arma grande de lado, etiquetas ligadas por linhas aos encaixes
 let ARV = null;
@@ -35503,7 +35519,7 @@ for (const ev of ['pointermove', 'pointerdown', 'keydown', 'wheel']) addEventLis
 function b11Mexendo() { return performance.now() - B11M.t < 1500 && ($('#menu').classList.contains('hidden') || $('#arsenalPane').classList.contains('hidden')); }
 function thPump() {
   const k = thQ[0]; if (!k) return;
-  if (inGame && !C.buyOpen) { setTimeout(thPump, 500); return; }
+  if (inGame && !C.buyOpen && !CAMPO.painel) { setTimeout(thPump, 500); return; }
   if (!inGame && b11Mexendo()) { setTimeout(thPump, 250); return; } // O1-B11
   if (!TH) {
     const c = document.createElement('canvas'); c.width = 360; c.height = 150;
@@ -35656,6 +35672,7 @@ function showPause() {
   $('#pHostBox').style.display = NET.isHost ? '' : 'none'; teamBtn();
   if (NET.isHost) { getPauseForm = matchForm($('#pauseForm'), S.st); renderKick(); }
   updateRoomInfo();
+  ctPausa(); /* campo de tiro: "Sair do campo" */
 }
 // lista de jogadores com "Expulsar" (só o host vê): quem acumulou mensagens fora do esperado aparece marcado; a decisão é sempre do host
 function renderKick() {
@@ -35861,6 +35878,719 @@ function tick(dt) {
   w14Reticulo(); // 6-w14: retícula da mira do Armeiro (depois da arma posta neste quadro)
   updateHud(dt);
 }
+/* ===== Campo de tiro ===== */
+// Campo de tiro solo e offline para testar armas (como o Firing Range do CoD, os mapas de treino do CS2 e o Range do Valorant).
+// abrirCampoTiro(opts) sobe uma sala de Mata-mata (variante Treino, sem bots e sem PeerJS) no mapa 'campo', que só entra em MAPS
+// quando o campo abre (não aparece no lobby). Os alvos (bonecos, placas de aço, alvos móveis e zumbis de treino) existem só aqui:
+// o tiro, a faca, as granadas e as armas maravilha passam pelos mesmos caminhos da partida (shoot, knifeAttack, srvHE, thunderBlast...)
+// e um gancho CAMPO.on manda o acerto para cá. Arma, acessórios, Pack-a-Punch e skin entram pelo mesmo caminho da compra (srvInvSync →
+// applyInv → equip) e os acessórios/skins pelos mesmos attOn/skinOf da partida (com a escolha do campo no lugar do Armeiro).
+// Nada aqui dá XP, estatística do perfil, caixa ou nível de arma (grantXP, wxpAdd e stat saem cedo com CAMPO.on).
+const CT_Z0 = 55.2; /* frente das bancadas: as distâncias das raias contam daqui */
+const CT_RAIAS = [-12.8, -6.4, 0, 6.4, 12.8];
+const CT_EST = { x: .5, z: 64.5 }; /* estação de armas, no fundo do galpão */
+const CT_C4 = { x: 31, z: 20, t: 10 }; /* placa da C4 (t: segundos até explodir; no CS são 40) */
+const CT_NADES = ['he', 'flash', 'smoke', 'molotov', 'inc', 'decoy', 'semtex', 'monkey'];
+const CT_VEL = [[0, 'Parado'], [2, 'Lento'], [3.5, 'Andando'], [6, 'Correndo'], [8.5, 'Rápido']];
+const CT_ZR = [1, 5, 10, 20, 30];
+const CT_IR = { linha: [0, 0, 58.6, 0, 'Linha de tiro'], pico: [-30.5, 0, 53, 0, 'Muro de pico'], cqb: [-44, 0, 27, 0, 'Casa de CQB'], faca: [-23.6, 0, 61, Math.PI / 2, 'Faca'],
+  granadas: [33, 0, 47.5, 0, 'Granadas'], c4: [31, 0, 23, 0, 'C4'], torre: [49, 3, 57.6, 0, 'Torre de longe'] };
+Object.assign(CAMPO, { alvos: [], mapa: new Map(), nums: [], imps: [], c4: null, plantT: 0, hudT: 0, sel: 'ak47', cat: 'cs', pap: 0, nadeSel: null, n: 0, raiz: null, st: null,
+  op: { inf: true, rel: false, imp: false, vida: true, imortal: false, arm: 0, vel: 3.5, zr: 1 } });
+function ctEstado0() { CAMPO.st = { tiros: 0, acertos: 0, cabeca: 0, dano: 0, abates: 0, ttk: null, melhor: null, stk: null, ult: null, b0: 0, bUlt: -9, bDano: 0, dps: 0, pico: 0 }; }
+ctEstado0();
+const ctEl = id => document.getElementById(id);
+const ctNum = (v, n = 2) => v.toFixed(n).replace('.', ',');
+
+// ---------- mapa ----------
+function ctMapa() {
+  return { name: 'Campo de Tiro', desc: 'raias de 5 a 100 m, placas de aço, alvos móveis, casa de CQB e torre de longe', campo: 1, w: 116, d: 150,
+    sky: 0xa4cdee, skyTop: 0x3f7fc6, fog: [120, 330], sun: [-38, 80, 52], hemi: 1.3, sunI: 2.4,
+    theme: { floor: ['grass', 0x6f8a4a], wall: ['concrete', 0xb4aea2], berm: ['dirt', 0x8a6f4e], raia: ['dirt', 0xb39c74], linha: ['plaster', 0xf2efe6], piso: ['concrete', 0xa3a099],
+      booth: ['wood', 0x8a6644], bench: ['wood', 0x6e4c30], tampo: ['wood', 0x4e3522], roof: ['metal', 0x56616b], trim: ['pintado', 0xd98a1c], wood: ['wood', 0x8a6a45],
+      house: ['plaster', 0xd9d1c1], crate: ['crate', 0xb58450], sand: ['plaster', 0xb8a57a], metal: ['metal', 0x6a7078], conc: ['concrete', 0xaaa69c], amarelo: ['pintado', 0xe0b020] },
+    boxes: ctCaixas, build: ctMontar, spawns: [[0, 58.6]], spawnsB: [[0, 58.6]] };
+}
+function ctParede(o, a0, a1, fixo, h, horiz, abre, mat = 'house', t = .3) { /* parede reta de a0 a a1 (x se horiz, senão z) com portas 'p' e janelas 'j' (como a casa()) */
+  const seg = (a, b, y0, y1) => { if (b - a < .05 || y1 - y0 < .05) return; const m = (a + b) / 2, L = b - a; o.push(horiz ? B(m, fixo, L, t, y1 - y0, mat, y0) : B(fixo, m, t, L, y1 - y0, mat, y0)); };
+  let s = a0;
+  for (const [p, k, w] of (abre || []).slice().sort((x, y) => x[0] - y[0])) { const a = p - w / 2, b = p + w / 2; seg(s, a, 0, h); if (k === 'j') { seg(a, b, 0, 1.05); seg(a, b, 2.1, h); } else seg(a, b, 2.3, h); s = b; }
+  seg(s, a1, 0, h);
+}
+function ctCaixas() {
+  const Z = d => CT_Z0 - d, o = [floor(116, 150), ...border(116, 150, 6)];
+  const N = (x, z, w, d, h, mat, y = 0, c) => o.push({ ...B(x, z, w, d, h, mat, y, c), nc: 1 }); /* só desenho (pisos e faixas pintadas) */
+  // galpão da linha de tiro: piso, colunas, telhado, parede do fundo, bancadas e divisórias das baias
+  N(0, 60.4, 47, 11.4, .02, 'piso');
+  for (const x of [-23, -9.6, -3.2, 3.2, 9.6, 23]) o.push(B(x, 55.6, .3, .3, 3.3, 'wood'));
+  o.push(B(0, 60.6, 47, 10.8, .22, 'roof', 3.3), B(0, 65.75, 47, .3, 3.3, 'booth'), B(-23.35, 62.6, .3, 6, 3.3, 'booth'), B(23.35, 62.6, .3, 6, 3.3, 'booth'));
+  N(0, 55.15, 47.2, .14, .42, 'trim', 3.1);
+  for (const x of CT_RAIAS) { o.push(B(x, 54.8, 4.4, .8, .92, 'bench')); N(x, 54.8, 4.56, .96, .06, 'tampo', .92); }
+  for (const x of [-16, -9.6, -3.2, 3.2, 9.6, 16]) o.push(B(x, 56.75, .1, 2.3, 2.1, 'booth'));
+  o.push(B(0, 65.3, 3.6, .5, 2.4, 'col'), B(2.55, 64.95, .8, .8, 1.4, 'col')); /* armário e terminal da estação */
+  // raias, faixas de distância e o morro de terra atrás dos alvos de 100 m
+  for (const x of CT_RAIAS) N(x, 2.9, 5.2, 104.6, .02, 'raia');
+  for (const d of [5, 10, 25, 50, 100]) N(0, Z(d), 31.2, .22, .03, 'linha');
+  o.push(B(0, -55.5, 54, 8, 3.2, 'berm'), B(0, -56.5, 46, 5, 5.5, 'berm'));
+  o.push(B(-22.4, -2, 3, 100, 2.4, 'berm'), B(22.4, -2, 3, 100, 2.4, 'berm'));
+  // oeste: muro com janelas e porta para treinar pico, cobertura na frente
+  ctParede(o, -36.5, -24.5, 47, 2.9, true, [[-33.5, 'j', 1.6], [-30.5, 'p', 1.5], [-27.2, 'j', 1.4]]);
+  o.push(B(-36.5, 44.2, .3, 5.9, 2.9, 'house'), B(-24.5, 44.2, .3, 5.9, 2.9, 'house'));
+  o.push(B(-34.9, 50.3, 1.4, 1.4, 1.3, 'crate'), B(-34.75, 50.35, 1, 1, .9, 'crate', 1.3), B(-30.5, 51.2, 2.6, .7, 1.05, 'sand'), B(-26.7, 50.4, .8, .8, 1.1, 'metal', 0, 0x3a5a8a), B(-25.8, 50.9, .8, .8, 1.1, 'metal', 0, 0x8a3a24));
+  // casa de CQB (sem telhado: luz do dia nos cômodos), quatro cômodos com portas
+  o.push(...casa(-42, 12, 24, 20, 3.1, { s: [[-7, 'p', 1.6], [4, 'j', 1.6]], e: [[5, 'p', 1.6], [-4, 'j', 1.4]], n: [[0, 'j', 1.6]], w: [[3, 'j', 1.4]], roof: false }));
+  ctParede(o, -53.7, -30.3, 12, 3.1, true, [[-48, 'p', 1.4], [-35, 'p', 1.4]], 'house', .2);
+  ctParede(o, 2.3, 21.7, -42, 3.1, false, [[7, 'p', 1.4], [17, 'p', 1.4]], 'house', .2);
+  N(-42, 12, 23.4, 19.4, .02, 'piso');
+  o.push(B(-46.5, 6, 2, 1, .8, 'wood'), B(-33.2, 4, 1.2, 1.2, 1.2, 'crate'), B(-51.6, 16, 1.2, 1.2, 1.2, 'crate'), B(-36, 20.6, 2.2, .6, 1, 'wood'), B(-44.6, 19, .9, .9, 1.1, 'metal', 0, 0x4a6a3a));
+  N(-27.5, 61, 6, 7, .02, 'piso'); /* faca */
+  // leste: granadas, C4 e a torre de tiro de longe
+  N(CT_C4.x, CT_C4.z, 2.8, 2.8, .03, 'amarelo');
+  o.push(B(49, 58, 9, 7, .3, 'conc', 2.7));
+  for (const [x, z] of [[44.8, 54.8], [53.2, 54.8], [44.8, 61.2], [53.2, 61.2]]) o.push(B(x, z, .4, .4, 2.7, 'conc'));
+  o.push(...stairs(49, 66.1, 0, -1, 8, 3, .6, 1.8, 'conc'));
+  o.push(B(49, 54.8, 9, .6, .95, 'sand', 3), B(44.6, 58.4, .12, 6.2, 1, 'metal', 3), B(53.4, 58.4, .12, 6.2, 1, 'metal', 3));
+  o.push(B(49, -70.5, 24, 5, 4.5, 'berm'), B(33, -40, 2, 2, 1.2, 'crate'), B(40, -8, 1.5, 1.5, 1.4, 'crate'), B(36, -25, 3, 1.2, 1.6, 'berm'));
+  return o;
+}
+
+// ---------- desenho: placas, estação, decalques ----------
+function ctTex(w, h, desenha) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; desenha(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+function ctLetreiro(txt, sub, o = {}) { /* placa com texto (frente em +z); o: w, h, fundo, cor, borda, luz (MeshBasic: acesa) */
+  const w = o.w || 1.6, h = o.h || .8, px = 256, W_ = Math.round(px * w / h);
+  const tex = ctTex(W_, px, (g, cw, ch) => {
+    g.fillStyle = o.fundo || '#f3efe4'; g.fillRect(0, 0, cw, ch);
+    g.strokeStyle = o.borda || '#d98a1c'; g.lineWidth = ch * .07; g.strokeRect(ch * .035, ch * .035, cw - ch * .07, ch - ch * .07);
+    g.fillStyle = o.cor || '#1d2026'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const fs = sub ? ch * .5 : ch * .62; g.font = `700 ${fs}px Rajdhani, Arial, sans-serif`;
+    let s = fs; while (g.measureText(txt).width > cw * .9 && s > 10) { s *= .92; g.font = `700 ${s}px Rajdhani, Arial, sans-serif`; }
+    g.fillText(txt, cw / 2, sub ? ch * .4 : ch * .54);
+    if (sub) { g.font = `700 ${ch * .2}px Rajdhani, Arial, sans-serif`; g.fillStyle = o.cor2 || '#6a5a40'; g.fillText(sub, cw / 2, ch * .78); }
+  });
+  const fr = o.luz ? new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }) : new THREE.MeshLambertMaterial({ map: tex }), lado = mc(0x3a3028);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, .05), [lado, lado, lado, lado, fr, lado]); m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function ctPoste(par, x, z, txt, sub, o = {}) { /* placa em dois postes fincados no chão */
+  const g = new THREE.Group(), m = ctLetreiro(txt, sub, o), h = o.h || .8, w = o.w || 1.6, alt = o.alt ?? 1.2, pm = mc(0x5a4a38);
+  m.position.y = alt + h / 2; g.add(m);
+  for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(.08, alt + h, .08), pm); p.position.set(s * (w / 2 - .12), (alt + h) / 2, -.06); p.castShadow = true; g.add(p); }
+  g.position.set(x, 0, z); g.rotation.y = o.ry || 0; par.add(g); return g;
+}
+function ctDecal(par, x, z, r, desenha) { /* desenho no chão (alvo das granadas, placa da C4) */
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2), new THREE.MeshLambertMaterial({ map: ctTex(256, 256, desenha), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+  m.rotation.x = -Math.PI / 2; m.position.set(x, .04, z); m.receiveShadow = true; par.add(m); return m;
+}
+const ctBx = (par, w, h, d, x, y, z, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; par.add(o); return o; };
+function ctEstacao(par) { /* armário de armas e terminal no fundo do galpão, de frente para a linha de tiro (-z) */
+  const g = new THREE.Group(); g.position.set(0, 0, 65.55); par.add(g);
+  const mad = mc(0x5b4330), esc = mc(0x2a2622), met = mc(0x4b535b), fundo = mcE(0x9aa0a6, 0x2a2c30);
+  ctBx(g, 3.5, 2.25, .12, 0, 1.2, -.08, mad); ctBx(g, 3.3, 2.05, .02, 0, 1.2, -.15, fundo);
+  const luz = new THREE.Mesh(new THREE.BoxGeometry(3.2, .04, .06), new THREE.MeshBasicMaterial({ color: 0xfff2d0 })); luz.position.set(0, 2.2, -.22); g.add(luz);
+  for (const y of [.5, 1.02, 1.54]) ctBx(g, 3.3, .05, .24, 0, y, -.27, mad);
+  for (const [id, y] of [['awp', 1.9], ['ak47', 1.66], ['m4', 1.16], ['raygun', .66]]) { try { const m = gunModel(id, false); m.scale.setScalar(1.2); m.rotation.y = -Math.PI / 2; m.position.set(-.2, y, -.3); m.traverse(o => { if (o.isMesh) o.castShadow = true; }); g.add(m); } catch (e) { } }
+  const pl = ctLetreiro('ESTAÇÃO DE ARMAS', 'aperte E', { w: 3.4, h: .62, fundo: '#1d2026', cor: '#ffb020', cor2: '#e8e8e8', borda: '#ffb020', luz: 1 }); pl.position.set(0, 2.66, -.16); pl.rotation.y = Math.PI; g.add(pl);
+  const t = new THREE.Group(); t.position.set(2.55, 0, -.6); g.add(t);
+  ctBx(t, .7, 1.05, .55, 0, .52, 0, met); ctBx(t, .76, .06, .62, 0, 1.06, 0, esc); ctBx(t, .1, .3, .1, 0, 1.18, .12, esc);
+  const tela = ctLetreiro('ARSENAL', 'CS · ZUMBI', { w: .66, h: .44, fundo: '#0e1a24', cor: '#7fd8ff', cor2: '#ffb020', borda: '#2a6a8a', luz: 1 });
+  tela.rotation.order = 'YXZ'; tela.rotation.set(-.45, Math.PI, 0); tela.position.set(0, 1.34, .02); t.add(tela);
+  ctDecal(par, CT_EST.x, CT_EST.z - .3, 1.3, (c, w, h) => { c.strokeStyle = 'rgba(255,176,32,.9)'; c.lineWidth = 10; c.setLineDash([22, 14]); c.strokeRect(14, 50, w - 28, h - 100); });
+}
+function ctMontar(M) {
+  ctLimpa();
+  const R0 = CAMPO.raiz = new THREE.Group(); world.add(R0);
+  const Z = d => CT_Z0 - d;
+  for (const d of [5, 10, 25, 50, 100]) for (const s of [-1, 1]) ctPoste(R0, s * 17.8, Z(d), d + ' m', '', { w: 1.4, h: .7, alt: 1.1, ry: -s * .3 });
+  const nomes = ['BONECOS', 'BONECOS', 'PLACAS DE AÇO', 'ALVOS MÓVEIS', 'ZUMBIS'];
+  CT_RAIAS.forEach((x, i) => {
+    const t = ctLetreiro(String(i + 1), nomes[i], { w: .86, h: .44 }); t.position.set(x, 2.98, 55.4); R0.add(t);
+    const f = ctLetreiro(String(i + 1), '', { w: 1.3, h: 1.3, fundo: '#1d2026', cor: '#ffb020' }); f.position.set(x, 3.6, -51.3); R0.add(f);
+  });
+  const tit = ctLetreiro('CAMPO DE TIRO', 'DAN GUN', { w: 6.4, h: 1.1, fundo: '#1d2026', cor: '#ffb020', cor2: '#cfd5dc', borda: '#ffb020' }); tit.position.set(0, 4.1, 55.1); tit.rotation.y = Math.PI; R0.add(tit);
+  ctEstacao(R0);
+  ctPoste(R0, -30.5, 49.2, 'PICO', 'janelas, porta e cobertura', { w: 1.8, h: .8, alt: 1.6 });
+  ctPoste(R0, -44, 24.4, 'CASA DE CQB', 'quatro cômodos', { w: 2.4, h: .8, alt: 1.4 });
+  ctPoste(R0, -25, 64.6, 'FACA', 'um de costas: facada nas costas', { w: 2, h: .8, alt: 1.3, ry: Math.PI / 2 });
+  ctPoste(R0, 33, 44.6, 'GRANADAS', '20 m da linha', { w: 1.8, h: .8, alt: 1.2 });
+  ctPoste(R0, CT_C4.x + 2.6, CT_C4.z + 1.2, 'C4', 'segure E na placa', { w: 1.5, h: .8, alt: 1.2, fundo: '#e0b020' });
+  ctPoste(R0, 49, 67.4, 'TORRE', 'tiro de longe · 75 a 125 m', { w: 2.4, h: .8, alt: 1.3 });
+  for (const d of [50, 75, 100, 125]) ctPoste(R0, 56, 57.6 - d, d + ' m', '', { w: 1.4, h: .7, alt: 1.6, ry: -.5 });
+  ctDecal(R0, 33, 36, 4.2, (c, w, h) => { for (let i = 0; i < 4; i++) { c.beginPath(); c.arc(w / 2, h / 2, w * (.47 - i * .11), 0, 7); c.fillStyle = i % 2 ? 'rgba(240,236,226,.85)' : 'rgba(200,60,40,.85)'; c.fill(); } });
+  ctDecal(R0, CT_C4.x, CT_C4.z, 1.4, (c, w, h) => { c.fillStyle = '#e0b020'; c.fillRect(0, 0, w, h); c.fillStyle = '#1d2026'; for (let i = -8; i < 8; i++) { c.beginPath(); c.moveTo(i * 40, 0); c.lineTo(i * 40 + 20, 0); c.lineTo(i * 40 + 20 + h, h); c.lineTo(i * 40 + h, h); c.fill(); } c.fillStyle = '#e0b020'; c.fillRect(40, 40, w - 80, h - 80); c.fillStyle = '#1d2026'; c.font = '700 96px Rajdhani, Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('C4', w / 2, h / 2 + 4); });
+  const trilho = mc(0x3c4148);
+  for (const d of [15, 30, 50]) { ctBx(R0, 6.6, .08, .12, 6.4, .04, Z(d) - .25, trilho); ctBx(R0, 6.6, .08, .12, 6.4, .04, Z(d) + .25, trilho); }
+  // alvos
+  const H = (x, z, o) => ctNovo('boneco', x, z, o), P = (x, z, o) => ctNovo('placa', x, z, o), Zb = (x, z, o) => ctNovo('zumbi', x, z, o);
+  [5, 10, 25, 50, 100].forEach((d, i) => H(-14.3 + .75 * i, Z(d)));
+  [15, 35, 75].forEach((d, i) => H(-7.4 + i, Z(d)));
+  [10, 20, 30, 50, 75, 100].forEach((d, i) => P(-1.5 + .6 * i, Z(d)));
+  [15, 30, 50].forEach((d, i) => H(6.4, Z(d), { movel: 3, fase: i }));
+  Zb(12.8, Z(6)); for (let i = 0; i < 5; i++) Zb(10.4 + 1.2 * i, Z(13 + (i % 2) * 1.5)); Zb(13.6, Z(30));
+  H(-33.6, 38); H(-28.4, 33.5); H(-35.2, 29); H(-26, 41);
+  H(-52.5, 13.6, { olha: [-49, 22] }); H(-31.6, 20.4, { olha: [-38, 13] }); H(-33, 3.6, { olha: [-35, 12] }); H(-51.5, 3.6, { olha: [-48, 12] }); Zb(-44.6, 9.6, { olha: [-42, 7] });
+  H(-27.2, 59.2, { olha: [-20, 59.2] }); H(-29.8, 62.8, { olha: [-40, 62.8] });
+  H(33, 34.2); H(30.6, 37.6); Zb(35.4, 37.8);
+  H(31, 16.5); H(37, 15); Zb(24, 10); H(34, 2.5);
+  H(47, -18, { olha: [49, 58] }); H(51.5, -43, { olha: [49, 58] }); H(48.5, -64, { olha: [49, 58] }); P(45.5, 2); P(52.5, -28);
+  MAP_ANIM.push(ctTick);
+}
+
+// ---------- alvos ----------
+function ctLimpa() { CAMPO.alvos = []; CAMPO.mapa.clear(); CAMPO.nums = []; CAMPO.imps = []; CAMPO.c4 = null; CAMPO.plantT = 0; CAMPO.n = 0; }
+function ctNovo(tipo, x, z, o = {}) {
+  const id = 'ct' + (++CAMPO.n), olha = o.olha || [x, 80], yaw = Math.atan2(-(olha[0] - x), -(olha[1] - z));
+  const a = { id, tipo, x0: x, z0: z, pos: new V3(x, 0, z), yaw, vivo: true, hp: 1, max: 1, arm: 0, cap: false, t0: 0, nh: 0, ultT: -9, fl: 0, caiT: 0, levT: -9, volta: 0, gelo: 0, voo: null,
+    movel: o.movel || 0, s: (o.fase || 0) % 2 - 1, dir: 1, passo: 0, barV: -1 };
+  const g = a.g = new THREE.Group(); g.rotation.order = 'YXZ'; g.position.copy(a.pos); g.rotation.y = yaw; CAMPO.raiz.add(g);
+  const madeira = mc(0x4a3a2a);
+  if (tipo === 'placa') {
+    g.rotation.y = 0; const met = mc(0x34393f);
+    ctBx(g, .5, .06, .3, 0, .03, 0, met); ctBx(g, .05, .95, .05, 0, .475, -.04, met);
+    const hg = a.hinge = new THREE.Group(); hg.position.set(0, .95, 0); g.add(hg);
+    const pm = new THREE.MeshStandardMaterial({ color: 0xe9e3d6, metalness: .35, roughness: .55 });
+    ctBx(hg, .46, .62, .025, 0, .31, 0, pm);
+    const dot = new THREE.Mesh(new THREE.CircleGeometry(.09, 20), mc(0xd0401c)); dot.position.set(0, .36, .014); hg.add(dot);
+    a.box = [['body', { minX: x - .23, maxX: x + .23, minY: .95, maxY: 1.57, minZ: z - .03, maxZ: z + .03 }]];
+  } else {
+    const b = a.b = new THREE.Group(); b.position.copy(a.pos); CAMPO.raiz.add(b);
+    const disco = new THREE.Mesh(new THREE.CylinderGeometry(.34, .38, .06, 16), madeira); disco.position.y = .03; disco.receiveShadow = true; b.add(disco);
+    if (tipo === 'zumbi') ctZumbiModelo(a);
+    else { const m = playerModel(o.cor ?? 0xd8782c); mergeParts(m); m.traverse(q => { if (q.isMesh) q.castShadow = true; }); g.add(m); a.m = m; }
+    const bar = a.bar = new THREE.Sprite(new THREE.SpriteMaterial({ map: ctTex(128, 18, () => { }), transparent: true, depthWrite: false, toneMapped: false }));
+    bar.scale.set(.8, .11, 1); CAMPO.raiz.add(bar);
+  }
+  ctRestaura(a); CAMPO.alvos.push(a); CAMPO.mapa.set(id, a); return a;
+}
+function ctZumbiModelo(a) { /* zumbi de treino: o mesmo modelo, a mesma animação parada, os mesmos trancos e quedas do modo Zumbi (zAnim*) */
+  const zid = 70000 + CAMPO.n * 31 + (a.ger = (a.ger || 0) + 1), m = zombieModel(false, 0, zid);
+  if (CFG.gfx === 'alto') m.traverse(q => { if (q.isMesh && !q.userData.noShadow) q.castShadow = true; });
+  const zc = { id: zid, sid: a.id, model: m, buf: [], pos: a.pos, last: a.pos.clone(), yaw: a.yaw, f: 0, dog: false, kind: 0, sz: zSize(0, zid), dead: false, deadT: 0, anim: Math.random() * 6, spd: 0,
+    groanT: 99, lastSeen: now, atk: false, atk0: 0, fling: null, eo: new V3(), rx: 0, rz: 0, rt: 0, xt: false };
+  zAnimInit(zc); a.zc = zc; a.fimAnim = 0; m.position.copy(a.pos); m.rotation.y = a.yaw; CAMPO.raiz.add(m);
+}
+function ctRestaura(a) {
+  const o = CAMPO.op;
+  a.max = a.tipo === 'zumbi' ? zHp(o.zr) : a.tipo === 'placa' ? 1 : 100; a.hp = a.max;
+  a.arm = a.tipo === 'boneco' && o.arm ? 100 : 0; a.cap = a.tipo === 'boneco' && o.arm === 2; a.t0 = 0; a.nh = 0; a.barV = -1;
+}
+function ctCands() { /* alvos de pé para o trace (mesmo formato de remoteCands/zCands) */
+  const out = [];
+  for (const a of CAMPO.alvos) if (a.vivo) out.push({ id: a.id, pos: a.pos, boxes: a.tipo === 'placa' ? a.box : a.tipo === 'zumbi' ? zBoxes(a.zc) : undefined });
+  return out;
+}
+function ctCair(a, o = {}) {
+  a.vivo = false; a.caiT = now; a.volta = now + (a.tipo === 'zumbi' ? 3.2 : 2.4); a.gelo = 0;
+  if (a.tipo === 'placa') { play('bounce', a.pos); return; }
+  const dir = new V3(a.pos.x - me.pos.x, 0, a.pos.z - me.pos.z); if (dir.lengthSq() < 1e-6) dir.set(0, 0, -1); dir.normalize();
+  if (a.tipo === 'zumbi') {
+    const zc = a.zc, U = zc.model.userData, hp = a.pos.clone(); hp.y += 1.5;
+    zc.dead = true; zc.deadT = now; zc.dv = o.hs ? 4 : now - zc.hitT < .4 && zc.hitK > .6 ? 0 : zc.dv;
+    if (o.gelo) { for (let i = 0; i < 4; i++) puff(hp.clone().add(new V3(rand(-.3, .3), rand(-.9, .2), rand(-.3, .3))), 0xd8f4ff, .7, .6, .2); play('crack', hp); zc.model.visible = false; }
+    else if (o.hs) { zHide(U.head, 1); zHide(U.neckB, 0); puff(hp, 0x8a0000, .7, .5, 0); puff(hp, 0x5a0000, .4, .9, 1.2); } else puff(hp, 0x8a0000, .45, .35, 0);
+    if (o.voo) { zc.fling = dir.clone().multiplyScalar(14); zc.fling.y = 7; }
+    return;
+  }
+  if (o.voo) a.voo = { v: dir.multiplyScalar(14).setY(7), giro: rand(-6, 6) };
+  if (o.gelo) { const hp = a.pos.clone(); hp.y += 1.2; for (let i = 0; i < 4; i++) puff(hp.clone().add(new V3(rand(-.3, .3), rand(-.8, .3), rand(-.3, .3))), 0xd8f4ff, .7, .6, .2); }
+}
+function ctLevanta(a) {
+  a.vivo = true; a.levT = now; a.voo = null; a.fl = 0; a.pos.set(a.movel ? a.x0 + a.s * a.movel : a.x0, 0, a.z0); ctRestaura(a);
+  if (a.tipo === 'zumbi') { CAMPO.raiz.remove(a.zc.model); ctZumbiModelo(a); }
+  else if (a.tipo === 'boneco') { a.g.rotation.set(0, a.yaw, 0); a.g.position.copy(a.pos); }
+}
+function ctLevantaTodos() { for (const a of CAMPO.alvos) { if (!a.vivo) ctLevanta(a); else ctRestaura(a); } }
+function ctDano(a, raw, zona, w, o = {}) { /* dano num alvo do campo; o: sp (respingo/onda), voo (Arma Trovão), gelo, exp, fogo, faca */
+  if (!a?.vivo || !(raw > 0)) return null;
+  const S_ = CAMPO.st, dist = Math.hypot(a.pos.x - me.pos.x, a.pos.z - me.pos.z);
+  if (a.tipo === 'placa') {
+    ctCair(a, o); ctNumero(a.pos.clone().setY(1.75), Math.round(dist) + ' m', '#ffe08a', 'PLACA');
+    S_.ult = { d: 0, zona: 'placa', dist, ar: 0, w }; return { morte: true, d: 0, placa: true };
+  }
+  let d = raw, ar = 0;
+  if (a.tipo === 'boneco' && a.arm > 0 && zona !== 'legs' && (zona !== 'head' || a.cap)) { const nd = d * (W[w]?.pen ?? .5); ar = Math.round(d - nd); a.arm = Math.max(0, Math.round(a.arm - (d - nd) * .5)); d = nd; } /* = srvDamage */
+  d = a.tipo === 'zumbi' ? Math.round(Math.min(d, 1e7)) : Math.max(1, Math.round(d));
+  if (!a.t0 || now - a.ultT > 3) { a.t0 = now; a.nh = 0; }
+  a.nh++; a.ultT = now;
+  const hp0 = a.hp, morte = d >= hp0, real = Math.min(d, hp0);
+  a.hp = Math.max(0, hp0 - d);
+  S_.dano += real; if (now - S_.bUlt > 1.2) { S_.b0 = now; S_.bDano = 0; S_.bN = 0; }
+  S_.bDano += real; S_.bUlt = now; S_.bN = (S_.bN || 0) + 1; S_.dps = S_.bDano / Math.max(.1, now - S_.b0 + (W[G.cur]?.rate || .1)); if (S_.bN >= 3) S_.pico = Math.max(S_.pico, S_.dps); /* DPS da rajada: dano / (tempo do 1º ao último acerto + um intervalo da arma) */
+  S_.ult = { d, zona, dist, ar, w };
+  const rot = o.exp ? 'EXPLOSÃO' : o.fogo ? 'FOGO' : o.faca !== undefined ? 'FACA' + (o.faca ? ' · ' + o.faca : '') : o.gelo ? 'GELO' : zona === 'head' ? 'CABEÇA' : zona === 'legs' ? 'PERNAS' : 'CORPO';
+  const cor = morte ? (zona === 'head' && !o.sp ? '#ffd23a' : '#ff5a48') : o.gelo ? '#9fe6ff' : o.exp || o.fogo ? '#ffa040' : zona === 'head' ? '#ffd23a' : zona === 'legs' ? '#c9d3dd' : '#ffffff';
+  const alt = a.tipo === 'zumbi' ? 1.55 * (a.zc?.sz || 1) : 1.35;
+  ctNumero(a.pos.clone().setY(zona === 'head' ? alt + .45 : zona === 'legs' ? .7 : alt), d >= 1e5 ? 'ABATE' : String(d), cor, rot + ' · ' + Math.round(dist) + ' m' + (ar ? ' · colete −' + ar : ''));
+  if (morte) {
+    S_.abates++; S_.ttk = a.nh > 1 ? now - a.t0 : 0; S_.stk = a.nh; S_.melhor = S_.melhor == null ? S_.ttk : Math.min(S_.melhor, S_.ttk);
+    a.t0 = 0; a.nh = 0;
+    if (CAMPO.op.imortal && !o.voo) { a.hp = a.max; a.arm = a.tipo === 'boneco' && CAMPO.op.arm ? 100 : 0; a.barV = -1; }
+    else ctCair(a, { hs: zona === 'head' && !o.sp, voo: o.voo, gelo: o.gelo });
+  } else if (a.tipo === 'zumbi') zFlinch(a.zc, zona, clamp(.3 + d / 500, .3, 1), me.pos);
+  else a.fl = Math.min(1, a.fl + .3 + d / 150);
+  return { morte, d };
+}
+function ctNumero(p, txt, cor, sub) { /* número de dano flutuando (tamanho fixo na tela, por cima de tudo) */
+  const t = ctTex(320, 128, g => {
+    g.textAlign = 'center'; g.lineJoin = 'round';
+    g.font = '700 76px Rajdhani, Arial, sans-serif'; g.lineWidth = 10; g.strokeStyle = 'rgba(0,0,0,.85)'; g.strokeText(txt, 160, 72); g.fillStyle = cor; g.fillText(txt, 160, 72);
+    if (sub) { g.font = '700 25px Rajdhani, Arial, sans-serif'; g.lineWidth = 6; g.strokeText(sub, 160, 112); g.fillStyle = '#eef2f6'; g.fillText(sub, 160, 112); }
+  });
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, sizeAttenuation: false, toneMapped: false }));
+  s.renderOrder = 999; s.scale.set(.25, .1, 1); s.position.copy(p); s.position.x += rand(-.18, .18); CAMPO.raiz.add(s);
+  CAMPO.nums.push({ s, t0: now, y0: s.position.y });
+  while (CAMPO.nums.length > 40) ctNumFim(CAMPO.nums.shift());
+}
+function ctNumFim(n) { n.s.parent?.remove(n.s); n.s.material.map.dispose(); n.s.material.dispose(); }
+const CT_IMP = { geo: new THREE.BoxGeometry(.05, .05, .05), m: [new THREE.MeshBasicMaterial({ color: 0xff2a2a }), new THREE.MeshBasicMaterial({ color: 0x3a8cff })] };
+function ctImpacto(p, alvo) { /* impacto visível (como o sv_showimpacts do CS): vermelho no cenário, azul no alvo */
+  const m = new THREE.Mesh(CT_IMP.geo, CT_IMP.m[alvo ? 1 : 0]); m.position.copy(p); CAMPO.raiz.add(m);
+  CAMPO.imps.push({ m, t: now }); while (CAMPO.imps.length > 160) { const q = CAMPO.imps.shift(); q.m.parent?.remove(q.m); }
+}
+
+// ---------- ganchos chamados pelo tiro, faca, explosões e armas maravilha ----------
+const ctSemSangue = id => CAMPO.mapa.get(id)?.tipo === 'placa';
+function ctPelota(res, w, dmgBy) { /* cada bala/chumbo do shoot() */
+  if (CAMPO.op.imp) ctImpacto(res.p, !!res.id);
+  if (res.id && ctSemSangue(res.id)) puff(res.p, 0xffe2a0, .18, .2, 0);
+  if (w.splash) ctSplash(res.p, w, dmgBy, res.n);
+  if (w.chain && !res.id) { let best = null, bd = 2.5; for (const a of CAMPO.alvos) { if (!a.vivo || a.tipo === 'placa') continue; const d = Math.hypot(a.pos.x - res.p.x, a.pos.y + 1 - res.p.y, a.pos.z - res.p.z); if (d < bd) { bd = d; best = a; } } if (best) dmgBy.set(best.id, { dmg: w.dmg, zone: 'body', sp: true }); }
+}
+function ctSplash(p, w, dmgBy, n) { /* = zSplash, nos alvos do campo */
+  const s = w.splash, q = n ? p.clone().add(new V3(n[0], n[1], n[2]).multiplyScalar(.05)) : p;
+  for (const a of CAMPO.alvos) {
+    if (!a.vivo) continue; const c = a.pos.clone(); c.y += a.tipo === 'placa' ? 1.25 : 1; const d = c.distanceTo(p); if (d > s.r || !losClear(q, c)) continue;
+    const cur = dmgBy.get(a.id) || { dmg: 0, zone: 'body', sp: true }; cur.dmg += s.dmg * (1 - .5 * d / s.r); dmgBy.set(a.id, cur);
+  }
+  zBoomFx(p, w);
+}
+function ctTiro(dmgBy, w) { /* fim do shoot(): os acertos nos alvos do campo saem do dmgBy (não vão para o host) */
+  const S_ = CAMPO.st; S_.tiros++;
+  let ac = false, hs = false, morte = false, prim = null;
+  for (const [id, h] of dmgBy) {
+    const a = CAMPO.mapa.get(id); if (!a) continue; dmgBy.delete(id); ac = true;
+    if (h.zone === 'head' && !h.sp) hs = true;
+    if (!prim && a.tipo !== 'placa') prim = a;
+    const r = ctDano(a, h.dmg, h.zone, G.cur, { sp: h.sp }); if (r?.morte) morte = true;
+  }
+  if (w.chain && prim) ctCadeia(prim, w);
+  if (ac) { S_.acertos++; if (hs) S_.cabeca++; showHitmarker(hs); play(morte ? 'kill' : hs ? 'hs' : 'hit'); }
+}
+function ctCadeia(a0, w) { /* = zChain: o raio da Wunderwaffe pula de alvo em alvo */
+  const C_ = w.chain, done = new Set([a0.id]), p = new V3(), q = new V3(); let cur = a0.pos;
+  const pts = [[cur.x, cur.y + 1.2, cur.z]];
+  for (let i = 0; i < C_.n; i++) {
+    let best = null, bd = C_.r; p.set(cur.x, cur.y + 1.2, cur.z);
+    for (const a of CAMPO.alvos) { if (done.has(a.id) || !a.vivo || a.tipo === 'placa') continue; const d = a.pos.distanceTo(cur); if (d < bd && losClear(p, q.set(a.pos.x, a.pos.y + 1.2, a.pos.z))) { bd = d; best = a; } }
+    if (!best) break;
+    done.add(best.id); cur = best.pos; pts.push([cur.x, cur.y + 1.2, cur.z]);
+    ctDano(best, w.dmg, 'body', G.cur, { sp: true });
+  }
+  if (pts.length > 1) zArcFx(pts, w.pap);
+}
+function ctCone(o, f, range, cosA) { /* Arma Trovão: derruba tudo no cone */
+  let n = 0;
+  for (const a of CAMPO.alvos) {
+    if (!a.vivo) continue; const c = a.pos.clone(); c.y += a.tipo === 'placa' ? 1.25 : .9; const d = c.clone().sub(o), dist = d.length();
+    if (dist > range) continue; d.divideScalar(dist); if (d.dot(f) < cosA && dist > 2.2) continue; if (!losClear(o, c)) continue;
+    ctDano(a, 1e7, 'body', G.cur, { sp: true, voo: true }); n++;
+  }
+  CAMPO.st.tiros++; if (n) CAMPO.st.acertos++;
+  return n;
+}
+function ctGelo(o, f, w) { /* Winter's Howl: dano no cone, quem sobra fica congelado */
+  const F = w.frost, hits = [];
+  for (const a of CAMPO.alvos) {
+    if (!a.vivo) continue; const c = a.pos.clone(); c.y += 1; const d = c.clone().sub(o), dist = d.length();
+    if (dist > F.range) continue; d.divideScalar(dist); if (d.dot(f) < F.cos && dist > 1.6) continue; if (!losClear(o, c)) continue;
+    hits.push([dist, a, c]);
+  }
+  hits.sort((x, y) => x[0] - y[0]);
+  for (const [dist, a, c] of hits.slice(0, F.n)) { const r = ctDano(a, Math.round(w.dmg * (1 - .4 * dist / F.range)), 'body', G.cur, { sp: true, gelo: true }); if (r && !r.morte) a.gelo = now + (w.pap ? 6 : 4); puff(c, 0xcff0ff, .6, .4, 0); }
+  CAMPO.st.tiros++; if (hits.length) CAMPO.st.acertos++;
+  return hits.length;
+}
+function ctFaca(res, heavy) { /* knifeAttack: facada num alvo do campo (nas costas: 90 / 180, como no CS; zumbi: 150) */
+  const a = CAMPO.mapa.get(res.id); if (!a) return false;
+  const back = a.tipo === 'boneco' && Math.abs(angDiff(a.yaw, me.yaw)) < 1.1, w = W.knife;
+  const dmg = a.tipo === 'zumbi' ? 150 : heavy ? (back ? 180 : w.alt) : (back ? 90 : w.dmg);
+  CAMPO.st.tiros++; CAMPO.st.acertos++;
+  const r = ctDano(a, dmg, 'body', 'knife', { faca: back ? 'COSTAS' : '' });
+  showHitmarker(false); play(r?.morte ? 'kill' : 'stab'); puff(res.p, a.tipo === 'placa' ? 0xffe2a0 : 0xa01010, .35, .3, 0);
+  return true;
+}
+function ctExplosao(pos, tipo) { /* granadas (srvHE), macaco e C4: mesmas contas da partida (CS nos bonecos, Zumbi nos zumbis) */
+  const R = { he: [7, 98, 6.5, 350], semtex: [7, 98, 5.5, 500], monkey: [0, 0, 6, 0], c4: [BOMB.r, 500, BOMB.r, 500] }[tipo]; if (!R) return 0;
+  let n = 0;
+  for (const a of CAMPO.alvos) {
+    if (!a.vivo) continue; const zb = a.tipo === 'zumbi', c = a.pos.clone(); c.y += a.tipo === 'placa' ? 1.25 : zb ? 1 : .9;
+    const r = zb ? R[2] : R[0], d = tipo === 'c4' ? Math.hypot(a.pos.x - pos.x, a.pos.z - pos.z) : c.distanceTo(pos);
+    if (!r || d > r || (tipo !== 'c4' && !losClear(pos, c))) continue;
+    const dmg = tipo === 'c4' ? 500 * (1 - d / BOMB.r) ** 1.5 : tipo === 'monkey' ? a.hp + 1 : zb ? R[3] * (1 - d / (r * 1.3)) : R[1] * (1 - d / r);
+    if (dmg > 0 && ctDano(a, dmg, 'body', tipo === 'c4' ? 'he' : tipo, { sp: true, exp: true })) n++;
+  }
+  return n;
+}
+function ctFogo(f) { /* molotov/incendiária: 10 a cada 0,25 s em quem está dentro (updateFires) */
+  for (const a of CAMPO.alvos) if (a.vivo && a.tipo !== 'placa' && Math.hypot(a.pos.x - f.pos.x, a.pos.z - f.pos.z) < 3 && Math.abs(a.pos.y - f.pos.y) < 1.6) ctDano(a, 10, 'body', 'fire', { sp: true, fogo: true });
+}
+function ctAttEq(id) { /* acessórios escolhidos na estação (qualquer combinação que caiba na arma, sem precisar do nível) */
+  return (CAMPO.att[attBase(id)] || []).filter(a => ATT[a] && attCabe(id, a) && !(ATT[a].slot === 'optic' && fabLuneta(id)));
+}
+
+// ---------- quadro a quadro ----------
+function ctTick(dt) {
+  if (!CAMPO.on) return;
+  if (!WARM && ctEl('warmMsg')) warmMsg();
+  ctMunicao();
+  ctAlvosTick(dt);
+  for (let i = CAMPO.nums.length - 1; i >= 0; i--) {
+    const n = CAMPO.nums[i], k = (now - n.t0) / 1.1;
+    if (k >= 1) { ctNumFim(n); CAMPO.nums.splice(i, 1); continue; }
+    n.s.position.y = n.y0 + .6 * zEase(Math.min(1, k * 1.4)); n.s.material.opacity = 1 - clamp((k - .65) / .35, 0, 1); const e = 1 + .3 * Math.max(0, 1 - k * 6); n.s.scale.set(.25 * e, .1 * e, 1);
+  }
+  for (let i = CAMPO.imps.length - 1; i >= 0; i--) if (now - CAMPO.imps[i].t > 10 || !CAMPO.op.imp) { const q = CAMPO.imps[i]; q.m.parent?.remove(q.m); CAMPO.imps.splice(i, 1); }
+  ctC4Tick(dt);
+  ctHud();
+}
+function ctMunicao() { /* munição infinita, recarga instantânea e granadas sem fim (sempre, no campo) */
+  const id = G.cur, w = W[id], a = G.ammo[id], p = S.players.get(C.myId);
+  if (a && w?.mag) {
+    a.res = Math.max(a.res, w.res || 0);
+    if (CAMPO.op.inf && !G.reloadEnd) { const m = wMag(id); if (a.mag < m) a.mag = m; if (akOn() && a.magL !== undefined && a.magL < m) a.magL = m; }
+    if (CAMPO.op.rel && G.reloadEnd) { if (G.reload) { a.mag = wMag(id); G.reload = null; G.reloadEnd = 0; } else G.reloadEnd = Math.min(G.reloadEnd, now); }
+  }
+  const n = CAMPO.nadeSel; if (n && p) { if (!(G.inv[n] > 0)) G.inv[n] = 1; if (!(p.inv[n] > 0)) p.inv[n] = 1; }
+}
+function ctAlvosTick(dt) {
+  const vel = CAMPO.op.vel;
+  for (const a of CAMPO.alvos) {
+    const g = a.g;
+    if (a.movel && a.vivo) {
+      const v = vel * (a.gelo > now ? .3 : 1); a.s += a.dir * v * dt / a.movel;
+      if (a.s > 1) { a.s = 1; a.dir = -1; } else if (a.s < -1) { a.s = -1; a.dir = 1; }
+      a.pos.x = a.x0 + a.s * a.movel; a.passo += v * dt * 2.4;
+    }
+    if (a.b) a.b.position.set(a.pos.x, 0, a.pos.z);
+    if (a.tipo === 'zumbi') {
+      const zc = a.zc, M_ = zc.model;
+      if (zc.dead) { if (!a.fimAnim && zAnimDead(zc, M_.userData, dt)) { a.fimAnim = 1; M_.visible = false; } }
+      else { M_.position.copy(a.pos); M_.rotation.y = a.yaw; zc.spd = 0; zc.last.copy(a.pos); zAnimHuman(zc, M_.userData, a.gelo > now ? dt * .15 : dt); }
+    } else if (a.tipo === 'boneco') {
+      if (!a.voo) g.position.copy(a.pos); a.fl *= Math.exp(-dt * 9);
+      if (!a.vivo) {
+        if (a.voo) { a.voo.v.y -= 18 * dt; g.position.addScaledVector(a.voo.v, dt); if (g.position.y <= 0 && a.voo.v.y < 0) { g.position.y = 0; a.voo.v.set(0, 0, 0); } else if (a.voo.v.lengthSq()) g.rotation.x -= dt * 8; }
+        else g.rotation.x = 1.5 * zEase(clamp((now - a.caiT) / .42, 0, 1));
+      } else g.rotation.x = 1.5 * (1 - zEase(clamp((now - a.levT) / .3, 0, 1))) + .22 * a.fl;
+      const U = a.m?.userData; if (U?.legL) { const k = a.movel && a.vivo && vel > 0 ? Math.min(1, vel / 3) : 0, s = Math.sin(a.passo) * k; U.legL.rotation.z = .28 * s; U.legR.rotation.z = .28 * s; U.legL.rotation.x = .25 * Math.abs(s) * a.dir; U.legR.rotation.x = -.25 * Math.abs(s) * a.dir; }
+    } else if (a.hinge) a.hinge.rotation.x = a.vivo ? -1.4 * (1 - zEase(clamp((now - a.levT) / .25, 0, 1))) : -1.4 * zEase(clamp((now - a.caiT) / .3, 0, 1));
+    if (!a.vivo && now >= a.volta) ctLevanta(a);
+    if (a.vivo && (a.hp < a.max || a.arm < (a.tipo === 'boneco' && CAMPO.op.arm ? 100 : 0)) && now - a.ultT > 3) ctRestaura(a); /* sem levar tiro por 3 s, volta inteiro (como no CoD) */
+    if (a.gelo > now) { if (!a.gl) { a.gl = new THREE.Mesh(new THREE.CylinderGeometry(.42, .46, 1.95, 12), new THREE.MeshStandardMaterial({ color: 0xbfeaff, transparent: true, opacity: .42, roughness: .15, metalness: .1, emissive: 0x2a6a8a, depthWrite: false })); CAMPO.raiz.add(a.gl); } a.gl.visible = true; a.gl.position.set(a.pos.x, .98, a.pos.z); }
+    else if (a.gl) a.gl.visible = false;
+    if (a.bar) {
+      const vis = CAMPO.op.vida && a.vivo; a.bar.visible = vis;
+      if (vis) {
+        a.bar.position.set(a.pos.x, a.tipo === 'zumbi' ? 2.25 * (a.zc?.sz || 1) : 2.2, a.pos.z);
+        const k = Math.round(a.hp / a.max * 100) + a.arm * 1000;
+        if (a.barV !== k) { a.barV = k; const t = a.bar.material.map, cv = t.image, c = cv.getContext('2d'), f = a.hp / a.max;
+          c.clearRect(0, 0, 128, 18); c.fillStyle = 'rgba(0,0,0,.7)'; c.fillRect(0, 0, 128, 18); c.fillStyle = f > .5 ? '#5fe07a' : f > .25 ? '#ffc23a' : '#ff5040'; c.fillRect(2, 2, 124 * f, a.arm ? 9 : 14);
+          if (a.arm) { c.fillStyle = '#5aa8ff'; c.fillRect(2, 12, 124 * a.arm / 100, 4); } t.needsUpdate = true; }
+      }
+    }
+  }
+}
+function ctC4Tick(dt) {
+  const perto = me.alive && Math.hypot(me.pos.x - CT_C4.x, me.pos.z - CT_C4.z) < 1.7 && me.pos.y < 1;
+  if (!CAMPO.c4 && perto && keys.KeyE && !CAMPO.painel) {
+    if (!CAMPO.plantT) { CAMPO.plantT = now; play('plant'); G.trigger = false; }
+    if (now - CAMPO.plantT >= BOMB.plant) { CAMPO.plantT = 0; ctC4Arma(); }
+  } else CAMPO.plantT = 0;
+  const c = CAMPO.c4; if (!c) return;
+  c.led.visible = (now * (c.fim - now < 3 ? 8 : 3) | 0) % 2 === 0;
+  if (now >= c.bip) { play('beep', c.p); c.bip = now + clamp((c.fim - now) / CT_C4.t, .1, 1); }
+  if (now >= c.fim) {
+    const p = c.p.clone(); p.y += .6; boomFx(p); play('c4', p); for (let i = 0; i < 6; i++) puff(p.clone().add(new V3(rand(-3, 3), rand(0, 3), rand(-3, 3))), 0x555555, 4, 3);
+    c.g.parent?.remove(c.g); CAMPO.c4 = null; ctExplosao(c.p, 'c4');
+  }
+}
+function ctC4Arma() {
+  const g = new THREE.Group(), tij = mc(0xc8b07a), fita = mc(0x2a2a2a);
+  for (let i = 0; i < 3; i++) ctBx(g, .1, .07, .26, (i - 1) * .105, .035, 0, tij);
+  ctBx(g, .33, .012, .05, 0, .075, -.06, fita); ctBx(g, .33, .012, .05, 0, .075, .06, fita); ctBx(g, .16, .03, .12, 0, .09, 0, mc(0x1d2026));
+  const led = new THREE.Mesh(new THREE.BoxGeometry(.025, .02, .025), new THREE.MeshBasicMaterial({ color: 0xff2020 })); led.position.set(.05, .11, -.03); g.add(led);
+  const p = new V3(CT_C4.x, .03, CT_C4.z); g.position.copy(p); g.rotation.y = rand(0, 6); CAMPO.raiz.add(g);
+  CAMPO.c4 = { g, led, p, fim: now + CT_C4.t, bip: now }; play('beep', p);
+}
+function ctUsar() { /* E: abre a estação perto do armário; na placa da C4 o E segurado planta (ctC4Tick) */
+  if (!me.alive) return false;
+  if (Math.hypot(me.pos.x - CT_EST.x, me.pos.z - CT_EST.z) < 2.4) { ctPainel(true); return true; }
+  return Math.hypot(me.pos.x - CT_C4.x, me.pos.z - CT_C4.z) < 1.7;
+}
+function ctZerar() { ctEstado0(); for (const a of CAMPO.alvos) { a.t0 = 0; a.nh = 0; } toast('Estatísticas do campo zeradas', 1.5); play('empty'); }
+function ctIr(k) {
+  const v = CT_IR[k], p = S.players.get(C.myId); if (!v || !p) return;
+  srvSpawn(p, [v[0], v[1], v[2]], false, v[3]);
+}
+
+// ---------- HUD: estatísticas, aviso de tecla, dispersão ----------
+function ctQueda(id) { /* dano no corpo a 5/10/25/50/100 m (queda pela distância, como no shoot) */
+  const w = W[id]; if (!w?.dmg || w.wonder || w.thunder || w.frost || w.slot === 'knife' || w.slot === 'nade') return null;
+  const dm = attStat(id, 'dmgX'), rx = attStat(id, 'rangeX');
+  return [5, 10, 25, 50, 100].map(d => Math.round(w.dmg * dm * Math.pow(w.rm || 1, d / 10 / rx)));
+}
+function ctHud() {
+  const hud = ctEl('hud'); if (!hud) return;
+  let el = ctEl('ctStats'); if (!el) { el = document.createElement('div'); el.id = 'ctStats'; hud.appendChild(el); const pr = document.createElement('div'); pr.id = 'ctPrompt'; hud.appendChild(pr); const mi = document.createElement('div'); mi.id = 'ctMira'; hud.appendChild(mi); }
+  // dispersão (com "mostrar impactos"): círculo do tamanho do cone de tiro agora
+  const mi = ctEl('ctMira'), w = W[G.cur], arma = w && (w.slot === 'primary' || w.slot === 'secondary') && !w.thunder && !w.frost;
+  if (CAMPO.op.imp && arma && me.alive) { const r = Math.tan(calcSpread(w)) / Math.tan(camera.fov * Math.PI / 360) * innerHeight / 2; mi.style.display = 'block'; mi.style.width = mi.style.height = Math.max(4, r * 2).toFixed(1) + 'px'; }
+  else mi.style.display = 'none';
+  // aviso de tecla perto da estação e da C4
+  let tip = '';
+  if (me.alive && !CAMPO.painel) {
+    if (Math.hypot(me.pos.x - CT_EST.x, me.pos.z - CT_EST.z) < 2.4) tip = '<span><b>E</b> Estação de armas</span>';
+    else if (Math.hypot(me.pos.x - CT_C4.x, me.pos.z - CT_C4.z) < 1.7 && !CAMPO.c4) tip = CAMPO.plantT ? `<span>Plantando a C4<i class="ctbar"><u style="width:${Math.round(100 * clamp((now - CAMPO.plantT) / BOMB.plant, 0, 1))}%"></u></i></span>` : '<span>Segure <b>E</b> para plantar a C4</span>';
+  }
+  if (CAMPO.c4) tip += `<span class="c4">C4 armada · ${ctNum(Math.max(0, CAMPO.c4.fim - now), 1)} s · raio ${BOMB.r} m</span>`;
+  const pr = ctEl('ctPrompt'); if (pr.innerHTML !== tip) pr.innerHTML = tip;
+  if (now - CAMPO.hudT < .12) return; CAMPO.hudT = now;
+  const S_ = CAMPO.st, base = attBase(G.cur), pap = W[G.cur]?.pap | 0, att = attOn(G.cur), q = ctQueda(G.cur), hw = W[G.cur]?.head || 4, pel = W[G.cur]?.pellets;
+  const pct = (a, b) => b ? Math.round(100 * a / b) + '%' : '—';
+  const u = S_.ult, uz = u ? { head: 'cabeça', body: 'corpo', legs: 'pernas', placa: 'placa' }[u.zona] || u.zona : '';
+  const extra = [pap ? 'Pack-a-Punch ' + ['', 'I', 'II', 'III'][pap] : '', att.length ? att.filter(a => a !== 'akimbo').length + ' acessório' + (att.filter(a => a !== 'akimbo').length === 1 ? '' : 's') : '', att.includes('akimbo') ? 'Pistolas Duplas' : '', skinOf(G.cur) ? SKIN_BY[skinOf(G.cur)]?.name : ''].filter(Boolean).join(' · ');
+  const h = `<div class="cth"><span>CAMPO DE TIRO</span><em><b>H</b> zera</em></div>
+    <div class="ctarma"><b>${esc(W[G.cur]?.name || '—')}</b><small>${esc(extra || (W[base]?.zw ? 'arma do Zumbi' : 'arma do CS'))}</small></div>
+    <div class="ctgrid">
+      <div><span>TTK</span><b>${S_.ttk == null ? '—' : ctNum(S_.ttk) + ' s'}</b><small>${S_.melhor == null ? '&nbsp;' : 'melhor ' + ctNum(S_.melhor)}</small></div>
+      <div><span>Tiros/abate</span><b>${S_.stk ?? '—'}</b><small>${S_.abates} abate${S_.abates === 1 ? '' : 's'}</small></div>
+      <div><span>DPS</span><b>${S_.dps ? Math.round(S_.dps) : '—'}</b><small>${S_.pico ? 'pico ' + Math.round(S_.pico) : '&nbsp;'}</small></div>
+      <div><span>Precisão</span><b>${pct(S_.acertos, S_.tiros)}</b><small>${S_.acertos}/${S_.tiros}</small></div>
+      <div><span>Cabeça</span><b>${pct(S_.cabeca, S_.acertos)}</b><small>${S_.cabeca} na cabeça</small></div>
+      <div><span>Dano</span><b>${S_.dano > 99999 ? '∞' : S_.dano}</b><small>&nbsp;</small></div>
+    </div>
+    <div class="ctult">${u ? (u.zona === 'placa' ? `Último: <b>placa</b> derrubada a ${Math.round(u.dist)} m` : `Último: <b class="z-${u.zona}">${u.d >= 1e5 ? 'abate' : u.d}</b> ${uz} · ${Math.round(u.dist)} m${u.ar ? ` · colete absorveu ${u.ar}` : ''}`) : 'Atire num alvo'}</div>
+    ${q ? `<table class="ctq"><tr><th>dano${pel ? ` ×${pel}` : ''}</th><th>5</th><th>10</th><th>25</th><th>50</th><th>100 m</th></tr><tr><td>corpo</td>${q.map(v => `<td>${v}</td>`).join('')}</tr><tr><td>cabeça</td>${q.map(v => `<td>${Math.round(v * hw)}</td>`).join('')}</tr></table>` : ''}
+    <div class="ctflags">${[CAMPO.op.inf ? 'munição ∞' : '', CAMPO.op.rel ? 'recarga instantânea' : '', CAMPO.op.imortal ? 'alvos imortais' : '', CAMPO.op.arm ? ['', 'colete', 'colete + capacete'][CAMPO.op.arm] : ''].filter(Boolean).join(' · ')}</div>`;
+  if (el.innerHTML !== h) el.innerHTML = h;
+}
+
+// ---------- estação de armas (painel) ----------
+const ctNome = id => id === 'c4' ? 'C4' : id === 'knife' ? 'Faca' : W[id]?.name || id;
+function ctListas() {
+  const arma = k => ['primary', 'secondary'].includes(W[k].slot) && W[k].model && !W[k].pap && !W[k].ls && k !== 'dmach';
+  const cs = Object.keys(W).filter(k => arma(k) && !W[k].zw), z = Object.keys(W).filter(k => arma(k) && W[k].zw);
+  return { cs: vCategories(cs).flat(), z: vCategories(z).flat(), eq: [['Corpo a corpo', ['knife']], ['Granadas do CS', CT_NADES.slice(0, 6)], ['Do Zumbi', ['semtex', 'monkey']], ['Bomba', ['c4']]] };
+}
+function ctPainel(on) {
+  if (on && !CAMPO.on) return;
+  CAMPO.painel = on;
+  let el = ctEl('ctPainel');
+  if (!el) { el = document.createElement('div'); el.id = 'ctPainel'; el.className = 'hidden'; (ctEl('hud') || document.body).appendChild(el); ctPainelEventos(el); }
+  el.classList.toggle('hidden', !on);
+  if (on) { releaseInput(); G.trigger = false; G.trigger2 = false; ctPainelRender(); document.exitPointerLock?.(); play('draw'); }
+  else requestLock();
+}
+function ctSelId() { const b = CAMPO.sel; return CAMPO.pap && W[b + '_pap'] ? (CAMPO.pap === 1 ? b + '_pap' : b + '_pap' + CAMPO.pap) : b; }
+function ctPainelRender() {
+  const el = ctEl('ctPainel'); if (!el || !CAMPO.painel) return;
+  const L = ctListas()[CAMPO.cat], sel = CAMPO.sel;
+  const card = id => { const sk = CAMPO.sk[id] ?? '', url = id === 'c4' ? null : thumbURL(id, sk || null), on = id === sel ? ' on' : '', w = W[id];
+    const pic = id === 'c4' ? '<div class="ctico">C4</div>' : url ? `<img src="${url}" alt="">` : `<img data-th="${id}:${sk}" alt="">`;
+    return `<div class="ctc${on}" data-cw="${id}">${pic}<b>${esc(ctNome(id))}</b>${w?.wonder ? '<i>maravilha</i>' : W[id + '_pap'] ? '<i class="pap">PaP</i>' : ''}</div>`; };
+  const lista = L.map(([c, ids]) => `<div class="ctcat">${esc(c)}</div><div class="ctgr">${ids.map(card).join('')}</div>`).join('');
+  const segs = (k, opts, cur) => `<div class="ctseg">${opts.map(([v, t]) => `<button type="button" data-k="${k}" data-v="${v}"${String(cur) === String(v) ? ' class="on"' : ''}>${t}</button>`).join('')}</div>`;
+  let dir = '';
+  const w = W[sel];
+  if (sel === 'c4') dir = `<h3>C4</h3><div class="cthint">Vá até a placa amarela (leste) e segure <b>E</b> por ${ctNum(BOMB.plant, 1)} s. Explode em ${CT_C4.t} s com o raio da bomba do CS (${BOMB.r} m): bonecos a 3, 8, 12 e 18 m mostram a queda do dano.</div><button type="button" class="ctbtn" data-ir="c4">Ir para a C4</button>`;
+  else if (sel === 'knife' || w?.slot === 'nade') {
+    const nade = w?.slot === 'nade';
+    dir = `<h3>${esc(ctNome(sel))}</h3><div class="cthint">${nade ? 'Granada sem fim no campo. O alvo das granadas fica a leste, a 20 m da linha (3 bonecos e um zumbi); o monkey só atrai e explode zumbis.' : 'Bonecos da faca à esquerda do galpão: um de frente e um de costas (facada nas costas: 90 / 180). Zumbi leva 150, como no modo Zumbi.'}</div>
+      <button type="button" class="ctbtn" data-ir="${nade ? 'granadas' : 'faca'}">Ir até lá</button>${nade ? '' : ctSkins(sel)}`;
+  } else if (w) {
+    const id = ctSelId(), att = CAMPO.att[sel] || [], ok = attOK(sel);
+    dir = `<h3>${esc(W[id]?.name || w.name)}</h3><div class="cthint">${w.zw ? 'Arma do Zumbi' : 'Arma do CS'} · dano ${Math.round(W[id].dmg)}${W[id].pellets ? ' ×' + W[id].pellets : ''} · pente ${wMagCampo(id, att)} · ${Math.round(60 / (W[id].rate || 1))} tiros/min${W[id].wonder ? ' · arma maravilha' : ''}</div>`;
+    if (W[sel + '_pap']) dir += `<div class="ctlbl">Pack-a-Punch</div>` + segs('pap', [[0, 'Sem'], [1, 'Nível I'], [2, 'Nível II'], [3, 'Nível III']], CAMPO.pap);
+    if (ok) {
+      dir += `<div class="ctlbl">Acessórios <small>${att.filter(a => a !== 'akimbo').length}/${ATT_MAX} · os mesmos do Armeiro, sem precisar do nível</small></div><div class="ctatt">`;
+      for (const [sl, nm] of Object.entries(ATT_SLOTS)) {
+        const ops = ATT_ORDER.filter(a => ATT[a].slot === sl && a !== 'akimbo' && attCabe(sel, a)), cur = att.find(a => ATT[a].slot === sl && a !== 'akimbo') || '', trava = sl === 'optic' && fabLuneta(sel);
+        dir += `<label><span>${nm}</span><select data-slot="${sl}"${trava ? ' disabled' : ''}><option value="">${trava ? 'Luneta de fábrica' : sl === 'optic' && fabOptic(sel) ? fabOptic(sel) : 'Nenhum'}</option>${ops.map(a => `<option value="${a}"${a === cur ? ' selected' : ''}>${esc(ATT[a].name)}</option>`).join('')}</select></label>`;
+      }
+      dir += '</div>';
+      if (akOK(sel)) dir += `<label class="ctchk"><input type="checkbox" data-ak="1"${att.includes('akimbo') ? ' checked' : ''}> Pistolas Duplas (uma em cada mão)</label>`;
+    } else dir += `<div class="cthint">Sem acessórios (como no Armeiro: armas especiais, lança-granadas e maravilhas não aceitam).</div>`;
+    dir += CAMPO.pap && W[sel + '_pap'] ? '<div class="cthint">Pack-a-Punch usa a camuflagem própria (sem skin).</div>' : ctSkins(sel);
+  }
+  const o = CAMPO.op, chk = (k, t) => `<label class="ctchk"><input type="checkbox" data-op="${k}"${o[k] ? ' checked' : ''}> ${t}</label>`;
+  const ops = `<div class="ctlbl">Campo</div><div class="ctops">${chk('inf', 'Munição infinita')}${chk('rel', 'Recarga instantânea')}${chk('imp', 'Mostrar impactos e dispersão')}${chk('vida', 'Vida dos alvos')}${chk('imortal', 'Alvos imortais (medir DPS)')}</div>
+    <div class="ctlbl">Armadura dos bonecos</div>${segs('arm', [[0, 'Sem'], [1, 'Colete'], [2, 'Colete + capacete']], o.arm)}
+    <div class="ctlbl">Alvos móveis</div>${segs('vel', CT_VEL, o.vel)}
+    <div class="ctlbl">Vida dos zumbis</div>${segs('zr', CT_ZR.map(r => [r, `R${r} <small>${zHp(r)}</small>`]), o.zr)}
+    <div class="ctlbl">Ir para</div><div class="ctir">${Object.entries(CT_IR).map(([k, v]) => `<button type="button" data-ir="${k}">${v[4]}</button>`).join('')}</div>
+    <div class="ctrow"><button type="button" class="ctbtn" data-ct="zerar">Zerar estatísticas (H)</button><button type="button" class="ctbtn" data-ct="levantar">Levantar os alvos</button></div>`;
+  el.innerHTML = `<div class="ctwrap"><div class="cttop"><div><div class="ctt">ESTAÇÃO DE ARMAS</div><div class="cth2">Qualquer arma do CS e do Zumbi, com acessórios, Pack-a-Punch, Pistolas Duplas e skin · igual à partida · <b>E</b> ou <b>Esc</b> fecha</div></div><button type="button" class="ctpronto" data-ct="fechar">Pronto</button></div>
+    <div class="ctcols"><div class="ctesq"><div class="ctseg ctcats">${[['cs', 'Armas do CS'], ['z', 'Armas do Zumbi'], ['eq', 'Faca e explosivos']].map(([k, t]) => `<button type="button" data-cat="${k}"${CAMPO.cat === k ? ' class="on"' : ''}>${t}</button>`).join('')}</div><div class="ctlista">${lista}</div></div>
+    <div class="ctdir"><div class="ctsel">${dir}</div>${ops}</div></div></div>`;
+}
+function wMagCampo(id, att) { const w = W[id]; return Math.max(1, Math.round(w.mag * att.reduce((v, a) => v * (ATT[a]?.magX ?? 1), 1))); }
+function ctSkins(id) {
+  const cur = CAMPO.sk[id] ?? (PROF.data?.equipped?.[id] || '');
+  return `<div class="ctlbl">Skin <small>todas liberadas no campo</small></div><div class="ctsks"><div class="ctsk${cur ? '' : ' on'}" data-sk=""><div class="sw def"></div><b>Padrão</b></div>` +
+    [...SKINS].sort((a, b) => b.r - a.r).map(s => `<div class="ctsk${cur === s.id ? ' on' : ''}" data-sk="${s.id}" style="--rc:${RARITY[s.r].css}" title="${esc(s.name)} · ${RARITY[s.r].name}"><div class="sw" style="background-image:url(${swatch(s.id)})"></div><b>${esc(s.name)}</b></div>`).join('') + '</div>';
+}
+function ctPainelEventos(el) {
+  el.addEventListener('click', e => {
+    const t = e.target.closest('[data-cw],[data-cat],[data-k],[data-sk],[data-ir],[data-ct]'); if (!t) return;
+    const D = t.dataset;
+    if (D.cw) { CAMPO.sel = D.cw; if (!W[D.cw + '_pap']) CAMPO.pap = 0; ctEquipar(); }
+    else if (D.cat) CAMPO.cat = D.cat;
+    else if (D.k) { const v = +D.v; if (D.k === 'pap') { CAMPO.pap = v; ctEquipar(); } else { CAMPO.op[D.k] = v; if (D.k === 'arm' || D.k === 'zr') ctLevantaTodos(); } }
+    else if (D.sk !== undefined) { CAMPO.sk[CAMPO.sel] = D.sk; ctEquipar(); }
+    else if (D.ir) { ctIr(D.ir); ctPainel(false); return; }
+    else if (D.ct === 'fechar') { ctPainel(false); return; }
+    else if (D.ct === 'zerar') ctZerar();
+    else if (D.ct === 'levantar') ctLevantaTodos();
+    play('empty'); ctPainelRender();
+  });
+  el.addEventListener('change', e => {
+    const t = e.target, b = CAMPO.sel;
+    if (t.dataset.op) { CAMPO.op[t.dataset.op] = t.checked; if (t.dataset.op === 'imortal' && !t.checked) ctLevantaTodos(); }
+    else if (t.dataset.slot || t.dataset.ak) {
+      let L = (CAMPO.att[b] || []).slice();
+      if (t.dataset.ak) { L = L.filter(a => a !== 'akimbo' && !(t.checked && ATT[a].slot === 'under')); if (t.checked) L.push('akimbo'); }
+      else { L = L.filter(a => ATT[a].slot !== t.dataset.slot || (a === 'akimbo' && !t.value)); if (t.value) { if (t.dataset.slot === 'under') L = L.filter(a => a !== 'akimbo'); L.push(t.value); } }
+      if (L.filter(a => a !== 'akimbo').length > ATT_MAX) { toast(`No máximo ${ATT_MAX} acessórios (como no Armeiro)`, 2); ctPainelRender(); return; }
+      CAMPO.att[b] = L; ctEquipar();
+    }
+    ctPainelRender();
+  });
+  el.addEventListener('contextmenu', e => e.preventDefault());
+}
+function ctEquipar() { /* arma escolhida na estação pelo caminho da compra: inventário no host → srvInvSync → applyInv → equip */
+  const b = CAMPO.sel, p = S.players.get(C.myId); if (!p || !me.alive || b === 'c4') return;
+  if (b === 'knife') { CAMPO.nadeSel = null; equip('knife', true); return; }
+  if (W[b]?.slot === 'nade') { for (const n of CT_NADES) { p.inv[n] = n === b ? 1 : 0; } CAMPO.nadeSel = b; srvInvSync(p, null); equip(b, true); return; }
+  const id = ctSelId(); if (!W[id]) return;
+  const sl = W[id].slot === 'secondary' ? 'secondary' : 'primary';
+  p.inv = { ...p.inv, [sl]: id }; srvInvSync(p, id);
+  if (G.cur !== id) equip(id, true);
+}
+
+// ---------- entrada: abrirCampoTiro, menu, Arsenal e pausa ----------
+// opts: { arma (id base), att: [acessórios], skin, pap: 0-3 }. Devolve false se já estiver numa partida ou no lobby.
+function abrirCampoTiro(opts = {}) {
+  if (inGame || LB.on || CAMPO.indo) return false;
+  CAMPO.indo = true; audioInit(); warmMsg({ i: 0, n: 1 });
+  requestAnimationFrame(() => requestAnimationFrame(() => { try { ctComeca(opts); } finally { CAMPO.indo = false; if (!WARM) warmMsg(); } }));
+  return true;
+}
+function ctComeca(opts) {
+  MAPS.campo ||= ctMapa();
+  const st = { mode: 'dm', map: 'campo', dmv: 4, bots: 0, frags: 50, rounds: 8, ff: 0, wing: 0, diff: 1, zdiff: 1, campo: 1 };
+  CAMPO.on = true; ctEstado0();
+  NET.isHost = true; C.myId = 'h'; C.st = st; S.st = st; S.players.clear(); S.nextId = 1; S.colorI = 0; S.lobby = false; S.fromLobby = false;
+  buildMap('campo');
+  srvAddPlayer('h', CFG.name, false).skins = skEnvio();
+  enterGame(); srvStartMatch();
+  ctEl('hud')?.classList.add('campo');
+  const b = opts.arma && W[opts.arma] ? attBase(opts.arma) : 'ak47';
+  CAMPO.sel = W[b]?.slot === 'knife' ? 'knife' : b; CAMPO.cat = W[b]?.zw ? 'z' : ['knife', 'karambit'].includes(b) || W[b]?.slot === 'nade' ? 'eq' : 'cs';
+  CAMPO.pap = clamp(opts.pap | 0, 0, 3); if (!W[b + '_pap']) CAMPO.pap = 0;
+  if (Array.isArray(opts.att)) CAMPO.att[b] = opts.att.filter(a => ATT[a]);
+  if (typeof opts.skin === 'string') CAMPO.sk[b] = opts.skin;
+  const p = S.players.get(C.myId); if (p) { p.inv = { primary: 'ak47', secondary: 'deagle', he: 0, smoke: 0 }; p.armor = 0; p.helmet = false; srvSpawn(p, [0, 0, 58.6], true, 0); }
+  ctEquipar();
+  centerMsg('CAMPO DE TIRO', 'Estação de armas atrás de você (E) · H zera as estatísticas · Esc: sair do campo', 6);
+}
+function ctMenu() { /* botão do campo na aba Jogar (um só, fácil de mudar de lugar: só chama abrirCampoTiro) */
+  if (ctEl('btnCampo')) return;
+  const alvo = ctEl('hostBox') || document.querySelector('#menu .playgrid'); if (!alvo) return;
+  const b = document.createElement('button'); b.id = 'btnCampo'; b.type = 'button'; b.className = 'ctmenu';
+  b.innerHTML = '<span class="ctmi"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="15" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="24" cy="24" r="8" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="24" cy="24" r="2.6" fill="currentColor"/><path d="M24 3v8M24 37v8M3 24h8M37 24h8" stroke="currentColor" stroke-width="3"/></svg></span><span class="ctmt"><b>Campo de Tiro</b><small>Solo e offline · teste qualquer arma, acessório, PaP e skin</small></span>';
+  b.onclick = () => abrirCampoTiro();
+  const bar = alvo.querySelector('.actbar'); if (bar) bar.after(b); else alvo.appendChild(b);
+}
+function ctArsenal() { /* "Testar no campo" no gunsmith do Arsenal, com a arma, os acessórios e a skin da tela */
+  const w = AR.w, esq = document.querySelector('#arSmith .arleft'); if (!esq) return;
+  let b = ctEl('ctTestar');
+  if (!w || !W[w] || !(['primary', 'secondary', 'knife'].includes(W[w].slot))) { b?.remove(); return; }
+  if (!b) { b = document.createElement('button'); b.id = 'ctTestar'; b.type = 'button'; b.className = 'cttestar'; (ctEl('arTitle') || esq.firstChild).after(b);
+    b.onclick = () => { const x = AR.w, d = PROF.data; abrirCampoTiro({ arma: x, att: attOK(x) ? arAtts(x) : [], skin: (AR.tab === 'cus' && AR.sel !== null ? AR.sel : d?.equipped?.[x]) || '' }); }; }
+  b.textContent = 'Testar no campo de tiro ▸';
+}
+function ctPausa() { /* pausa dentro do campo: sem a caixa do host e sem música; "Sair do campo" no lugar */
+  const on = CAMPO.on;
+  for (const id of ['pHostBox', 'pMusic', 'voteRow', 'btnTeam', 'pRoom']) { const e = ctEl(id); if (e && on) e.style.display = 'none'; }
+  let b = ctEl('ctSair');
+  if (on && !b) { b = document.createElement('button'); b.id = 'ctSair'; b.type = 'button'; b.className = 'big alt'; b.style.marginTop = '8px'; b.textContent = 'Sair do campo'; b.onclick = () => leaveGame(); (ctEl('btnResume') || ctEl('pause')).after(b); }
+  if (b) b.style.display = on ? '' : 'none';
+}
+{ /* estilos do campo (só desta seção) */
+  const st = document.createElement('style'); st.id = 'ctCss';
+  st.textContent = `
+#hud.campo #top,#hud.campo #feed{display:none}
+#ctStats{position:absolute;right:16px;top:50%;transform:translateY(-58%);width:268px;background:linear-gradient(180deg,rgba(14,17,23,.86),rgba(10,12,16,.78));border:1px solid rgba(255,255,255,.1);border-left:3px solid var(--acc);border-radius:6px;padding:10px 12px 9px;font-size:13px;color:#cfd5dc;pointer-events:none;backdrop-filter:blur(3px)}
+#ctStats .cth{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;letter-spacing:2.5px;color:var(--acc);font-weight:700}
+#ctStats .cth em{font-style:normal;letter-spacing:.5px;color:#8b94a0;font-weight:600}#ctStats .cth em b{color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:3px;padding:0 4px;margin-right:2px}
+#ctStats .ctarma{margin:5px 0 7px;line-height:1.1}#ctStats .ctarma b{display:block;font-size:19px;color:#fff;letter-spacing:.5px}#ctStats .ctarma small{color:#8b94a0;font-size:12px}
+#ctStats .ctgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}#ctStats .ctgrid div{min-width:0}
+#ctStats .ctgrid div{background:rgba(255,255,255,.05);border-radius:4px;padding:4px 6px 3px;line-height:1.05}
+#ctStats .ctgrid span{display:block;font-size:10px;letter-spacing:1px;text-transform:uppercase;color:#8b94a0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ctStats .ctgrid b{display:block;font-size:20px;color:#fff;margin:1px 0}#ctStats .ctgrid small{font-size:10.5px;color:#7d8794}
+#ctStats .ctult{margin:7px 0 5px;font-size:13px}#ctStats .ctult b{font-size:16px;color:#fff}#ctStats .ctult b.z-head{color:#ffd23a}#ctStats .ctult b.z-legs{color:#c9d3dd}
+#ctStats .ctq{width:100%;border-collapse:collapse;font-size:12px;text-align:center}#ctStats .ctq th{font-weight:600;color:#7d8794;font-size:10.5px;padding:1px 0}#ctStats .ctq th:first-child,#ctStats .ctq td:first-child{text-align:left;color:#8b94a0}
+#ctStats .ctq td{color:#e8edf2;padding:1px 0;border-top:1px solid rgba(255,255,255,.06)}#ctStats .ctq tr:last-child td{color:#ffd23a}#ctStats .ctq tr:last-child td:first-child{color:#8b94a0}
+#ctStats .ctflags{margin-top:5px;font-size:11px;color:var(--acc);letter-spacing:.5px}#ctStats .ctflags:empty{display:none}
+#ctPrompt{position:absolute;left:0;right:0;top:62%;text-align:center;font-size:22px;font-weight:700;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:6px}
+#ctPrompt span{background:rgba(0,0,0,.6);padding:3px 14px;border-radius:6px;color:#fff}#ctPrompt b{color:var(--acc);border:1px solid var(--acc);border-radius:4px;padding:0 6px;margin:0 2px}
+#ctPrompt span.c4{color:#ff6a5a;font-size:18px}#ctPrompt .ctbar{display:block;width:220px;height:6px;background:rgba(255,255,255,.15);margin:5px auto 2px;border-radius:3px;overflow:hidden}#ctPrompt .ctbar u{display:block;height:100%;background:var(--acc)}
+#ctMira{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border:1.5px solid rgba(255,70,60,.85);border-radius:50%;pointer-events:none;box-shadow:0 0 0 1px rgba(0,0,0,.35);display:none}
+#ctPainel{position:absolute;inset:0;pointer-events:auto;z-index:13;background:radial-gradient(ellipse at 50% 30%,rgba(22,26,34,.97),rgba(6,8,12,.98));display:flex;align-items:center;justify-content:center;color:#e6e9ee}
+#ctPainel .ctwrap{width:min(1240px,96vw);height:min(760px,94vh);display:flex;flex-direction:column}
+#ctPainel .cttop{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;border-bottom:1px solid rgba(255,255,255,.12);padding-bottom:10px;margin-bottom:12px}
+#ctPainel .ctt{font-size:30px;font-weight:700;letter-spacing:6px;color:#fff}#ctPainel .cth2{color:#8b94a0;font-size:15px}#ctPainel .cth2 b{color:var(--acc)}
+#ctPainel .ctpronto{background:var(--acc);color:#1a1200;border:0;font-size:20px;padding:8px 26px}
+#ctPainel .ctcols{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.45fr) minmax(320px,1fr);gap:18px}
+#ctPainel .ctesq,#ctPainel .ctdir{min-height:0;display:flex;flex-direction:column}
+#ctPainel .ctlista,#ctPainel .ctdir{overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--acc) transparent;padding-right:6px}
+#ctPainel .ctseg{display:flex;gap:4px;flex-wrap:wrap}#ctPainel .ctseg button{flex:1;font-size:14px;padding:6px 8px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:4px;color:#cfd5dc}
+#ctPainel .ctseg button.on{background:var(--acc);color:#1a1200;border-color:var(--acc)}#ctPainel .ctseg button small{opacity:.7;font-weight:600;font-size:11px}
+#ctPainel .ctcats{margin-bottom:6px}#ctPainel .ctcats button{font-size:16px;padding:8px}
+#ctPainel .ctcat{font-size:12px;letter-spacing:2.5px;text-transform:uppercase;color:#8b94a0;margin:10px 0 5px}
+#ctPainel .ctgr{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:7px}
+#ctPainel .ctc{position:relative;height:72px;border-radius:4px;cursor:pointer;background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.1);overflow:hidden;transition:transform .1s,border-color .1s}
+#ctPainel .ctc:hover{transform:translateY(-2px);border-color:rgba(255,255,255,.55)}
+#ctPainel .ctc.on{border-color:var(--acc);background:linear-gradient(180deg,rgba(255,176,32,.2),rgba(255,176,32,.05));box-shadow:inset 0 0 0 1px var(--acc)}
+#ctPainel .ctc img{position:absolute;left:8%;top:6px;width:84%;height:42px;object-fit:contain;filter:drop-shadow(0 3px 4px rgba(0,0,0,.7))}#ctPainel .ctc img:not([src]){visibility:hidden}
+#ctPainel .ctc b{position:absolute;left:8px;bottom:4px;right:8px;font-size:12.5px;letter-spacing:.8px;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ctPainel .ctc i{position:absolute;right:5px;top:4px;font-style:normal;font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#1a1200;background:#b07aff;padding:0 5px;border-radius:2px}#ctPainel .ctc i.pap{background:#7fd8ff}
+#ctPainel .ctico{position:absolute;left:0;right:0;top:8px;text-align:center;font-size:30px;font-weight:700;color:#e0b020;letter-spacing:2px}
+#ctPainel .ctsel{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:6px;padding:10px 12px;margin-bottom:6px}
+#ctPainel h3{margin:0 0 2px;font-size:24px;letter-spacing:1px;color:#fff}#ctPainel .cthint{color:#9aa4b0;font-size:14px;margin:4px 0 6px}#ctPainel .cthint b{color:var(--acc)}
+#ctPainel .ctlbl{font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#8b94a0;margin:10px 0 5px}#ctPainel .ctlbl small{letter-spacing:.3px;text-transform:none;color:#6d7682}
+#ctPainel .ctatt{display:grid;grid-template-columns:1fr 1fr;gap:5px 8px}#ctPainel .ctatt label{margin:0;font-size:12px;color:#8b94a0}#ctPainel .ctatt span{display:block;margin-bottom:1px}
+#ctPainel select{font-size:14px;padding:4px 6px;background:#151920}
+#ctPainel .ctchk{display:flex;gap:8px;align-items:center;margin:4px 0;font-size:15px;color:#cfd5dc;cursor:pointer}
+#ctPainel .ctops{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+#ctPainel .ctsks{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:5px;max-height:170px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--acc) transparent;padding-right:4px}
+#ctPainel .ctsk{cursor:pointer;background:rgba(14,17,23,.85);border:1px solid rgba(255,255,255,.07);border-bottom:2px solid var(--rc,#5a6070);padding:3px;border-radius:3px}
+#ctPainel .ctsk .sw{height:24px;background-size:110px;background-position:center;border-radius:2px}#ctPainel .ctsk .sw.def{background:repeating-linear-gradient(135deg,#2a2d33 0 6px,#33373f 6px 12px)}
+#ctPainel .ctsk b{display:block;font-size:10.5px;font-weight:600;color:#ddd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}#ctPainel .ctsk.on{box-shadow:0 0 0 2px var(--acc)}
+#ctPainel .ctir{display:flex;flex-wrap:wrap;gap:5px}#ctPainel .ctir button{font-size:13px;padding:5px 9px}
+#ctPainel .ctrow{display:flex;gap:8px;margin-top:12px}#ctPainel .ctbtn{flex:1;font-size:14px;padding:7px 10px}
+.ctmenu{display:flex;align-items:center;gap:12px;width:100%;margin-top:10px;text-align:left;padding:10px 14px;background:linear-gradient(90deg,rgba(255,176,32,.14),rgba(255,255,255,.03));border:1px solid rgba(255,176,32,.45);border-radius:6px}
+.ctmenu:hover{background:linear-gradient(90deg,rgba(255,176,32,.24),rgba(255,255,255,.05))}.ctmenu .ctmi{width:38px;height:38px;color:var(--acc);flex:none}.ctmenu .ctmi svg{width:100%;height:100%}
+.ctmenu b{display:block;font-size:19px;letter-spacing:1px;color:#fff}.ctmenu small{display:block;font-size:13px;font-weight:600;color:#9aa4b0;letter-spacing:.2px}
+.cttestar{display:block;margin:6px 0 10px;padding:7px 14px;background:rgba(255,176,32,.14);border:1px solid var(--acc);color:#ffd38a;font-size:15px;letter-spacing:.5px}
+@media(max-width:900px){#ctPainel .ctcols{grid-template-columns:1fr}#ctStats{display:none}}`;
+  document.head.appendChild(st);
+}
+ctMenu(); setInterval(() => { if (!inGame) ctMenu(); }, 2000); /* o menu é redesenhado por outras partes: o botão volta sozinho */
+window.abrirCampoTiro = abrirCampoTiro;
+/* ===== fim do Campo de tiro ===== */
 applyQuality();
 loadHands();
 loadArms();
@@ -35886,6 +36616,7 @@ if (DEBUG) Object.assign(window.__T, { ZINT, ZINT_MAPA, ZINT_BARRIL, ZINT_FN, zi
 // ===== O3-D03: ganchos de teste do refator de tipos (tests/tipos-zumbi.test.mjs) =====
 if (DEBUG) Object.assign(window.__T, { ZKIND, CAMP, CAMP_G, CAMP_IA, zfTipo, zTipoDeF, campTipo, campNasce, campStatus, campIA, campDano, campMorte, campZhitOk, campZona, campFracoK, zMix, zRecycle, zFreeze });
 // ===== FIM O3-D03 =====
+if (DEBUG) Object.assign(window.__T, { CAMPO, abrirCampoTiro, ctCands, ctDano, ctExplosao, ctEquipar, ctPainel, ctPainelRender, ctIr, ctLevantaTodos, ctZerar, ctUsar, ctAttEq, attOn, wMag, skinOf, calcSpread, grantXP, curMap: () => curMap, get WARM() { return !!WARM; } }); /* Campo de tiro: ganchos de teste */
 </script>
 </body>
 </html>
