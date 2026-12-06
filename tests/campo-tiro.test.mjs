@@ -86,3 +86,27 @@ test('estação: arma do Zumbi com PaP, acessórios, Pistolas Duplas e skin pelo
   assert.ok(inf, 'munição infinita enche o pente');
   assert.deepEqual(J.erros, []);
 });
+
+test('estação tem Butterfly e Claymore; a Claymore explode perto do boneco; a flash cega os alvos que olham para ela', { timeout: 90000 }, async () => {
+  const r = await noJogo(J.page, T => {
+    const eq = T.ctListas().eq.flatMap(([, ids]) => ids);
+    T.CAMPO.sel = 'karambit'; T.ctEquipar(); T.sim(.5);
+    const faca = { cur: T.G.cur, faca: T.CAMPO.faca };
+    T.CAMPO.sel = 'knife'; T.ctEquipar(); T.sim(.3);
+    T.CAMPO.sel = 'clay'; T.ctEquipar(); T.sim(.5); T.G.switchEnd = 0;
+    T.ctLevantaTodos(); const a = T.CAMPO.alvos.find(q => q.tipo === 'boneco'); a.hp = a.max;
+    T.me.pos.set(a.pos.x, 0, a.pos.z - 2.2); T.me.yaw = Math.PI; T.me.pitch = 0; T.me.vel.set(0, 0, 0); T.sim(.3); T.G.nextFire = 0;
+    T.throwNade(false); const posta = T.CAMPO.clays.length; T.sim(1.5);
+    const clay = { cur: T.G.cur, posta, depois: T.CAMPO.clays.length, dano: a.max - a.hp };
+    T.ctLevantaTodos(); T.ctIr('granadas'); T.sim(.3);
+    const alvos = T.CAMPO.alvos.filter(q => Math.hypot(q.pos.x - 33, q.pos.z - 36) < 5); alvos.forEach(q => { q.cego = 0; });
+    T.flashBang({ pos: new T.THREE.Vector3(33, .3, 39) });
+    return { eq, faca, clay, cegos: alvos.filter(q => q.cego > T.NOW).length, n: alvos.length, ult: T.CAMPO.st.ult?.zona };
+  });
+  assert.ok(r.eq.includes('karambit') && r.eq.includes('clay'), JSON.stringify(r.eq));
+  assert.deepEqual(r.faca, { cur: 'knife', faca: 'karambit' });
+  assert.equal(r.clay.cur, 'clay'); assert.equal(r.clay.posta, 1); assert.equal(r.clay.depois, 0, 'a Claymore explodiu');
+  assert.ok(r.clay.dano > 0, 'a Claymore machucou o boneco');
+  assert.ok(r.cegos >= 2 && r.n >= 3, `cegos ${r.cegos}/${r.n}`); assert.equal(r.ult, 'flash');
+  assert.deepEqual(J.erros, []);
+});
