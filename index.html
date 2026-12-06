@@ -35657,7 +35657,7 @@ function msqGrupo() { // 4x por segundo: quem está no grupo, avatar, arma, rót
     else { el.className = 'msqI'; el.type = 'button'; el.title = 'Convidar para o grupo'; el.onclick = msqConvidar; }
     box.appendChild(el); MSQ.lbl[i] = el;
   }
-  $('#mGrpN').textContent = L.length + '/4';
+  { const n = LB.on && !inGame ? (NET.isHost ? [...S.players.values()].filter(p => !p.isBot).length : LB.data?.pl?.length || 1) : 1; $('#mGrpN').textContent = n + '/' + MAX_JOGADORES; } /* o mesmo número do lobby (o palco 3D mostra só 4; com 5 ou mais aqui ficava "4/4") */
   const pc = $('#pcol'), ls = $('#lobby'); MSQ.L = pc ? pc.getBoundingClientRect().right : 0; MSQ.R = ls && !ls.classList.contains('hidden') ? ls.getBoundingClientRect().left : innerWidth;
 }
 function msqConvidar() {
