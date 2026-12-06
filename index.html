@@ -25856,6 +25856,7 @@ function srvBuy(p, item) {
   if (isR() && !free && !(SPAWNS[p.team === 'ct' ? 'b' : 'a'] || []).some(sp => Math.hypot(sp[0] - p.pos[0], sp[2] - p.pos[2]) < 16)) return err('Fora da zona de compra: volte para a base do seu time');
   let cost = free ? 0 : it.price;
   if (!free && item === 'helmet' && p.armor >= 100 && !p.helmet) cost = 350; // só o capacete (já tem o colete cheio)
+  if (!free && item === 'helmet' && p.helmet && p.armor < 100) cost = W.kevlar.price; /* QA: já tem o capacete, só o colete gasto é trocado (como no CS2; cobrava os 1000 do conjunto) */
   if (p.money < cost) return err('Dinheiro insuficiente');
   if (it.slot === 'primary' || it.slot === 'secondary') { if (p.inv[it.slot] === item) return err('Você já tem'); if (p.money < cost) return err('Dinheiro insuficiente'); if (isR() && p.inv[it.slot]) srvDropW(p, p.inv[it.slot], p.pos, p.id); /* comprar outra larga a antiga no chão */ p.inv[it.slot] = item; if (S.st.mode === 'dm') p.pref[it.slot] = item; }
   else if (item === 'kevlar') { if (p.armor >= 100) return err('Colete já está cheio'); p.armor = 100; }
@@ -34567,7 +34568,7 @@ function renderBuy() {
   if (!C.buyOpen) { hudCache.buy = null; return; }
   const free = C.st?.mode === 'dm' || C.phase === 'warmup', money = me.money;
   const card = (id, gear) => {
-    const w = W[id], up = id === 'helmet' && me.armor >= 100 && !me.helmet, pr = free ? 0 : up ? 350 : w.price, own = G.inv.primary === id || G.inv.secondary === id || (id === 'kevlar' && me.armor >= 100 && !me.helmet) || (id === 'helmet' && me.helmet && me.armor >= 100) || (w.slot === 'nade' && G.inv[id] >= (id === 'flash' ? 2 : 1));
+    const w = W[id], up = id === 'helmet' && me.armor >= 100 && !me.helmet, pr = free ? 0 : up ? 350 : id === 'helmet' && me.helmet && me.armor < 100 ? W.kevlar.price : w.price, own = G.inv.primary === id || G.inv.secondary === id || (id === 'kevlar' && me.armor >= 100) || (id === 'helmet' && me.helmet && me.armor >= 100) || (w.slot === 'nade' && G.inv[id] >= (id === 'flash' ? 2 : 1));
     const skin = PROF.data?.equipped?.[id] || '', url = gear ? null : thumbURL(id, skin), cls = own ? ' own' : pr > money ? ' no' : '';
     const pic = gear ? `<div class="bmico">${GEAR_ICON[id]}</div>` : url ? `<img src="${url}" alt="">` : `<img data-th="${id}:${skin}" alt="">`;
     return `<div class="bmc${cls}${gear ? ' gear' : ''}" data-buy="${id}"><span class="bmp">${free ? 'GRÁTIS' : '$' + pr}</span>${pic}<b>${esc(w.name)}</b>${own ? '<i>COMPRADO</i>' : ''}</div>`;
