@@ -34181,7 +34181,7 @@ function onMsgInner(m) {
 // HUD
 // ================================================================
 let toastT = 0, centerT = 0;
-function toast(txt, dur = 3) { const t = $('#toast'); t.textContent = txt; t.style.opacity = 1; toastT = now + dur; }
+function toast(txt, dur = 3) { const t = $('#toast'); t.textContent = txt; t.style.opacity = 1; toastT = now + dur; if (!inGame && !$('#menu').classList.contains('hidden')) msqAviso(txt); } /* no menu o #toast (dentro do HUD escondido) não aparece: vai para os avisos do rodapé (link inválido da música, "copie manualmente", sala criada) */
 function centerMsg(big, small, dur = 3) { $('#center').innerHTML = `<div class="big">${esc(big)}</div><div class="small">${esc(small || '')}</div>`; centerT = now + (finN(dur) ? dur : 3); }
 function feedAdd(k, v, w, hs, as, tk) {
   const d = document.createElement('div');
@@ -36014,7 +36014,7 @@ function arLines() {
 }
 function arSetAtt(w, slot, a) { // mesmas regras do Armeiro: até ATT_MAX, um por encaixe, só os liberados pelo nível
   const d = PROF.data; d.att = d.att || {}; let cur = (d.att[w] || []).filter(x => ATT[x].slot !== slot);
-  if (a) { if (!attUnlocked(w).includes(a)) return; if (cur.length >= ATT_MAX) { centerMsg('Máximo de ' + ATT_MAX + ' acessórios', '', 1.5); return; } cur.push(a); }
+  if (a) { if (!attUnlocked(w).includes(a)) return; if (cur.length >= ATT_MAX) { msqAviso(`Máximo de ${ATT_MAX} acessórios: tire um para pôr outro`); return; } /* centerMsg escreve no HUD, escondido no menu */ cur.push(a); }
   d.att[w] = cur; AR.hov = undefined; profSave(); arsenalUI();
 }
 // colunas como no Arsenal do Valorant: pistolas | SMGs + escopetas | rifles | precisão + pesadas + corpo a corpo
