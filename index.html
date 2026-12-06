@@ -18080,48 +18080,56 @@ function b11bPerdido(W) {
 
 // ---------- navegação dos bots (grade automática) ----------
 let NAV = null;
-function footFree(x, z) {
-  const L = colQuery(x - .45, x + .45, z - .45, z + .45, CG.q2);
-  for (let k = 0; k < L.length; k++) { const b = COL[L[k]]; if (b.maxY <= .05) continue; if (x + .45 > b.minX && x - .45 < b.maxX && z + .45 > b.minZ && z - .45 < b.maxZ && b.minY < 1.8) return false; }
+// QA onda 2: grade de 1 m e folga de .38 (o corpo tem .34): na de 2 m com folga de .45 as portas das casas ficavam sem nó, o interior virava
+// uma ilha (favela: 156 de 524 nós fora do grafo principal; dust 32, armazém 12) e o bot que entrava numa casa não achava caminho, ia em
+// linha reta até a parede e ficava pulando no canto (o "bot parado no ar" da onda 1)
+const NAV_ST = 1, NAV_R = .38;
+function footFree(x, z, r = .45) {
+  const L = colQuery(x - r, x + r, z - r, z + r, CG.q2);
+  for (let k = 0; k < L.length; k++) { const b = COL[L[k]]; if (b.maxY <= .05) continue; if (x + r > b.minX && x - r < b.maxX && z + r > b.minZ && z - r < b.maxZ && b.minY < 1.8) return false; }
   return true;
 }
-function segClear(ax, az, bx, bz) {
+function segClear(ax, az, bx, bz, r = .45) {
   const d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d / .4);
-  for (let i = 1; i < n; i++) { const t = i / n; if (!footFree(lerp(ax, bx, t), lerp(az, bz, t))) return false; }
+  for (let i = 1; i < n; i++) { const t = i / n; if (!footFree(lerp(ax, bx, t), lerp(az, bz, t), r)) return false; }
   return true;
 }
 function buildNav(M) {
-  const st = 2, x0 = -M.w / 2 + 1, z0 = -M.d / 2 + 1, nx = Math.floor((M.w - 2) / st) + 1, nz = Math.floor((M.d - 2) / st) + 1;
+  const st = NAV_ST, x0 = -M.w / 2 + 1, z0 = -M.d / 2 + 1, nx = Math.floor((M.w - 2) / st) + 1, nz = Math.floor((M.d - 2) / st) + 1;
   const grid = new Int32Array(nx * nz).fill(-1), nodes = [];
-  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const x = x0 + i * st, z = z0 + j * st; if (footFree(x, z)) { grid[i * nz + j] = nodes.length; nodes.push({ x, z, n: [] }); } }
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const x = x0 + i * st, z = z0 + j * st; if (footFree(x, z, NAV_R)) { grid[i * nz + j] = nodes.length; nodes.push({ x, z, n: [] }); } }
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
     const a = grid[i * nz + j]; if (a < 0) continue;
     for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
       if (!di && !dj) continue; const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= nx || jj >= nz) continue;
       const b = grid[ii * nz + jj]; if (b < 0) continue;
-      if (segClear(nodes[a].x, nodes[a].z, nodes[b].x, nodes[b].z)) nodes[a].n.push(b);
+      if (segClear(nodes[a].x, nodes[a].z, nodes[b].x, nodes[b].z, NAV_R)) nodes[a].n.push(b);
     }
   }
   NAV = { nodes };
 }
-function nearestNode(x, z) {
-  let best = -1, bd = 1e9;
-  for (let i = 0; i < NAV.nodes.length; i++) { const n = NAV.nodes[i], d = (n.x - x) ** 2 + (n.z - z) ** 2; if (d < bd) { bd = d; best = i; } }
-  return best;
+// vis: o nó mais perto que se alcança em linha reta (o mais perto de todos pode estar do outro lado de uma parede fina)
+function nearestNode(x, z, vis) {
+  let best = -1, bd = 1e9; const N = NAV.nodes;
+  for (let i = 0; i < N.length; i++) { const n = N[i], d = (n.x - x) ** 2 + (n.z - z) ** 2; if (d < bd) { bd = d; best = i; } }
+  if (!vis || best < 0 || segClear(x, z, N[best].x, N[best].z, NAV_R)) return best;
+  let b2 = -1, d2 = 9; // até 3 m
+  for (let i = 0; i < N.length; i++) { const n = N[i], d = (n.x - x) ** 2 + (n.z - z) ** 2; if (d < d2 && segClear(x, z, n.x, n.z, NAV_R)) { d2 = d; b2 = i; } }
+  return b2 >= 0 ? b2 : best;
 }
 function navPath(ax, az, bx, bz) {
   if (!NAV || !NAV.nodes.length) return [[bx, bz]];
-  const s = nearestNode(ax, az), g = nearestNode(bx, bz);
+  const s = nearestNode(ax, az, true); let g = nearestNode(bx, bz);
   if (s < 0 || g < 0) return [[bx, bz]];
-  const prev = new Int32Array(NAV.nodes.length).fill(-2); prev[s] = -1;
-  const q = [s];
-  for (let qi = 0; qi < q.length; qi++) { const c = q[qi]; if (c === g) break; for (const n of NAV.nodes[c].n) if (prev[n] === -2) { prev[n] = c; q.push(n); } }
-  if (prev[g] === -2) return [[bx, bz]];
-  const path = []; for (let c = g; c !== -1; c = prev[c]) path.push([NAV.nodes[c].x, NAV.nodes[c].z]);
-  path.reverse();
-  // corta caminho: pula nós enquanto houver linha livre
+  const N = NAV.nodes, prev = new Int32Array(N.length).fill(-2); prev[s] = -1;
+  const q = [s]; let perto = s, pd = Infinity;
+  for (let qi = 0; qi < q.length; qi++) { const c = q[qi]; if (c === g) break; const dd = (N[c].x - bx) ** 2 + (N[c].z - bz) ** 2; if (dd < pd) { pd = dd; perto = c; } for (const n of N[c].n) if (prev[n] === -2) { prev[n] = c; q.push(n); } }
+  let fim = true; if (prev[g] === -2) { g = perto; fim = false; } // sem caminho até o alvo: vai até o ponto alcançável mais perto dele (antes ia em linha reta, contra a parede)
+  const path = []; for (let c = g; c !== -1; c = prev[c]) path.push([N[c].x, N[c].z]);
+  path.reverse(); if (fim && segClear(path[path.length - 1][0], path[path.length - 1][1], bx, bz, NAV_R)) path.push([bx, bz]);
+  // corta caminho: avança enquanto houver linha livre do ponto atual (grade de 1 m: o laço de trás para a frente custava caro nos caminhos longos)
   const out = []; let cur = [ax, az], i = 0;
-  while (i < path.length) { let j = path.length - 1; while (j > i && !segClear(cur[0], cur[1], path[j][0], path[j][1])) j--; out.push(path[j]); cur = path[j]; i = j + 1; }
+  while (i < path.length) { let j = i; while (j + 1 < path.length && segClear(cur[0], cur[1], path[j + 1][0], path[j + 1][1], NAV_R)) j++; out.push(path[j]); cur = path[j]; i = j + 1; }
   return out;
 }
 
@@ -25725,7 +25733,7 @@ function clientHeartbeat(dt) {
   const pn = performance.now(); if (NET.hbAt && pn - NET.hbAt > 2000 && NET.lastHost) NET.lastHost = Math.max(NET.lastHost, pn - 2000); NET.hbAt = pn; // esta aba ficou travada (não o host): as mensagens da fila ainda chegam
   NET.pingT = (NET.pingT || 0) - dt; if (NET.pingT > 0) return; NET.pingT = 1;
   sendToHostFast({ t: 'ping', c: Math.round(performance.now()) });
-  if (NET.lastHost && performance.now() - NET.lastHost > 20000) lostConnection();
+  if (NET.lastHost && performance.now() - NET.lastHost > 20000 && !(NET.esperaHost && performance.now() - NET.esperaHost < CARGA_MAX)) lostConnection();
 }
 function lostConnection() {
   if (LB.on && !inGame) { LB.on = false; lobbyUI(); $('#joinStatus').textContent = 'O host fechou a sala'; setTimeout(() => leaveGame('O host fechou a sala'), 2500); return; }
@@ -25733,7 +25741,7 @@ function lostConnection() {
   NET.lost = true;
   document.exitPointerLock?.();
   $('#pause').classList.add('hidden');
-  const c = $('#center'); c.innerHTML = '<div class="big">Conexão com o host perdida</div><div class="small">Volte ao menu e entre de novo</div>';
+  centerMsg('Conexão com o host perdida', 'Volte ao menu e entre de novo', 10); // QA onda 2: pelo centerMsg (com prazo): escrito direto no #center, a contagem do congelamento das Rodadas apagava o aviso no quadro seguinte
   setTimeout(() => leaveGame('A conexão com o host caiu. Entre de novo pelo código.'), 4000);
 }
 
@@ -25756,6 +25764,7 @@ function srvOnData(conn, d) {
   if (!d || typeof d !== 'object') return;
   conn.lastSeen = performance.now();
   if (typeof d.t !== 'string') return;
+  if (d.t === 'carregou') { conn.carga = 0; return; } // QA onda 2: terminou de montar o mapa (ver CARGA_MAX)
   if (d.t === 'ping') { if (conn.pid && finN(d.c) && d.c > 0 && d.c < 1e12 && taxaOk(conn, 'ping')) sendFastTo(conn, { t: 'pong', c: d.c }); return; } // só depois do join: conexão sem jogador não ganha resposta
   if (d.t === 'join' && !conn.pid) {
     const recusa = txt => { try { conn.send({ t: 'err', txt }); } catch (e) { } setTimeout(() => { try { conn.close(); } catch (e) { } }, 1500); }; // fechar logo perdia o motivo no caminho (o amigo via só "Conexão recusada")
@@ -25768,10 +25777,11 @@ function srvOnData(conn, d) {
     let name = String(d.name || 'Jogador').normalize('NFKC').replace(INVISIVEIS, '').trim().slice(0, 16) || 'Jogador';
     const nome0 = name, rk = typeof d.rk === 'string' && /^[0-9a-f-]{8,40}$/i.test(d.rk) ? d.rk : null, chaveLeft = rk ? nome0 + '\u0000' + rk : nome0; // rk: token de reentrada (só quem tem nome E token recupera a partida)
     if (S.banidos?.has(chaveLeft) || S.banidos?.has('nome:' + nome0)) { conn.pid = null; NET.conns.delete(id); return recusa('Você foi removido desta sala pelo host'); }
+    if (rk) { const velho = [...S.players.values()].find(p => !p.isBot && p.id !== id && p.chaveLeft === chaveLeft), vc = velho && NET.conns.get(velho.id); if (vc && vc !== conn) srvDrop(vc); } // QA onda 2: voltou (mesmo nome E token) antes de o host notar a queda (até 20 s sem sinal): tira o fantasma parado no mapa, e nos Zumbis os pontos e armas voltam (antes entrava como "Nome (2)" e perdia tudo)
     for (let n = 2; [...S.players.values()].some(p => p.name === name); n++) name = nome0.slice(0, 12) + ' (' + n + ')';
     const np = srvAddPlayer(id, name, false); np.skins = cleanSk(d.sk); np.chaveLeft = chaveLeft; np.nome0 = nome0;
     if (S.music) setTimeout(() => { try { if (S.music) conn.send({ t: 'music', url: S.music.url, el: srvMusPos(), paused: S.music.paused ? 1 : 0 }); } catch (e) { } }, 800); // música da sala já tocando
-    conn.grace = performance.now() + GRACE_MAPA; // quem entra no meio monta o mapa antes de mandar o primeiro sinal
+    conn.grace = performance.now() + GRACE_MAPA; if (!S.lobby) conn.carga = performance.now(); // quem entra no meio monta o mapa antes de mandar o primeiro sinal (carga: ver CARGA_MAX)
     conn.send({ t: 'welcome', you: id, st: S.st, code: NET.code, hk: NET.hostKey, lobby: S.lobby ? 1 : 0 });
     if (S.lobby) { lobbySync(); return; }
     broadcast({ t: 'info', txt: name + ' entrou na sala' });
@@ -25859,7 +25869,8 @@ function noCone(p, z, range, cosA) {
 const TAXA = { pos: [45, 70], shot: [25, 40], zhit: [60, 90], hit: [40, 60], hold: [15, 30], use: [10, 20], chat: [2, 5], skins: [1, 3], ping: [5, 10], nade: [5, 10], zclay: [5, 10], zfx: [5, 10], selfdmg: [5, 10], bomb: [10, 20], buy: [10, 20], suicide: [2, 4], '*': [20, 40] };
 function taxaOk(conn, t) {
   const k = Object.hasOwn(TAXA, t) ? t : '*', [r, B] = TAXA[k], tb = (conn.taxa ||= {}), pn = performance.now(), b = tb[k] || (tb[k] = { n: B, t: pn }); // tipo desconhecido cai no balde '*' (não cria um balde por nome inventado)
-  b.n = Math.min(B, b.n + (pn - b.t) / 1000 * r); b.t = pn; if (b.n < 1) { conn.excesso = (conn.excesso || 0) + 1; return false; } b.n--; if (conn.excesso) conn.excesso = Math.max(0, conn.excesso - .1); return true;
+  // QA onda 2: posição e ping (os fluxos contínuos) depois de um silêncio (o host travou e chegam de uma vez) valem o que coube no tempo, até 30 s (e esse saldo não é cortado pelas mensagens seguintes): a fila represada não conta como enxurrada (o excesso juntava a cada travada do host e derrubava um jogador inocente com 2000)
+  const gap = (pn - b.t) / 1000, lim = k === 'pos' || k === 'ping' ? Math.max(B, Math.min(gap, 30) * r) : B, novo = b.n + gap * r; b.n = novo > lim ? Math.max(lim, Math.min(b.n, novo)) : novo; b.t = pn; if (b.n < 1) { conn.excesso = (conn.excesso || 0) + 1; return false; } b.n--; if (conn.excesso) conn.excesso = Math.max(0, conn.excesso - .1); return true;
 }
 const MAX_JOGADORES = 12, MAX_PENDENTES = 16; // humanos por sala; conexões abertas que ainda não mandaram 'join'
 const INVISIVEIS = new RegExp('[<>' + String.fromCharCode(0x200B) + '-' + String.fromCharCode(0x200F) + String.fromCharCode(0x2028) + '-' + String.fromCharCode(0x202F) + String.fromCharCode(0x2060) + '-' + String.fromCharCode(0x206F) + String.fromCharCode(0xFEFF) + ']', 'g'); // < > e caracteres invisíveis/largura zero (nomes falsos no placar)
@@ -26050,7 +26061,7 @@ function srvDamage(vid, aid, raw, zone, w) {
   if (v.hp <= 0) srvKill(v, a && a !== v ? a : null, w, zone === 'head');
 }
 function srvKill(v, a, w, hs) {
-  v.alive = false; v.hp = 0; v.deaths++; v.diedAt = now; v.respawnAt = now + 3;
+  v.alive = false; v.hp = 0; v.deaths++; v.diedAt = now; v.respawnAt = now + 3; v.mortoSeq = S.mortoSeq = (S.mortoSeq | 0) + 1; // ordem das mortes (os dois times zerados no mesmo quadro: bombTick)
   if (isR()) { v.act = null; bombDrop(v); srvDeathDrop(v); v.kit = false; }
   const tk = isR() && a && a !== v && a.team === v.team; // matou aliado: -300 e -1 abate
   if (tk) { a.kills = Math.max(0, a.kills - 1); a.money = Math.max(0, a.money - 300); }
@@ -26303,6 +26314,10 @@ function bombTick() {
     }
     if (!nc) return srvEndRound('t', 'Defesa eliminada');
   } else {
+    if (!nc && !nt) { // QA onda 2: os dois times zerados no mesmo quadro (o último CT mata o último T e morre logo depois): vence quem eliminou o outro primeiro (antes era sempre o ataque)
+      const ult = tm => ps.reduce((m, p) => p.team === tm ? Math.max(m, p.mortoSeq | 0) : m, 0);
+      return ult('t') < ult('ct') ? srvEndRound('ct', 'Ataque eliminado') : srvEndRound('t', 'Defesa eliminada');
+    }
     if (!nc) return srvEndRound('t', 'Defesa eliminada');
     if (!nt) return srvEndRound('ct', 'Ataque eliminado');
     if (now >= S.phaseEnd) return srvEndRound('ct', 'O tempo acabou');
@@ -26387,10 +26402,14 @@ function srvState() {
 // quem fechou a aba sem avisar (o WebRTC às vezes demora pra perceber) sai depois de 20 s sem mandar nada (12 s derrubava PC fraco que travava carregando)
 let dropCheckT = 0;
 const GRACE_MAPA = 45000; // ms extras de tolerância para montar o mapa (PC fraco/celular) ao começar ou entrar na partida
+// QA onda 2: celular/PC fraco montando a Vila ou o Sanatório pode passar dos 45 + 20 s, e o host derrubava quem ainda estava montando (e o
+// cliente desistia do host que ainda montava). Enquanto o outro lado não deu sinal de que terminou ('carregou' do cliente; qualquer
+// mensagem do host depois do 'start'), espera até CARGA_MAX; a ligação que cai de verdade fecha pelo 'close' do PeerJS como sempre
+const CARGA_MAX = 180000;
 function srvCheckTimeouts() {
   const pn = performance.now(); if (dropCheckT && pn - dropCheckT > 3000) for (const c of NET.conns.values()) c.lastSeen = Math.max(c.lastSeen || 0, pn); // o host é que travou (montando o mapa): não culpa os outros
   if (pn < dropCheckT) return; dropCheckT = pn + 1000;
-  for (const conn of [...NET.conns.values()]) if (conn.lastSeen && pn - conn.lastSeen > 20000 && pn > (conn.grace || 0)) { try { conn.close(); } catch (e) { } srvDrop(conn); }
+  for (const conn of [...NET.conns.values()]) if (conn.lastSeen && pn - conn.lastSeen > 20000 && pn > (conn.grace || 0) && !(conn.carga && pn - conn.carga < CARGA_MAX)) { try { conn.close(); } catch (e) { } srvDrop(conn); }
 }
 function srvTick(dt) {
   srvCheckTimeouts();
@@ -28853,7 +28872,7 @@ function zSpawnOne() {
   if (!Z.dogRound) {
     if (Z.reQ.length) { keep = Z.reQ[Z.reQ.length - 1]; kind = keep[0]; }
     else if (Z.bossQ > 0 && Z.toSpawn <= Z.bossAt) kind = 6;
-    else { const rem = Z.toSpawn - Z.bossQ; if (Z.mixN > 0 && Math.random() * rem < Z.mixN) { let k = Math.random() * Z.mixN; for (let i = 1; i < Z.mix.length && !kind; i++) { k -= Z.mix[i]; if (k < 0) kind = i; } if (!kind) kind = Z.mix.findIndex((x, i) => i && x > 0); if (kind < 0) kind = 0; } }
+    else { const rem = Z.toSpawn - Z.bossQ - Z.mistaCaes; /* QA onda 2: sem as vagas dos cães da rodada mista (um especial ficava com a última vaga de cão e a rodada acabava com um cão a menos) */ if (Z.mixN > 0 && rem > 0 && Math.random() * rem < Z.mixN) { let k = Math.random() * Z.mixN; for (let i = 1; i < Z.mix.length && !kind; i++) { k -= Z.mix[i]; if (k < 0) kind = i; } if (!kind) kind = Z.mix.findIndex((x, i) => i && x > 0); if (kind < 0) kind = 0; } }
   }
   const cao = !Z.dogRound && Z.mistaCaes > 0 && !keep && !kind && Math.random() * Math.max(1, Z.toSpawn - Z.bossQ) < Z.mistaCaes; // rodada mista do infinito: este nasce cão
   if (!cao) kind = campTipo(kind); // O3-D03: tipos da campanha e dos eventos (no clássico devolve o mesmo)
@@ -34459,12 +34478,13 @@ function sanePl(pl) {
 }
 function onMsg(m) { try { onMsgInner(m); } catch (e) { console.warn('mensagem inválida', m?.t, e); } }
 function onMsgInner(m) {
+  if (NET.esperaHost && m.t !== 'start') NET.esperaHost = 0; // QA onda 2: o host terminou de montar o mapa (ver CARGA_MAX)
   if (!m || typeof m !== 'object') return;
   if (MAPA_CLI && m.t !== 'zreset' && m.t !== 'bye') MAPA_CLI = null; // 6-g07: qualquer outra mensagem do host pode ter mexido no mapa
   switch (m.t) {
     case 'welcome': { C.myId = String(m.you); C.st = saneSt(m.st); NET.code = String(m.code || '').slice(0, 10); /* sala só com convite: código de 10 (com 8 o código e o link copiados no lobby não serviam) */ NET.hostKey = typeof m.hk === 'string' ? m.hk.slice(0, 16) : null;
       if (m.lobby) { LB.on = true; lobbyUI(); break; }
-      NET.lastHost = performance.now() + GRACE_MAPA; ZC.snapTs = 0; buildMap(C.st.map); enterGame(); break; } // V3: quem entra no meio monta o mapa com a mesma folga do 'start' (o 1.º sinal de vida do tick só vem depois de montar)
+      NET.lastHost = performance.now() + GRACE_MAPA; ZC.snapTs = 0; buildMap(C.st.map); enterGame(); sendToHost({ t: 'carregou' }); break; } // V3: quem entra no meio monta o mapa com a mesma folga do 'start' (o 1.º sinal de vida do tick só vem depois de montar)
     case 'room': if (typeof m.code === 'string' && /^([A-Z0-9]{5}|[A-Z0-9]{10})$/.test(m.code)) { NET.code = m.code; NET.hostKey = typeof m.hk === 'string' ? m.hk.slice(0, 16) : NET.hostKey; updateRoomInfo(); toast('A sala tem um código novo: ' + m.code, 5); } break;
     case 'match':
       dsIntroEnd(); dsMatchSnap(); $('#hud').classList.remove('ending'); /* QA: partida nova pela pausa: XP da tela de fim conta daqui e a abertura roda de novo */
@@ -34520,7 +34540,7 @@ function onMsgInner(m) {
     case 'zs': if (ZC.on) zOnSnap(m); break;
     case 'zdie': {
       ZC.gone.add(m.id);
-      if (m.by === C.myId) { stat('zk'); grantXP((m.hs ? 5 : 3) + (ZKIND[m.k]?.xp || 0)); zStreak(); if (m.w && isW(m.w)) wxpAdd(m.w, (m.hs ? 15 : 10) + (ZKIND[m.k]?.xp || 0) * 3); } // XP da arma (Armeiro) // especiais dão XP extra
+      if (m.by === C.myId) { if (m.w && isW(m.w)) wxpAdd(m.w, (m.hs ? 15 : 10) + (ZKIND[m.k]?.xp || 0) * 3); stat('zk'); grantXP((m.hs ? 5 : 3) + (ZKIND[m.k]?.xp || 0)); zStreak(); } /* QA onda 2: o XP da arma antes do stat/grantXP (que gravam o perfil): antes o do último abate só ia para o localStorage no abate seguinte e se perdia ao sair */ // XP da arma (Armeiro) // especiais dão XP extra
       if (Array.isArray(m.ex) && m.ex.length === 3) zBloatFx(m.ex);
       if (m.k === 6) { ZC.bo = 0; play('win'); centerMsg('CARNICEIRO DERROTADO', m.by ? 'abatido por ' + nameOf(m.by) : '', 3.5); }
       const zc = ZC.zs.get(m.id); if (!zc || zc.dead) break;
@@ -34630,13 +34650,13 @@ function onMsgInner(m) {
     }
     case 'lobby': m.st = saneSt(m.st); if (!Array.isArray(m.pl)) m.pl = []; for (const q of m.pl) { if (q && typeof q === 'object') { q.id = String(q.id); q.n = String(q.n ?? '').slice(0, 20); q.c = /^#[0-9a-f]{3,8}$/i.test(q.c) ? q.c : '#cccccc'; q.tm = q.tm === 't' || q.tm === 'ct' ? q.tm : ''; q.av = avtLimpa(q.av) || ''; q.rd = q.rd ? 1 : 0; } } LB.data = m; C.st = m.st; lobbyUI(); break;
     case 'tolobby': LB.on = true; LB.ready = false; toMenu(); lobbyUI(); break;
-    case 'start': NET.lastHost = performance.now() + GRACE_MAPA; LB.on = false; C.st = saneSt(m.st); ZC.snapTs = 0; buildMap(C.st.map); MAPA_CLI = curMapId; enterGame(); lobbyUI(); break; // 6-g07: MAPA_CLI
+    case 'start': NET.lastHost = performance.now() + GRACE_MAPA; NET.esperaHost = performance.now(); LB.on = false; C.st = saneSt(m.st); ZC.snapTs = 0; buildMap(C.st.map); MAPA_CLI = curMapId; enterGame(); lobbyUI(); sendToHost({ t: 'carregou' }); break; // 6-g07: MAPA_CLI
     case 'deny': toast(m.txt, 4); LB.on = false; lobbyUI(); $('#joinStatus').textContent = m.txt; setTimeout(() => leaveGame(String(m.txt || '')), 2500); break;
     case 'bboom': { const p = new V3(m.p[0], m.p[1] + .6, m.p[2]); boomFx(p); play('c4', p); for (let i = 0; i < 6; i++) puff(p.clone().add(new V3(rand(-3, 3), rand(0, 3), rand(-3, 3))), 0x555555, 4, 3); break; }
     case 'nade': { spawnNade(m.id, m.k, m.p, m.v); const rp = R.get(m.id); if (rp && isW(m.k)) { setRemoteGun(rp, m.k); rp.thT = now; } break; } // arremesso em 3ª pessoa
-    case 'msg': centerMsg(String(m.txt ?? '').slice(0, 80), String(m.sub ?? '').slice(0, 160), finN(m.dur) ? clamp(m.dur, 0, 30) : 3); if (typeof m.snd === 'string') play(m.snd); break;
+    case 'msg': centerMsg(String(m.txt ?? '').slice(0, 80), kDica(String(m.sub ?? '').slice(0, 160)), finN(m.dur) ? clamp(m.dur, 0, 30) : 3); if (typeof m.snd === 'string') play(m.snd); break;
     case 'err': toast(String(m.txt ?? '').slice(0, 160), 2); play('empty'); break;
-    case 'info': toast(String(m.txt ?? '').slice(0, 160), 3); break;
+    case 'info': toast(kDica(String(m.txt ?? '').slice(0, 160)), 3); break;
     case 'music': {
       musApply(String(m.url ?? '').slice(0, 400), +m.el || 0, !!m.paused);
       const o = { url: 'tocou uma música', play: 'continuou a música', pause: 'pausou a música', stop: 'parou a música' }[m.op];
@@ -34886,7 +34906,7 @@ function dsLoadEl(W0) {
   const id = W0?.map || C.st?.map || curMapId, M = MAPS[id] || curMap || {}, mode = W0?.mode || C.st?.mode || 'dm', hex = c => '#' + (c ?? 0x333333).toString(16).padStart(6, '0');
   const campo = !!M.campo || CAMPO.on || CAMPO.indo; /* cp2: o campo de tiro não é Mata-mata (nem tem placar): rótulo e dicas próprios */
   const tips = campo ? [`${kN('pick')} na estação de armas (atrás de você) troca a arma, os acessórios, o Pack-a-Punch e a skin.`, `${kN('reset')} zera as estatísticas do campo.`, 'Marque "Mostrar impactos" na estação para ver onde cada bala caiu.', 'Alvos imortais: segure o tiro e veja o DPS da arma.']
-    : [...(DS_TIPS[mode] || []), ...DS_TIPS.all], tip = campo ? tips[Math.floor(Math.random() * tips.length)] : kTxt(tips[Math.floor(Math.random() * tips.length)]).replace(/^Segure Tab\b/, 'Segure ' + kN('board')).replace(/\bcom Shift\b/, 'com ' + kN('walk')).replace(/^F compra\b/, kN('use') + ' compra').replace(/\bSegure E\b/g, 'Segure ' + kN('pick')); /* dicas com as teclas dos Controles */
+    : [...(DS_TIPS[mode] || []), ...DS_TIPS.all], tip = campo ? tips[Math.floor(Math.random() * tips.length)] : kDica(kTxt(tips[Math.floor(Math.random() * tips.length)])).replace(/^Segure Tab\b/, 'Segure ' + kN('board')).replace(/\bcom Shift\b/, 'com ' + kN('walk')).replace(/^F compra\b/, kN('use') + ' compra').replace(/\bSegure E\b/g, 'Segure ' + kN('pick')); /* dicas com as teclas dos Controles */
   el = document.createElement('div'); el.id = 'warmMsg'; el.className = 'dsload' + (mode === 'zombies' ? ' z' : '');
   el.style.setProperty('--sky', hex(M.skyTop ?? M.sky)); el.style.setProperty('--fog', hex(M.fogC ?? M.sky)); el.style.setProperty('--floor', hex(M.theme?.floor?.[1] ?? 0x4a4a44));
   el.innerHTML = `<div class="lart"><canvas></canvas></div><div class="lshade"></div>
@@ -35007,7 +35027,7 @@ function updateHud(dt) {
   { const r = (C.blindEnd || 0) - now, o = !me.alive || r <= 0 ? 0 : clamp(r / Math.min(1.6, (C.blindDur || 1) * .5), 0, 1); const fo = $('#flashov'); if (fo.style.opacity !== String(o)) fo.style.opacity = o; } // flash: branco total e depois some
   // centro
   if (now > centerT) {
-    if (C.phase === 'freeze') { const k = Math.ceil(C.timeLeft); if (k <= 3 && k !== DS.cdT && k > 0) { DS.cdT = k; play('uiTick'); } setHTML('center', `<div class="big">${k}</div><div class="small">Compre com B</div>`); dsClass($('#center'), 'center', 'cd'); }
+    if (C.phase === 'freeze') { const k = Math.ceil(C.timeLeft); if (k <= 3 && k !== DS.cdT && k > 0) { DS.cdT = k; play('uiTick'); } setHTML('center', `<div class="big">${k}</div><div class="small">Compre com ${esc(kN('buy'))}</div>`); dsClass($('#center'), 'center', 'cd'); }
     else { setHTML('center', ''); DS.cdT = 0; }
   } else hudCache.center = null;
   // vida e munição
@@ -35383,6 +35403,9 @@ function bindNome(code, curto) {
 }
 const kN = a => bindNome(BIND.cur[a]?.[0] || BIND.cur[a]?.[1], true); /* a tecla de uma ação para as dicas do HUD ("Segure F") */
 const kTxt = s => String(s).replace(/\bSegure F\b/g, 'Segure ' + kN('use')); /* textos prontos dos interativos ("Segure F — consertar") com a tecla do Usar */
+// QA onda 2: avisos do host e dicas com as teclas padrão ("segurando E", "F para comprar", "Compre com B") trocadas pelas dos Controles de quem lê
+const kDica = s => String(s).replace(/\b(Segure|segure|segura|segurando|Aperte|aperte) ([EF])\b/g, (_, v, k) => v + ' ' + kN(k === 'E' ? 'pick' : 'use')).replace(/\bF para\b/g, () => kN('use') + ' para').replace(/\bcom B\b/g, () => 'com ' + kN('buy'))
+  .replace(/^Z ou o botão do meio\b/, () => kN('mark')).replace(/^M abre\b/, () => kN('map') + ' abre').replace(/^Shift \+ W corre; C correndo\b/, () => `${kN('sprint')} + ${kN('fwd')} corre; ${kN('crouch')} correndo`);
 function lockKeys() { return [...new Set([...LOCK_KEYS, ...[...BIND.by.keys()].filter(c => !/^(Mouse|Wheel)/.test(c))])]; }
 bindLoad();
 try { navigator.keyboard?.getLayoutMap?.().then(m => { BIND.lay = m; }).catch(() => { }); } catch (e) { }
@@ -36007,7 +36030,7 @@ function toMenu() {
 }
 function lobbyStart() {
   mfClose(); const st = LB.getForm(); save('lastSt', st); if (st.mode === 'zombies' && !(DEBUG && window.__semSorteio)) st.seed = 1 + Math.floor(Math.random() * 2e9); /* zumbi-v2 (Etapa 7): semente da partida (lugares sorteados iguais em todos os PCs) */ S.st = C.st = st; S.lobby = false; LB.on = false; S.fromLobby = true;
-  for (const c of NET.conns.values()) c.grace = performance.now() + GRACE_MAPA; // cada um monta o mapa no seu PC: quem demora não cai
+  for (const c of NET.conns.values()) { c.grace = performance.now() + GRACE_MAPA; c.carga = performance.now(); } // cada um monta o mapa no seu PC: quem demora não cai
   broadcast({ t: 'start', st }, C.myId); // os outros montam o mapa antes do primeiro "spawn"
   buildMap(st.map); enterGame(); srvStartMatch(); lobbyUI();
 }
@@ -37542,7 +37565,7 @@ function ctEstacao(par) { /* armário de armas e terminal no fundo do galpão, d
   const luz = new THREE.Mesh(new THREE.BoxGeometry(3.2, .04, .06), new THREE.MeshBasicMaterial({ color: 0xfff2d0 })); luz.position.set(0, 2.2, -.22); g.add(luz);
   for (const y of [.5, 1.02, 1.54]) ctBx(g, 3.3, .05, .24, 0, y, -.27, mad);
   for (const [id, y] of [['awp', 1.9], ['ak47', 1.66], ['m4', 1.16], ['raygun', .66]]) { try { const m = gunModel(id, false); m.scale.setScalar(1.2); m.rotation.y = -Math.PI / 2; m.position.set(-.2, y, -.3); m.traverse(o => { if (o.isMesh) o.castShadow = true; }); g.add(m); } catch (e) { } }
-  const pl = ctLetreiro('ESTAÇÃO DE ARMAS', 'aperte E', { w: 3.4, h: .62, fundo: '#1d2026', cor: '#ffb020', cor2: '#e8e8e8', borda: '#ffb020', luz: 1 }); pl.position.set(0, 2.66, -.16); pl.rotation.y = Math.PI; g.add(pl);
+  const pl = ctLetreiro('ESTAÇÃO DE ARMAS', 'aperte ' + kN('pick'), { w: 3.4, h: .62, fundo: '#1d2026', cor: '#ffb020', cor2: '#e8e8e8', borda: '#ffb020', luz: 1 }); pl.position.set(0, 2.66, -.16); pl.rotation.y = Math.PI; g.add(pl);
   const t = new THREE.Group(); t.position.set(2.55, 0, -.6); g.add(t);
   ctBx(t, .7, 1.05, .55, 0, .52, 0, met); ctBx(t, .76, .06, .62, 0, 1.06, 0, esc); ctBx(t, .1, .3, .1, 0, 1.18, .12, esc);
   const tela = ctLetreiro('ARSENAL', 'CS · ZUMBI', { w: .66, h: .44, fundo: '#0e1a24', cor: '#7fd8ff', cor2: '#ffb020', borda: '#2a6a8a', luz: 1 });
@@ -38181,7 +38204,7 @@ setTimeout(() => { let q = Promise.resolve(); for (const k of Object.keys(FPM)) 
 requestAnimationFrame(frame);
 // ganchos de depuração (usados nos testes automáticos); só em desenvolvimento (DEBUG), nunca no site publicado
 if (DEBUG) queueMicrotask(() => { if (window.__T) Object.assign(window.__T, { DS, dsIntroStart, dsIntroEnd, dsEndScreen, dsMedal, dsLevelUp, dsMvp, warmMsg, centerMsg, feedAdd, showHitmarker, toast }); }); /* DS */
-if (DEBUG) window.__T = { get NOW() { return now; }, FPA, attOn, vxExport, vxbExport, VXB, VX, VXZ, vxzArma, vxzAlvos, vxzNucleo, vxzHash, VMC, THREE, FPW, fpw, akAnim, akPassada, showPause, attPartsProc, skinSwatch, MARKS, startFire, startSmoke, startDecoy, nades, losClear, srvHE, V3, srvEndRound, srvStartRound, srvKill, setTeam, srvTarget, botBuy, addMark, sendMark, srvState, decoys, openBuy, flashBang, spawnNade, srvDamage, srvHandle, fires, smokes, startHost, S, C, me, G, R, NET, W, MAPS, COL: () => COL, onMsg, srvOnData, srvDrop, LB, PROF, sendToHost, buildMap, navPath, trace, camera, shoot, equip, knifeAttack, throwNade, srvBuy, srvStartMatch, broadcast,
+if (DEBUG) window.__T = { get NOW() { return now; }, FPA, attOn, vxExport, vxbExport, VXB, VX, VXZ, vxzArma, vxzAlvos, vxzNucleo, vxzHash, VMC, THREE, FPW, fpw, akAnim, akPassada, showPause, attPartsProc, skinSwatch, MARKS, startFire, startSmoke, startDecoy, nades, losClear, srvHE, V3, srvEndRound, srvStartRound, srvKill, setTeam, srvTarget, botBuy, addMark, sendMark, srvState, decoys, openBuy, flashBang, spawnNade, srvDamage, srvHandle, fires, smokes, startHost, S, C, me, G, R, NET, W, MAPS, COL: () => COL, get NAV() { return NAV; }, nearestNode, segClear, footFree, onMsg, srvOnData, srvDrop, LB, PROF, sendToHost, buildMap, navPath, trace, camera, shoot, equip, knifeAttack, throwNade, srvBuy, srvStartMatch, broadcast,
   CFG, applyQuality, renderer, Z, ZC, get ZD() { return ZD; }, FF, startReload, vmCam, vmRoot, thQ, THC, thPump, grantAllSkins, PROF, openBuy, closeBuy, KG, HAND3D, KANIM, ARMS, GRIP, FRAME, FPK, FPW, FPC, FPM, FPV, FPKNIFE, gunModel, get vmGun() { return vmGun; }, srvZUse, srvZHold, zHit, zStartRound, zSpawnOne, zCount, zHp, zHurt, zCands, keys, zUse, zInteract, spawnNade, zKill, zDrop, zEndRound,
   sim(sec, dt = 1 / 60) { window.__simLock = true; if (window.__simNow) now = window.__simNow; for (let t = 0; t < sec; t += dt) { now += dt; tick(dt); } window.__simNow = now; } };
 if (DEBUG) Object.assign(window.__T, { remoteGunTpl, RGUN, VX2, VX3L, zBoxShow, arma3, setRemoteGun, getRemote, AR, arsenalUI, ATT, ARVX, arVox, arSnap, arModel: () => ARV, BIND, BIND_A, bindPoe, bindTira, bindPadrao, bindConflito, bindLoad, bHeld, kN, inputDown, inputUp, ctlUI, lostConnection, sairSala, MSQ, NET_: () => NET }); // testes (pendências de proporção, 3ª pessoa e Arsenal)

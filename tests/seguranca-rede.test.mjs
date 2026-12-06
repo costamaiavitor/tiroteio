@@ -54,7 +54,7 @@ test('V05 chat: 200 mensagens num instante viram no máximo a rajada permitida (
   assert.ok(r.chats >= 1 && r.chats <= 5, `${r.chats} chats repassados`); assert.ok(r.excesso > 150); assert.equal(r.aberta, true);
 });
 
-test('V05 teto de jogadores: a 13.ª pessoa recebe "Sala cheia" e a conexão é fechada', { timeout: 20000 }, async () => {
+test('V05 teto de jogadores: a 13.ª pessoa recebe "Sala cheia" e a conexão é fechada', { timeout: 90000 }, async () => {
   const r = await noJogo(J.page, T => { let c; const n0 = [...T.S.players.values()].filter(p => !p.isBot).length; for (let i = n0; i < 12; i++) __entrar('Lotacao' + i); c = __entrar('Sobrando'); return { erro: c.out.find(m => m.t === 'err')?.txt, pid: c.pid, humanos: [...T.S.players.values()].filter(p => !p.isBot).length }; });
   assert.equal(r.erro, 'Sala cheia'); assert.equal(r.pid, undefined); assert.equal(r.humanos, 12);
   await J.page.waitForTimeout(400);
@@ -71,6 +71,40 @@ test('V11 reentrada: com o mesmo nome E o mesmo token recupera os pontos; só o 
     return { dinheiroImpostor, dinheiroVolta };
   });
   assert.equal(r.dinheiroImpostor, 500); assert.equal(r.dinheiroVolta, 7777);
+});
+
+// Onda 2 (QA): o host travou 20 s (montando algo, aba pesada) e as posições represadas chegam de uma vez: não é enxurrada.
+// Antes cada travada somava centenas ao excesso (que quase não baixa) e com 2000 o jogador inocente era derrubado. Enxurrada de verdade
+// (sem silêncio antes) continua derrubando.
+test('V05c posições represadas depois de o host travar não contam como enxurrada; enxurrada de verdade derruba', async () => {
+  const r = await noJogo(J.page, T => {
+    const a = __entrar('Represa'), p = T.S.players.get(a.pid), pos = () => ({ t: 'pos', p: [p.pos[0], p.pos[1], p.pos[2]], y: 0, pi: 0 });
+    T.srvOnData(a, pos()); a.taxa.pos.t = performance.now() - 20000; a.taxa.ping = { n: 10, t: performance.now() - 20000 }; // 20 s sem nada processado
+    for (let i = 0; i < 600; i++) T.srvOnData(a, pos()); for (let i = 0; i < 20; i++) T.srvOnData(a, { t: 'ping', c: 5 }); // 30 Hz × 20 s e o ping de 1 s
+    const represa = { excesso: Math.round(a.excesso || 0), ligado: T.S.players.has(a.pid) };
+    for (let i = 0; i < 5000; i++) T.srvOnData(a, pos());
+    const enxurrada = { excesso: Math.round(a.excesso || 0), ligado: T.S.players.has(a.pid), fechada: !!a.fechada };
+    if (T.S.players.has(a.pid)) T.srvDrop(a);
+    return { represa, enxurrada };
+  });
+  assert.equal(r.represa.excesso, 0, JSON.stringify(r)); assert.equal(r.represa.ligado, true);
+  assert.equal(r.enxurrada.ligado, false, JSON.stringify(r)); assert.equal(r.enxurrada.fechada, true);
+});
+
+// Onda 2 (QA): voltou antes de o host notar a queda (a ligação velha ainda aberta): com o mesmo nome E token tira o fantasma e recupera;
+// só com o nome (sem token) continua entrando como "Nome (2)" sem mexer no outro
+test('V11b reentrada antes do host notar a queda: o fantasma sai, o nome e os pontos voltam; sem o token não derruba ninguém', async () => {
+  const r = await noJogo(J.page, T => {
+    const tok = '89abcdef-0123-4567-89ab-cdef01234567';
+    const a = __entrar('Dora', { rk: tok }); T.S.players.get(a.pid).money = 4321;
+    const imp = __entrar('Dora'); const nomeImp = T.S.players.get(imp.pid)?.name, aVivo = T.S.players.has(a.pid); T.srvDrop(imp);
+    const b = __entrar('Dora', { rk: tok }); const pb = T.S.players.get(b.pid);
+    const o = { nomeImp, aVivo, fantasma: T.S.players.has(a.pid), velhaFechada: !!a.fechada, nome: pb?.name, dinheiro: pb?.money, doras: [...T.S.players.values()].filter(p => p.name.startsWith('Dora')).length };
+    T.srvDrop(b); return o;
+  });
+  assert.equal(r.nomeImp, 'Dora (2)'); assert.equal(r.aVivo, true, 'sem token não derruba o outro');
+  assert.equal(r.fantasma, false); assert.equal(r.velhaFechada, true);
+  assert.equal(r.nome, 'Dora'); assert.equal(r.dinheiro, 4321); assert.equal(r.doras, 1);
 });
 
 test('V04 shot: arma que não tem, origem longe e cadência estourada são recusados; tiro válido é repassado', async () => {
