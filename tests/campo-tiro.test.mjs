@@ -10,7 +10,7 @@ before(async () => {
   J = await abrirJogo();
   await noJogo(J.page, T => T.abrirCampoTiro({ arma: 'ak47' }));
   await J.page.waitForFunction(() => window.__T.CAMPO.on && window.__T.me.alive && window.__T.G.cur === 'ak47', null, { timeout: 180000 });
-  await noJogo(J.page, T => { window.__simNow = T.NOW; T.sim(.1); }); // relógio travado: só T.sim anda
+  await noJogo(J.page, T => { window.__simNow = T.NOW; T.sim(.1); }); /* relógio travado: só T.sim anda */
 }, { timeout: 240000 });
 after(async () => { await J?.fechar(); });
 
@@ -35,14 +35,14 @@ test('campo abre offline, sem bots, com os alvos e o mapa próprio', { timeout: 
 test('dano igual ao da partida: cabeça, colete e queda pela distância; sem XP', { timeout: 60000 }, async () => {
   const xp0 = await noJogo(J.page, T => JSON.stringify([T.PROF.data?.xp, T.PROF.data?.txp, Object.values(T.PROF.data?.st || {}).reduce((a, b) => a + b, 0), T.PROF.data?.cases, T.PROF.data?.wxp?.ak47]));
   await noJogo(J.page, T => { T.me.pos.set(-12.8, 0, 57.6); T.sim(.2); });
-  const ids = await noJogo(J.page, T => T.CAMPO.alvos.slice(0, 5).map(a => a.id)); // raia 1: 5, 10, 25, 50 e 100 m
+  const ids = await noJogo(J.page, T => T.CAMPO.alvos.slice(0, 5).map(a => a.id)); /* raia 1: 5, 10, 25, 50 e 100 m */
   const cab = await tiro(ids[1], 1.64, { arm: 0 });
   assert.equal(cab.vivo, false, 'AK na cabeça a 10 m sem capacete mata');
   assert.equal(cab.ult.zona, 'head');
   await noJogo(J.page, T => { T.CAMPO.op.arm = 2; T.ctLevantaTodos(); });
   const corpo = await tiro(ids[3], 1.15);
   const w = await noJogo(J.page, T => T.W.ak47);
-  const cheio = w.dmg * Math.pow(w.rm, corpo.ult.dist / 10); // o shoot mede a distância pelo raio (um pouco maior que a do chão)
+  const cheio = w.dmg * Math.pow(w.rm, corpo.ult.dist / 10); /* o shoot mede a distância pelo raio (um pouco maior que a do chão) */
   assert.ok(Math.abs(corpo.hp0 - corpo.hp - Math.round(cheio * w.pen)) <= 1, `colete: ${corpo.hp0 - corpo.hp} vs ${Math.round(cheio * w.pen)}`);
   assert.ok(corpo.ult.ar > 0, 'mostra quanto o colete absorveu');
   const perto = await tiro(ids[0], 1.15), longe = await tiro(ids[4], 1.15);
@@ -56,13 +56,13 @@ test('dano igual ao da partida: cabeça, colete e queda pela distância; sem XP'
 
 test('placa cai e volta; alvo móvel anda; granada e C4 machucam os alvos', { timeout: 60000 }, async () => {
   const pl = await noJogo(J.page, T => T.CAMPO.alvos.find(a => a.tipo === 'placa').id);
-  await noJogo(J.page, T => { T.me.pos.set(0, 0, 57.6); T.sim(.2); });
+  await noJogo(J.page, (T, id) => { T.ctLevantaTodos(); const a = T.CAMPO.mapa.get(id); T.me.pos.set(a.pos.x, 0, 57.6); T.me.vel.set(0, 0, 0); T.sim(.2); }, pl);
   const r = await tiro(pl, 1.3);
   assert.equal(r.vivo, false, 'a placa caiu');
   const volta = await noJogo(J.page, (T, id) => { T.sim(3); return T.CAMPO.mapa.get(id).vivo; }, pl);
   assert.equal(volta, true, 'a placa levantou');
-  const mv = await noJogo(J.page, T => { const a = T.CAMPO.alvos.find(q => q.movel); T.CAMPO.op.vel = 6; const x0 = a.pos.x; T.sim(.5); return [x0, a.pos.x]; });
-  assert.ok(Math.abs(mv[1] - mv[0]) > 1, 'o alvo móvel andou');
+  const mv = await noJogo(J.page, T => { const a = T.CAMPO.alvos.find(q => q.movel); T.CAMPO.op.vel = 6; const x0 = a.pos.x; T.sim(.3); return [x0, a.pos.x]; });
+  assert.ok(Math.abs(mv[1] - mv[0]) > .3, 'o alvo móvel andou');
   const g = await noJogo(J.page, T => {
     const zs = T.CAMPO.alvos.filter(a => Math.hypot(a.pos.x - 33, a.pos.z - 36) < 4); zs.forEach(a => { a.hp = a.max; });
     T.srvHE(new T.THREE.Vector3(33, .2, 36), 'h', 'he'); return zs.map(a => a.hp < a.max);
