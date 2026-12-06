@@ -6,17 +6,58 @@
      conexões só com o pareamento do PeerJS e o Firebase; um script injetado não consegue falar com outro servidor. 'unsafe-inline' é
      necessário pelos scripts inline (importmap e o módulo do jogo); jsdelivr/unpkg só são usados quando o arquivo é aberto do disco (file://).
      Ao ligar o App Check, acrescentar www.google.com e firebaseappcheck.googleapis.com. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com https://cdn.jsdelivr.net https://unpkg.com; worker-src blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob: https:; connect-src 'self' blob: https://www.gstatic.com https://cdn.jsdelivr.net https://0.peerjs.com wss://0.peerjs.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com wss://firestore.googleapis.com https://www.googleapis.com https://tiroteio-237ee.firebaseapp.com; frame-src https://tiroteio-237ee.firebaseapp.com https://accounts.google.com https://www.youtube-nocookie.com https://open.spotify.com">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com https://cdn.jsdelivr.net https://unpkg.com; worker-src blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob: https:; connect-src 'self' blob: https://www.gstatic.com https://cdn.jsdelivr.net https://0.peerjs.com wss://0.peerjs.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com wss://firestore.googleapis.com https://www.googleapis.com https://tiroteio-237ee.firebaseapp.com; frame-src https://tiroteio-237ee.firebaseapp.com https://accounts.google.com https://www.youtube-nocookie.com https://open.spotify.com">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Dan Gun</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='40' fill='none' stroke='%23ffb020' stroke-width='10'/><circle cx='50' cy='50' r='8' fill='%23ffb020'/></svg>">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Teko:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="icon" type="image/svg+xml" href="assets/brand/emblema.svg">
+<link rel="preload" href="assets/fonts/teko-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/rajdhani-600.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-:root{--acc:#ffb020;--bg:rgba(12,14,19,.88);--line:rgba(255,255,255,.12);--red:#ff4b4b}
+/* ===== DS: tokens ===== (sistema visual do Dan Gun: menu, HUD e telas de carga/abertura/fim usam estas variáveis) */
+@font-face{font-family:Teko;font-style:normal;font-weight:300 700;font-display:swap;src:url(assets/fonts/teko-var.woff2) format('woff2')}
+@font-face{font-family:Rajdhani;font-style:normal;font-weight:500;font-display:swap;src:url(assets/fonts/rajdhani-500.woff2) format('woff2')}
+@font-face{font-family:Rajdhani;font-style:normal;font-weight:600;font-display:swap;src:url(assets/fonts/rajdhani-600.woff2) format('woff2')}
+@font-face{font-family:Rajdhani;font-style:normal;font-weight:700;font-display:swap;src:url(assets/fonts/rajdhani-700.woff2) format('woff2')}
+:root{
+  /* marca */
+  --ds-acc:#ffb020;--ds-acc-hi:#ffcb5c;--ds-acc-lo:#b87500;--ds-acc-ink:#1a1200;--ds-acc-a:rgba(255,176,32,.16);
+  /* superfícies (escuro militar) e linhas */
+  --ds-bg0:#07080a;--ds-bg1:#0e1013;--ds-bg2:#15181c;--ds-bg3:#1e2227;
+  --ds-glass:rgba(10,12,15,.72);--ds-glass-hi:rgba(18,21,25,.88);--ds-scrim:rgba(4,5,7,.82);
+  --ds-line:rgba(255,255,255,.1);--ds-line-hi:rgba(255,255,255,.22);
+  /* texto */
+  --ds-tx:#eef0f2;--ds-tx2:#b4bbc3;--ds-tx3:#7d8690;--ds-tx-dim:#565e68;
+  /* estados */
+  --ds-ok:#5fd16b;--ds-warn:#ffcf3a;--ds-bad:#ff4545;--ds-bad-hi:#ff6a5a;--ds-info:#4fb6e6;--ds-money:#7dff9d;
+  --ds-hp:#f2f4f5;--ds-hp-low:#ff4545;--ds-armor:#5fb4ff;--ds-hs:#ff4545;--ds-kill:#ff3b30;
+  /* times */
+  --ds-t:#e0a030;--ds-ct:#4a90e2;--ds-ally:#4fd1ff;--ds-enemy:#ff5048;
+  /* raridades (skins e caixas) */
+  --ds-r0:#b0c3d9;--ds-r1:#4b69ff;--ds-r2:#8847ff;--ds-r3:#d32ce6;--ds-r4:#ffae39;
+  /* Zumbis */
+  --ds-z:#c8141a;--ds-z-hi:#ff3a2a;--ds-z-ink:#2a0405;--ds-z-gold:#ffd36a;--ds-z-pap:#c9a0ff;--ds-z-pw:#9dff9d;
+  /* tipografia: display condensada (Teko) + UI legível (Rajdhani), as duas servidas do próprio site; fallbacks largos */
+  --ds-f-display:Teko,'Oswald','Bahnschrift SemiCondensed','Arial Narrow',sans-serif;
+  --ds-f-ui:Rajdhani,'Bahnschrift','Segoe UI',Roboto,Arial,sans-serif;
+  --ds-fs-xs:12px;--ds-fs-s:14px;--ds-fs-m:16px;--ds-fs-l:20px;--ds-fs-xl:28px;--ds-fs-2xl:40px;--ds-fs-3xl:64px;
+  --ds-ls-cap:.14em;--ds-ls-wide:.28em;
+  /* espaço, cantos, sombras */
+  --ds-s1:4px;--ds-s2:8px;--ds-s3:12px;--ds-s4:16px;--ds-s5:24px;--ds-s6:32px;--ds-s7:48px;
+  --ds-r-xs:2px;--ds-r-s:4px;--ds-r-m:8px;--ds-chamfer:10px;
+  --ds-sh-1:0 2px 8px rgba(0,0,0,.35);--ds-sh-2:0 10px 30px rgba(0,0,0,.45);--ds-sh-txt:0 1px 2px rgba(0,0,0,.9),0 0 6px rgba(0,0,0,.45);
+  --ds-glow:0 0 18px rgba(255,176,32,.35);
+  /* movimento */
+  --ds-t-fast:.12s;--ds-t-med:.24s;--ds-t-slow:.5s;--ds-t-xslow:.9s;
+  --ds-ease-out:cubic-bezier(.16,1,.3,1);--ds-ease-in:cubic-bezier(.7,0,.84,0);--ds-ease-io:cubic-bezier(.65,0,.35,1);--ds-ease-pop:cubic-bezier(.34,1.56,.64,1);
+  /* HUD: unidade que acompanha a altura da tela (12,5 px em 768, 16 em 1080, 21 em 1440) */
+  --hu:clamp(12.5px,1.48vh,22px);
+  /* nomes antigos (o resto do CSS ainda usa): apontam para os tokens */
+  --acc:var(--ds-acc);--bg:rgba(12,14,19,.88);--line:var(--ds-line);--red:var(--ds-bad)}
+@media (prefers-reduced-motion:reduce){:root{--ds-t-fast:0s;--ds-t-med:0s;--ds-t-slow:.01s;--ds-t-xslow:.01s}}
+/* ===== DS: tokens fim ===== */
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#eee;font-family:Rajdhani,"Segoe UI",Roboto,Arial,sans-serif;user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#eee;font-family:var(--ds-f-ui);user-select:none;-webkit-font-smoothing:antialiased}
 canvas#game{display:block;position:fixed;inset:0;width:100%;height:100%}
 .hidden{display:none!important}
 button{font:inherit;font-weight:700;cursor:pointer;border:1px solid var(--line);background:#2a2f3a;color:#eee;border-radius:6px;padding:8px 14px;letter-spacing:.5px}
@@ -748,6 +789,10 @@ summary{cursor:pointer;color:#fff;font-weight:700}
 </script>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="dsEmb" viewBox="0 0 64 64"><path d="M13 3H51L61 13V40L32 61L3 40V13Z" fill="#14171c"/><path d="M13 3H51L61 13V40L32 61L3 40V13Z" fill="none" stroke="#ffb020" stroke-width="4" stroke-linejoin="round"/><path d="M14 9H50L55 14V19H9V14Z" fill="#ffb020"/><circle cx="32" cy="35" r="12" fill="none" stroke="#fff" stroke-width="3.6" stroke-dasharray="12.85 6" stroke-dashoffset="15.85"/><path d="M32 19V26M32 44V51M16 35H23M41 35H48" stroke="#fff" stroke-width="3.6" stroke-linecap="square"/><path d="M32 31.2L35.8 35L32 38.8L28.2 35Z" fill="#ffb020"/></symbol>
+<symbol id="dsWord" viewBox="-4 0 214 40"><g transform="skewX(-10) translate(7 0)" fill-rule="evenodd"><path style="fill:var(--ds-wm-a,#fff)" d="M0 0H20L28 8V32L20 40H0ZM8 8V32H17L20 29V11L17 8Z M33 40V10L43 0H51L61 10V40H53V29H41V40ZM41 21H53V13L48 8H46L41 13Z M66 40V0H74L86 21V0H94V40H86L74 19V40Z"/><path style="fill:var(--ds-wm-b,#ffb020)" d="M118 0H136V8H120L116 12V28L120 32H128V27H123V20H136V33L129 40H118L108 30V10Z M141 0H149V29L152 32H158L161 29V0H169V33L162 40H148L141 33Z M174 40V0H182L194 21V0H202V40H194L182 19V40Z"/></g></symbol>
+</defs></svg>
 <canvas id="game"></canvas>
 <div id="vignette"></div>
 
@@ -809,7 +854,7 @@ summary{cursor:pointer;color:#fff;font-weight:700}
 <div id="menu" class="overlay" data-tab="play">
   <div class="mshell">
     <header class="mtop">
-      <div class="mlogo">DAN <i>GUN</i></div>
+      <div class="mlogo ds-brand" aria-label="Dan Gun"><svg class="em" viewBox="0 0 64 64"><use href="#dsEmb"/></svg><svg class="wm" viewBox="-4 0 214 40"><use href="#dsWord"/></svg></div>
       <nav class="tabs"><button data-tab="play" class="on">Jogar</button><button data-tab="arsenal">Arsenal</button><button data-tab="char">Personagem<i class="nv" id="nvChar"></i></button><button data-tab="friends">Amigos<i class="nv" id="nvFr"></i></button><button data-tab="cases">Caixas<i class="nv" id="nvCx"></i></button><button data-tab="cfg">Configurações</button><button data-tab="keys">Controles</button></nav>
       <div class="mright">
         <div class="mcur" title="Caixas para abrir (aba Caixas)"><svg viewBox="0 0 24 24"><path d="M3 7.5l9-4 9 4v9.5l-9 4-9-4zM3 7.5l9 4 9-4M12 11.5v9.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg><b id="mCxN">0</b></div>
