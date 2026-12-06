@@ -34631,9 +34631,9 @@ function onMsgInner(m) {
     case 'deny': toast(m.txt, 4); LB.on = false; lobbyUI(); $('#joinStatus').textContent = m.txt; setTimeout(() => leaveGame(String(m.txt || '')), 2500); break;
     case 'bboom': { const p = new V3(m.p[0], m.p[1] + .6, m.p[2]); boomFx(p); play('c4', p); for (let i = 0; i < 6; i++) puff(p.clone().add(new V3(rand(-3, 3), rand(0, 3), rand(-3, 3))), 0x555555, 4, 3); break; }
     case 'nade': { spawnNade(m.id, m.k, m.p, m.v); const rp = R.get(m.id); if (rp && isW(m.k)) { setRemoteGun(rp, m.k); rp.thT = now; } break; } // arremesso em 3ª pessoa
-    case 'msg': centerMsg(String(m.txt ?? '').slice(0, 80), String(m.sub ?? '').slice(0, 160), finN(m.dur) ? clamp(m.dur, 0, 30) : 3); if (typeof m.snd === 'string') play(m.snd); break;
+    case 'msg': centerMsg(String(m.txt ?? '').slice(0, 80), kDica(String(m.sub ?? '').slice(0, 160)), finN(m.dur) ? clamp(m.dur, 0, 30) : 3); if (typeof m.snd === 'string') play(m.snd); break;
     case 'err': toast(String(m.txt ?? '').slice(0, 160), 2); play('empty'); break;
-    case 'info': toast(String(m.txt ?? '').slice(0, 160), 3); break;
+    case 'info': toast(kDica(String(m.txt ?? '').slice(0, 160)), 3); break;
     case 'music': {
       musApply(String(m.url ?? '').slice(0, 400), +m.el || 0, !!m.paused);
       const o = { url: 'tocou uma música', play: 'continuou a música', pause: 'pausou a música', stop: 'parou a música' }[m.op];
@@ -34881,7 +34881,7 @@ const DS_TIPS = {
 function dsLoadEl(W0) {
   let el = document.getElementById('warmMsg'); if (el) return el;
   const id = W0?.map || C.st?.map || curMapId, M = MAPS[id] || curMap || {}, mode = W0?.mode || C.st?.mode || 'dm', hex = c => '#' + (c ?? 0x333333).toString(16).padStart(6, '0');
-  const tips = [...(DS_TIPS[mode] || []), ...DS_TIPS.all], tip = kTxt(tips[Math.floor(Math.random() * tips.length)]).replace(/^Segure Tab\b/, 'Segure ' + kN('board')).replace(/\bcom Shift\b/, 'com ' + kN('walk')).replace(/^F compra\b/, kN('use') + ' compra').replace(/\bSegure E\b/g, 'Segure ' + kN('pick')); /* dicas com as teclas dos Controles */
+  const tips = [...(DS_TIPS[mode] || []), ...DS_TIPS.all], tip = kDica(kTxt(tips[Math.floor(Math.random() * tips.length)])).replace(/^Segure Tab\b/, 'Segure ' + kN('board')).replace(/\bcom Shift\b/, 'com ' + kN('walk')).replace(/^F compra\b/, kN('use') + ' compra').replace(/\bSegure E\b/g, 'Segure ' + kN('pick')); /* dicas com as teclas dos Controles */
   el = document.createElement('div'); el.id = 'warmMsg'; el.className = 'dsload' + (mode === 'zombies' ? ' z' : '');
   el.style.setProperty('--sky', hex(M.skyTop ?? M.sky)); el.style.setProperty('--fog', hex(M.fogC ?? M.sky)); el.style.setProperty('--floor', hex(M.theme?.floor?.[1] ?? 0x4a4a44));
   el.innerHTML = `<div class="lart"><canvas></canvas></div><div class="lshade"></div>
@@ -35002,7 +35002,7 @@ function updateHud(dt) {
   { const r = (C.blindEnd || 0) - now, o = !me.alive || r <= 0 ? 0 : clamp(r / Math.min(1.6, (C.blindDur || 1) * .5), 0, 1); const fo = $('#flashov'); if (fo.style.opacity !== String(o)) fo.style.opacity = o; } // flash: branco total e depois some
   // centro
   if (now > centerT) {
-    if (C.phase === 'freeze') { const k = Math.ceil(C.timeLeft); if (k <= 3 && k !== DS.cdT && k > 0) { DS.cdT = k; play('uiTick'); } setHTML('center', `<div class="big">${k}</div><div class="small">Compre com B</div>`); dsClass($('#center'), 'center', 'cd'); }
+    if (C.phase === 'freeze') { const k = Math.ceil(C.timeLeft); if (k <= 3 && k !== DS.cdT && k > 0) { DS.cdT = k; play('uiTick'); } setHTML('center', `<div class="big">${k}</div><div class="small">Compre com ${esc(kN('buy'))}</div>`); dsClass($('#center'), 'center', 'cd'); }
     else { setHTML('center', ''); DS.cdT = 0; }
   } else hudCache.center = null;
   // vida e munição
@@ -35378,6 +35378,9 @@ function bindNome(code, curto) {
 }
 const kN = a => bindNome(BIND.cur[a]?.[0] || BIND.cur[a]?.[1], true); /* a tecla de uma ação para as dicas do HUD ("Segure F") */
 const kTxt = s => String(s).replace(/\bSegure F\b/g, 'Segure ' + kN('use')); /* textos prontos dos interativos ("Segure F — consertar") com a tecla do Usar */
+// QA onda 2: avisos do host e dicas com as teclas padrão ("segurando E", "F para comprar", "Compre com B") trocadas pelas dos Controles de quem lê
+const kDica = s => String(s).replace(/\b(Segure|segure|segura|segurando|Aperte|aperte) ([EF])\b/g, (_, v, k) => v + ' ' + kN(k === 'E' ? 'pick' : 'use')).replace(/\bF para\b/g, () => kN('use') + ' para').replace(/\bcom B\b/g, () => 'com ' + kN('buy'))
+  .replace(/^Z ou o botão do meio\b/, () => kN('mark')).replace(/^M abre\b/, () => kN('map') + ' abre').replace(/^Shift \+ W corre; C correndo\b/, () => `${kN('sprint')} + ${kN('fwd')} corre; ${kN('crouch')} correndo`);
 function lockKeys() { return [...new Set([...LOCK_KEYS, ...[...BIND.by.keys()].filter(c => !/^(Mouse|Wheel)/.test(c))])]; }
 bindLoad();
 try { navigator.keyboard?.getLayoutMap?.().then(m => { BIND.lay = m; }).catch(() => { }); } catch (e) { }
@@ -37523,7 +37526,7 @@ function ctEstacao(par) { /* armário de armas e terminal no fundo do galpão, d
   const luz = new THREE.Mesh(new THREE.BoxGeometry(3.2, .04, .06), new THREE.MeshBasicMaterial({ color: 0xfff2d0 })); luz.position.set(0, 2.2, -.22); g.add(luz);
   for (const y of [.5, 1.02, 1.54]) ctBx(g, 3.3, .05, .24, 0, y, -.27, mad);
   for (const [id, y] of [['awp', 1.9], ['ak47', 1.66], ['m4', 1.16], ['raygun', .66]]) { try { const m = gunModel(id, false); m.scale.setScalar(1.2); m.rotation.y = -Math.PI / 2; m.position.set(-.2, y, -.3); m.traverse(o => { if (o.isMesh) o.castShadow = true; }); g.add(m); } catch (e) { } }
-  const pl = ctLetreiro('ESTAÇÃO DE ARMAS', 'aperte E', { w: 3.4, h: .62, fundo: '#1d2026', cor: '#ffb020', cor2: '#e8e8e8', borda: '#ffb020', luz: 1 }); pl.position.set(0, 2.66, -.16); pl.rotation.y = Math.PI; g.add(pl);
+  const pl = ctLetreiro('ESTAÇÃO DE ARMAS', 'aperte ' + kN('pick'), { w: 3.4, h: .62, fundo: '#1d2026', cor: '#ffb020', cor2: '#e8e8e8', borda: '#ffb020', luz: 1 }); pl.position.set(0, 2.66, -.16); pl.rotation.y = Math.PI; g.add(pl);
   const t = new THREE.Group(); t.position.set(2.55, 0, -.6); g.add(t);
   ctBx(t, .7, 1.05, .55, 0, .52, 0, met); ctBx(t, .76, .06, .62, 0, 1.06, 0, esc); ctBx(t, .1, .3, .1, 0, 1.18, .12, esc);
   const tela = ctLetreiro('ARSENAL', 'CS · ZUMBI', { w: .66, h: .44, fundo: '#0e1a24', cor: '#7fd8ff', cor2: '#ffb020', borda: '#2a6a8a', luz: 1 });
