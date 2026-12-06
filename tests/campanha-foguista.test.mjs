@@ -72,6 +72,7 @@ test('IV -> C2 pelo intervalo: na rodada seguinte, os comuns da curva (fração 
     // chega até o jogador (parado, invulnerável): nenhum ataque nesse meio tempo
     T.CAMP_CH.prox = 1e12; T.FGSRV.apT = 1e12; let dmin = 1e9; for (let k = 0; k < 300; k++) { T.sim(.1); dmin = Math.min(dmin, Math.hypot(P.x - p.pos[0], P.z - p.pos[2])); if (dmin < 2) break; }
     o.dmin = dmin; o.vivo = T.Z.zs.has(z.id);
+    o.dbg = { nasc: o.d, fim: [+P.x.toFixed(2), +P.z.toFixed(2)], jog: [+p.pos[0].toFixed(2), +p.pos[2].toFixed(2)], st: z.st, mapa: T.curMapId ?? null, ex: [T.ffCell(P.x, P.z), T.FF.dist[T.ffCell(P.x, P.z)]] };
     return o;
   });
   assert.deepEqual(r.seq, ['III', 'break:IV', 'IV', 'break:C2'], JSON.stringify(r)); assert.equal(r.obj, 'ativo'); assert.equal(r.ch0, false, 'no intervalo ainda não');
@@ -80,7 +81,7 @@ test('IV -> C2 pelo intervalo: na rodada seguinte, os comuns da curva (fração 
   assert.ok(r.chao, 'nasce em chão andável de sala aberta, com caminho'); assert.ok(r.d < 20, `perto dos jogadores (${r.d})`);
   assert.equal(r.hp, r.esp, 'vida = zHp(rodada atual)·(base + porJog·1)'); assert.deepEqual(r.cli, [15, 1, true]); assert.equal(r.bar, 'O FOGUISTA · FASE 1'); assert.ok(r.barVis, 'barra à vista');
   assert.ok(r.modelo, 'modelo do Foguista (tanque nas costas)'); assert.equal(r.bo, 1);
-  assert.ok(r.vivo && r.dmin < 3.5, `chega até o jogador, ao alcance do golpe (${r.dmin})`); // grande (1,6): para a ~3 m para bater
+  assert.ok(r.vivo && r.dmin < 3.5, `chega até o jogador, ao alcance do golpe (${r.dmin}) ${JSON.stringify(r.dbg)}`); // grande (1,6): para a ~3 m para bater
   assert.deepEqual(J.erros, []);
 });
 

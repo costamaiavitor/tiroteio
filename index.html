@@ -28999,7 +28999,7 @@ function zChase(z, dt) {
   if (has) {
     const dx = gx - P.x, dz = gz - P.z; dist = hyp(dx, dz);
     if (now >= z.losT) { z.losT = now + .35 + Math.random() * .1; const gy = Z.lure ? 0 : tgt.pos[1]; z.los = dist < 14 && segClearH(P.x, P.z, gx, gz, Math.max(P.y + STEP, gy + .05), Math.min(P.y, gy)); }
-    if (z.los || dist < 1.2) { if (dist > .01) { dX = dx / dist; dZ = dz / dist; } z.lost = 0; }
+    if ((z.los && !(z.ffAte > now)) || dist < 1.2) { if (dist > .01) { dX = dx / dist; dZ = dz / dist; } z.lost = 0; } /* ffAte: preso na quina indo reto (corpo largo), segue o caminho do mapa de fluxo um tempo */
     else { const fd = zFlowDir(P.x, P.z); if (fd) { dX = fd[0]; dZ = fd[1]; } else if (dist > .01) { dX = dx / dist; dZ = dz / dist; } const fc = ffCell(P.x, P.z); z.lost = fd || (fc >= 0 && FF.dist[fc] < Infinity) ? 0 : (z.lost || 0) + dt; } // sem caminho (longe demais de todos): anda reto
     if (z.est && (dX || dZ) && dist > ZBAL.estilos.semDesvioPerto) { const E = ZBAL.estilos[z.est]; let ang = Math.sin(now * E.freq * 6.283 + z.fase) * E.amp; // zumbi-v2 (Etapa 5): desvio do caminho conforme o estilo
       if (E.rumo) { if (now >= (z.rumoT || 0)) { z.rumoT = now + rand(E.rumo[0], E.rumo[1]); z.rumoA = rand(-E.rumoAng, E.rumoAng); } ang += z.rumoA; } // errático: troca brusca de rumo
@@ -29017,6 +29017,7 @@ function zChase(z, dt) {
   moveBody(b, dt);
   if (want && b.onGround && hyp(P.x - ox, P.z - oz) < want * dt * .3) z.stall = (z.stall || 0) + dt; else z.stall = 0;
   const gyv = has && !Z.lure && tgt ? tgt.pos[1] : P.y, canHit = z.atkWind || (z.los && dist < (z.dog ? 1.5 : ZKIND[z.kind].alc || (z.kind === 1 ? 1.6 : z.crawler ? 1.2 : 1.35)) && Math.abs(gyv - P.y) < 1.5);
+  if (z.stall > .6 && z.los && !canHit && dist > 2) z.ffAte = now + 2;
   if (z.stall > .2 && !canHit && now >= (z.vaultT || 0)) { z.vaultT = now + .4; if (zTryVault(z, dX, dZ, gx, gz, gyv)) return; }
   if (P.y < -5) { zRecycle(z); return; }
   if (now >= z.chkT) { // travado atrás de alguma coisa por muito tempo? volta pra fila e renasce
