@@ -36267,7 +36267,8 @@ const PG_CAT = {
 };
 const PG_PRESET = { operador: 'Operador', camuflado: 'Camuflado', urbano: 'Urbano', balaclava: 'Insurgente', swat: 'SWAT', zumbi: 'Sobrevivente', ghillie: 'Atirador ghillie', casual: 'Casual' };
 const PG_PAL = ['#16181b', '#2f3338', '#55595f', '#8b8f94', '#d8d4ca', '#f2efe6', '#1f2a44', '#2a4f9a', '#3e6f8e', '#2f3a24', '#4f5a35', '#6f6a49', '#8b7d5c', '#c9b28a', '#6b4a2b', '#3d2a1e', '#6e1f24', '#a33a2c', '#c4882a', '#d6b13a', '#4d6b3a', '#7a4a8a'];
-const pgNome = k => k.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
+const PG_ACENTO = { media: 'Média' }; /* chaves sem acento do módulo do avatar (PELES.media virava "Media") */
+const pgNome = k => PG_ACENTO[k] || k.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
 function pgSalvo() { return avtLimpa(PROF.data?.av) || ''; }
 function pgUI() {
   const P = $('#pgPanel');
@@ -36713,7 +36714,7 @@ function arsenalUI() {
   if (!AR.w) { // escolha da arma: categorias à esquerda, armas da categoria à direita
     AR.cat = Math.min(AR.cat, cats.length - 1);
     const nAll = arWeapons().length * SKINS.length;
-    setHTMLm('arCats', `<h1 class="arh1">Arsenal</h1><div class="hint">Escolha uma arma para abrir o gunsmith dela: acessórios e skins. ${d.items.length}/${nAll} skins na coleção.</div>` + cats.map(([c, ws], i) => `<button data-cat="${i}" class="${i === AR.cat ? 'on' : ''}">${c}<small>${ws.length}</small></button>`).join(''));
+    setHTMLm('arCats', `<h1 class="arh1">Arsenal</h1><div class="hint">Escolha uma arma para abrir o armeiro dela: acessórios e skins. ${d.items.length}/${nAll} skins na coleção.</div>` + cats.map(([c, ws], i) => `<button data-cat="${i}" class="${i === AR.cat ? 'on' : ''}">${c}<small>${ws.length}</small></button>`).join(''));
     setHTMLm('arGrid', cats[AR.cat][1].map(w => {
       const f = d.equipped[w] || '', rar = f ? SKIN_BY[f].r : -1, url = thumbURL(w, f), n = arSkinOwned(w).size, ok = attOK(w);
       return `<div class="artile" data-w="${w}" tabindex="0" role="button" style="--rc:${rar >= 0 ? RARITY[rar].css : 'rgba(255,255,255,.12)'}">${url ? `<img src="${url}" alt="">` : `<img data-th="${w}:${f}" alt="">`}<b>${esc(itemInfo(w + ':x').wn)}</b><small><span>${ok ? 'Nv ' + wLevel(w).l + ' · ' : ''}${n}/${SKINS.length} skins${isKnife(w) && knifeInUse() === w ? ' · em uso' : ''}</span>${f ? `<i>${esc(SKIN_BY[f].name)}</i>` : ''}</small></div>`;
@@ -36721,7 +36722,7 @@ function arsenalUI() {
     return;
   }
   const w = AR.w, ok = attOK(w); if (!ok) AR.tab = 'cus';
-  setHTMLm('arTitle', `${esc(itemInfo(w + ':x').wn)} <i>Gunsmith</i>`);
+  setHTMLm('arTitle', `${esc(itemInfo(w + ':x').wn)} <i>Armeiro</i>`);
   document.querySelectorAll('#arSmith .artabs button').forEach(b => { b.classList.toggle('on', b.dataset.at === AR.tab); b.disabled = b.dataset.at === 'att' && !ok; });
   if (AR.tab === 'att') {
     const L = wLevel(w), un = attUnlocked(w), eq = arAtts(w);
