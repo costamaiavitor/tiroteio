@@ -778,6 +778,8 @@ body.dsintro #click::before{display:none}
 /* ---------- fim de partida ---------- */
 #hud.ending>*:not(#dsEnd):not(#board){opacity:0!important}
 #hud.ending #board{z-index:2}
+#hud.sb #center,#hud.sb #dsMvp{visibility:hidden} /* placar (Tab) aberto: o aviso do centro e o MVP ficavam atrás da tabela */
+#board{z-index:3}
 #dsEnd{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--u)*1.4);padding:calc(var(--u)*2);background:radial-gradient(ellipse at 50% 20%,rgba(40,30,10,.55),rgba(4,5,7,.9) 70%);opacity:0;transition:opacity .5s;font-size:var(--u);pointer-events:none}
 #dsEnd.lose{background:radial-gradient(ellipse at 50% 20%,rgba(70,10,10,.5),rgba(4,5,7,.92) 70%)}
 #dsEnd.z{background:radial-gradient(ellipse at 50% 20%,rgba(90,0,0,.55),rgba(4,2,2,.94) 70%)}
@@ -1337,6 +1339,9 @@ button.ok{border-color:var(--ui-ok)!important}
 .lsF button svg{width:13px;height:13px;margin-top:-2px}
 .dot{width:8px;height:8px;border-radius:50%;background:#555;flex:none}.dot.on{background:var(--ui-ok);box-shadow:0 0 6px var(--ui-ok)}
 .lsMus{padding:10px 14px;border-top:1px solid var(--ui-line)}
+.lsChat .lcLog{max-height:132px;overflow:auto;scrollbar-width:thin;font:600 14px/1.3 var(--ui-fb);color:var(--ui-tx);display:flex;flex-direction:column;gap:2px}
+.lsChat .lcLog:empty::before{content:'Ninguém falou ainda.';color:var(--ui-tx-3)}
+.lsChat .lcLog div{overflow-wrap:anywhere}.lsChat .lcLog b{font-weight:700}
 .lsMus summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;margin:0}
 .lsMus summary::-webkit-details-marker{display:none}
 .lsMus summary::before{content:'';width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform var(--ui-dur);margin:-2px 2px 0 0}
@@ -1774,7 +1779,7 @@ const r3 = v => Math.round(v * 1000) / 1000;
 const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
 // patente (como as do CS): sobe 25 ao vencer uma partida de Rodadas, desce 20 ao perder; fica salva na conta
 const PATENTES = ['Prata I', 'Prata II', 'Prata III', 'Prata IV', 'Prata Elite', 'Prata Elite Mestre', 'Ouro I', 'Ouro II', 'Ouro III', 'Ouro Mestre', 'Mestre Guardião I', 'Mestre Guardião II', 'Mestre Guardião Elite', 'Mestre Guardião Distinto', 'Águia Lendária', 'Águia Lendária Mestre', 'Mestre Supremo', 'Global Elite'];
-const patente = elo => PATENTES[clamp(Math.floor(((elo ?? 1000) - 500) / 100), 0, PATENTES.length - 1)];
+const patente = elo => elo == null ? 'Sem patente' : PATENTES[clamp(Math.floor((elo - 500) / 100), 0, PATENTES.length - 1)]; // sem partida de Rodadas ainda: "Sem patente" (antes o perfil novo mostrava "Prata Elite Mestre" ao lado do "Nível 1"); a 1.ª partida parte de 1000
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function save(k, v) { try { localStorage.setItem('tiroteio.' + k, JSON.stringify(v)); } catch (e) { } }
 function load(k, d) { try { const v = localStorage.getItem('tiroteio.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
@@ -1795,6 +1800,8 @@ const CFG = {
 // Constantes do jogo
 // ================================================================
 const PEER_PREFIX = 'tiroteio-br-v1-';
+// opções do PeerJS: nos testes (só em localhost) window.__peerSrv aponta para o servidor de pareamento local (tests/peer-stub.mjs) e troca o ICE
+const peerOpt = () => { const o = { config: ICE, debug: 0 }; const t = DEBUG && window.__peerSrv; return t && typeof t === 'object' ? { ...o, ...t } : o; };
 const GRAV = 22, JUMP_V = 7.3, RUN = 6.4, PR = 0.34;
 const H_STAND = 1.8, H_CROUCH = 1.25, EYE_STAND = 1.62, EYE_CROUCH = 1.08, STEP = 0.5;
 // Zumbis: o zumbi escala até a altura do pulo do jogador (ZVAULT ~1,21 m). Para não sobrar lugar onde ele não chega, nos mapas
@@ -25654,7 +25661,7 @@ function hostOpenPeer(len) { // abre a sala no servidor de pareamento (len: 5 le
   if (!peerAvailable()) { toast('Sem internet/PeerJS: jogando offline (só bots)', 5); if (LB.on) { LB.erro = 'Sem conexão com o servidor de pareamento: ninguém consegue entrar, mas dá para jogar contra bots.'; lobbyUI(); } return; }
   const tryOpen = attempt => {
     const code = genCode(len);
-    const peer = new Peer(PEER_PREFIX + code, { config: ICE, debug: 0 });
+    const peer = new Peer(PEER_PREFIX + code, peerOpt());
     let rc = 0; // tentativas de voltar ao servidor de pareamento
     peer.on('open', () => {
       const back = NET.online && NET.peer === peer, trocou = NET.online && NET.peer !== peer; rc = 0; NET.peer = peer; NET.code = code; NET.online = true; LB.erro = ''; updateRoomInfo(); if (S.lobby) lobbySync();
@@ -25687,8 +25694,9 @@ function hostOpenPeer(len) { // abre a sala no servidor de pareamento (len: 5 le
       conn.on('open', () => attachFast(conn, d => srvOnData(conn, d), 4096));
       conn.on('data', d => srvOnData(conn, d));
       conn.on('close', () => srvDrop(conn));
-      // aba fechada sem aviso: o PeerJS demora a disparar 'close'; se a ligação WebRTC cair e não voltar em 4 s, sai (sem fantasma parado no mapa)
-      conn.on('open', () => { const pc = conn.peerConnection; if (pc) pc.addEventListener('connectionstatechange', () => { const st = pc.connectionState; if (st === 'failed' || st === 'closed') srvDrop(conn); else if (st === 'disconnected') setTimeout(() => { if (pc.connectionState === 'disconnected' || pc.connectionState === 'failed') srvDrop(conn); }, 4000); }); });
+      // aba fechada sem aviso: o PeerJS demora a disparar 'close'; se a ligação WebRTC cair e não voltar em 10 s, sai (sem fantasma parado no mapa).
+      // 'disconnected' costuma voltar sozinho (Wi-Fi piscou): 4 s derrubava quem só oscilou; quem cai de vez volta pela reconexão com os pontos
+      conn.on('open', () => { const pc = conn.peerConnection; if (pc) pc.addEventListener('connectionstatechange', () => { const st = pc.connectionState; if (st === 'failed' || st === 'closed') srvDrop(conn); else if (st === 'disconnected') setTimeout(() => { if (pc.connectionState === 'disconnected' || pc.connectionState === 'failed') srvDrop(conn); }, 10000); }); });
       // "message-too-big"/"not-open-yet" são de uma mensagem só: não derrubam o jogador
       conn.on('error', err => { if (err?.type === 'message-too-big' || err?.type === 'not-open-yet') console.warn('conn', err); else srvDrop(conn); });
     });
@@ -25701,63 +25709,115 @@ function peerErroTxt(t) {
   if (t === 'browser-incompatible' || t === 'webrtc') return 'Este navegador não abriu a conexão direta (WebRTC). Tente o Chrome, o Edge ou o Firefox atualizados.';
   return 'Erro de conexão (' + t + '). Tente de novo.';
 }
-function joinRoom(code) {
+function joinRoom(code, re) { // re: reconexão automática à mesma sala ({ ok(), falhou(txt, tipo) }); sem re, é o "Entrar" do menu
   const status = $('#joinStatus');
   if (NET.joining) return; // Enter + clique (ou dois cliques) abriam duas conexões e um jogador fantasma
   code = String(code || '').replace(/.*sala=/i, '').replace(/&.*/, '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12); // aceita o link inteiro colado
   if (!code) { status.textContent = 'Digite o código'; status.className = 'status err'; return; } /* antes do PeerJS: código vazio ou errado não baixa a biblioteca nem espera o servidor */
   if (code.length !== 5 && code.length !== 10) { status.textContent = 'Código inválido: são 5 letras ou números (10 na sala só com convite)'; status.className = 'status err'; return; }
-  if (b11Peer(() => joinRoom(code))) { status.textContent = 'Conectando...'; status.className = 'status'; return; } // O1-B11: PeerJS sob demanda
-  if (!peerAvailable()) { status.textContent = 'PeerJS não carregou (sem internet?)'; status.className = 'status err'; return; }
-  status.textContent = 'Conectando...'; status.className = 'status';
-  NET.isHost = false; NET.joining = true; $('#btnJoin').disabled = true;
+  if (b11Peer(() => joinRoom(code, re))) { if (!re) { status.textContent = 'Conectando...'; status.className = 'status'; } return; } // O1-B11: PeerJS sob demanda
+  if (!peerAvailable()) { if (re) return re.falhou('PeerJS não carregou (sem internet?)', 'peer'); status.textContent = 'PeerJS não carregou (sem internet?)'; status.className = 'status err'; return; }
+  if (!re) { status.textContent = 'Conectando...'; status.className = 'status'; }
+  NET.isHost = false; NET.joining = true; NET.hostSaiu = false; NET.hostOculto = false; if (!re) $('#btnJoin').disabled = true;
   try { NET.peer?.destroy(); } catch (e) { }
-  const peer = new Peer({ config: ICE, debug: 0 }); NET.peer = peer; // debug 0: os erros do PeerJS já viram mensagem na tela (peerErroTxt); o console ficava com "ERROR PeerJS" a cada tentativa
+  const peer = new Peer(peerOpt()); NET.peer = peer; // debug 0: os erros do PeerJS já viram mensagem na tela (peerErroTxt); o console ficava com "ERROR PeerJS" a cada tentativa
   let welcomed = false, stage = 'server';
   let failed = false;
-  const fail = txt => { if (welcomed || failed) return; failed = true; clearTimeout(timer); /* só o primeiro motivo vale: o 'close' que vem depois não apaga o motivo da recusa */ NET.joining = false; $('#btnJoin').disabled = false; status.textContent = txt; status.className = 'status err'; try { peer.destroy(); } catch (e) { } };
+  const fail = (txt, tipo) => { if (welcomed || failed) return; failed = true; clearTimeout(timer); /* só o primeiro motivo vale: o 'close' que vem depois não apaga o motivo da recusa */ NET.joining = false; try { peer.destroy(); } catch (e) { } if (re) return re.falhou(txt, tipo); $('#btnJoin').disabled = false; status.textContent = txt; status.className = 'status err'; };
   const timer = setTimeout(() => fail(
     stage === 'server' ? 'Tempo esgotado: não deu pra falar com o servidor de pareamento. Confere a internet.'
     : stage === 'linking' ? 'Tempo esgotado: a sala existe, mas a rede bloqueou a ligação com o host (firewall, VPN ou Wi-Fi com isolamento).'
-    : 'Tempo esgotado: conectou, mas o host não respondeu. Veja se a sala ainda está aberta.'), 30000);
+    : 'Tempo esgotado: conectou, mas o host não respondeu. Veja se a sala ainda está aberta.', 'tempo'), re ? 20000 : 30000);
   peer.on('open', () => {
     stage = 'linking';
     const conn = peer.connect(PEER_PREFIX + code, { reliable: true, serialization: 'json' });
     NET.hostConn = conn; r1Liga(conn, false); // R1: 'state' em diferença
+    const minha = () => NET.hostConn === conn; // uma ligação antiga (de antes da reconexão) que fecha depois não derruba a nova
     // v: 2 = entende "state" sem as skins repetidas (o host manda a versão completa para quem não manda v); v: 3 = formato de fio R1
     // rk: token de reentrada (guardado por sala por 10 min: só quem tem o nome E o token recupera pontos e armas ao voltar); pv: versão do protocolo; u: usuário fixo (salas só com convite)
-    conn.on('open', () => { stage = 'waiting'; attachFast(conn, m => { NET.lastHost = performance.now(); if (welcomed) onMsg(m); }); conn.send({ t: 'join', v: 3, pv: PROTO, name: CFG.name, u: PROF.user || '', sk: skEnvio(), rk: tokenReentrada(code) }); });
+    // re: 1 = reconexão automática (o host avisa "voltou" em vez de "entrou"); h: esta aba está escondida (o host espera mais por ela)
+    conn.on('open', () => { stage = 'waiting'; attachFast(conn, m => { if (!minha()) return; NET.lastHost = performance.now(); if (welcomed) onMsg(m); }); conn.send({ t: 'join', v: 3, pv: PROTO, name: CFG.name, u: PROF.user || '', sk: skEnvio(), rk: tokenReentrada(code), re: re ? 1 : 0, h: document.hidden ? 1 : 0 }); });
     const aoDado = m => {
+      if (!minha()) return;
       NET.lastHost = performance.now(); if (!m || typeof m !== 'object') return;
-      if (!welcomed && (m.t === 'err' || m.t === 'deny')) return fail(String(m.txt || 'Conexão recusada').slice(0, 160)); // sala cheia, versão diferente, removido, só com convite
-      if (!welcomed && m.t === 'welcome' && NET.linkKey && m.hk !== NET.linkKey) return fail('Esse código agora é de outra sala (o host mudou). Peça um link novo.'); // entrou pelo link: confere o segredo do host
-      if (m.t === 'welcome') { welcomed = true; NET.joining = false; clearTimeout(timer); NET.code = code; NET.online = true; status.textContent = ''; }
+      if (!welcomed && (m.t === 'err' || m.t === 'deny')) return fail(String(m.txt || 'Conexão recusada').slice(0, 160), 'recusa'); // sala cheia, versão diferente, removido, só com convite
+      if (!welcomed && m.t === 'welcome' && (re ? NET.hostKey && m.hk !== NET.hostKey : NET.linkKey && m.hk !== NET.linkKey)) return fail(re ? 'O código agora é de outra sala.' : 'Esse código agora é de outra sala (o host mudou). Peça um link novo.', 'recusa'); // entrou pelo link (ou está voltando): confere o segredo do host
+      if (m.t === 'welcome') { welcomed = true; NET.joining = false; clearTimeout(timer); NET.code = code; NET.online = true; if (!re) status.textContent = ''; NET.voltando = !!re; }
       onMsg(m);
+      if (m.t === 'welcome' && re) re.ok();
     };
     conn.on('data', m => { if (m?.t === '_l' && Array.isArray(m.l)) { for (const x of m.l) aoDado(x); } else aoDado(m); }); // R1: lote do quadro do host, na ordem
-    conn.on('close', () => { if (welcomed) lostConnection(); else fail('Conexão recusada'); });
-    conn.on('error', err => { if (err?.type === 'message-too-big' || err?.type === 'not-open-yet') console.warn('conn', err); else if (welcomed) lostConnection(); });
+    conn.on('close', () => { if (!minha()) return; if (welcomed) lostConnection(); else fail('Conexão recusada', 'fechou'); });
+    conn.on('error', err => { if (!minha()) return; if (err?.type === 'message-too-big' || err?.type === 'not-open-yet') console.warn('conn', err); else if (welcomed) lostConnection(); });
+    // a ligação WebRTC caiu e não voltou em 10 s (o 'close' do PeerJS pode demorar): começa a reconexão já, sem esperar o silêncio inteiro
+    conn.on('open', () => { const pc = conn.peerConnection; if (pc) pc.addEventListener('connectionstatechange', () => { const st = pc.connectionState; if (!minha() || !welcomed) return; if (st === 'failed' || st === 'closed') lostConnection(); else if (st === 'disconnected') setTimeout(() => { if (minha() && (pc.connectionState === 'disconnected' || pc.connectionState === 'failed')) lostConnection(); }, 10000); }); });
   });
-  peer.on('error', err => { clearTimeout(timer); if (err.type === 'peer-unavailable') fail('Sala não encontrada: ' + code); else if (welcomed) console.warn(err); else fail(peerErroTxt(err.type)); });
+  peer.on('error', err => { if (welcomed) return console.warn(err); if (err.type === 'peer-unavailable') fail(re ? 'A sala não existe mais.' : 'Sala não encontrada: ' + code, 'sumiu'); else fail(peerErroTxt(err.type), err.type); });
 }
-// cliente: "estou vivo" a cada 1 s (com a hora, para medir o ping); se o host sumir por 20 s, avisa.
+// Quanto tempo de silêncio derruba alguém. O tempo de sinal de vida (ping a cada 1 s, mais o 'hb' no canal confiável a cada 3 s) mede
+// a aba, não a rede: aba em segundo plano (o navegador estrangula os timers), mapa montando, coleta de lixo longa ou PC fraco ficam
+// calados com a ligação perfeita. Então o silêncio só derruba rápido (20 s) quando a própria ligação WebRTC também não está de pé;
+// com ela conectada (o navegador confere a rota sozinho a cada poucos segundos, mesmo com a aba parada) a espera vai a 90 s, e a 10 min
+// se o outro lado avisou que está com a aba escondida. Ligação lenta não é silêncio: qualquer mensagem que chega conta.
+const SILENCIO = { morta: 20000, viva: 90000, oculta: 600000 };
+function ligacaoViva(conn) { const pc = conn?.peerConnection, st = pc?.connectionState || pc?.iceConnectionState; return !!conn?.open && (st === 'connected' || st === 'completed'); }
+const limiteSilencio = (conn, oculto) => !ligacaoViva(conn) ? SILENCIO.morta : oculto ? SILENCIO.oculta : SILENCIO.viva;
+// cliente: "estou vivo" a cada 1 s (com a hora, para medir o ping) no canal rápido e a cada 3 s no confiável; se o host sumir, reconecta.
 // Roda no tick (que o worker mantém em aba escondida): no setInterval o Chrome passa a 1 vez por minuto
 // depois de 5 min escondido, e o host derrubava quem estava morto/assistindo com a aba em segundo plano.
 function clientHeartbeat(dt) {
-  if (NET.isHost || !NET.hostConn?.open) return;
+  if (NET.isHost || !NET.hostConn?.open || NET.joining) return;
   const pn = performance.now(); if (NET.hbAt && pn - NET.hbAt > 2000 && NET.lastHost) NET.lastHost = Math.max(NET.lastHost, pn - 2000); NET.hbAt = pn; // esta aba ficou travada (não o host): as mensagens da fila ainda chegam
+  NET.hbT = (NET.hbT || 0) - dt; if (NET.hbT <= 0) { NET.hbT = 3; try { NET.hostConn.send({ t: 'hb' }); } catch (e) { } }
   NET.pingT = (NET.pingT || 0) - dt; if (NET.pingT > 0) return; NET.pingT = 1;
-  sendToHostFast({ t: 'ping', c: Math.round(performance.now()) });
-  if (NET.lastHost && performance.now() - NET.lastHost > 20000 && !(NET.esperaHost && performance.now() - NET.esperaHost < CARGA_MAX)) lostConnection();
+  sendToHostFast({ t: 'ping', c: Math.round(pn) });
+  if (NET.lastHost && pn - NET.lastHost > limiteSilencio(NET.hostConn, NET.hostOculto) && !(NET.esperaHost && pn - NET.esperaHost < CARGA_MAX)) lostConnection();
 }
+// aba escondida/visível: avisa o outro lado (o host espera até 10 min por quem está em outra aba; o cliente, pelo host)
+document.addEventListener('visibilitychange', () => {
+  const h = document.hidden ? 1 : 0;
+  if (NET.isHost) { for (const c of NET.conns.values()) if (c.open) try { c.send({ t: 'vis', h }); } catch (e) { } }
+  else if (NET.hostConn?.open) { try { NET.hostConn.send({ t: 'vis', h }); } catch (e) { } if (!h) NET.hbT = 0; } // voltou: sinal de vida já
+});
+// host saindo de propósito (sair, fechar a aba, recarregar): avisa todos, que voltam ao menu sem tentar reconectar
+function avisaFimSala() { if (!NET.isHost || NET.fimAvisado) return; NET.fimAvisado = true; for (const c of NET.conns.values()) if (c.open) try { c.send({ t: 'fim', txt: 'O host saiu e fechou a sala' }); } catch (e) { } }
+addEventListener('pagehide', avisaFimSala);
+// A ligação com o host caiu (ou ficou calada além do limite): tenta voltar sozinho à mesma sala por até 45 s, com o mesmo token de
+// reentrada (o host devolve pontos, abates, time e dinheiro). Só desiste se o host saiu de verdade (avisou com 'fim', ou a sala sumiu do
+// servidor de pareamento) ou se o tempo acabar.
+const RECON = { prazo: 45000, espera: [500, 2000, 4000, 6000, 8000] };
 function lostConnection() {
-  if (LB.on && !inGame) { LB.on = false; lobbyUI(); $('#joinStatus').textContent = 'O host fechou a sala'; setTimeout(() => leaveGame('O host fechou a sala'), 2500); return; }
-  if (!inGame || NET.lost) return;
-  NET.lost = true;
-  document.exitPointerLock?.();
-  $('#pause').classList.add('hidden');
-  centerMsg('Conexão com o host perdida', 'Volte ao menu e entre de novo', 10); // QA onda 2: pelo centerMsg (com prazo): escrito direto no #center, a contagem do congelamento das Rodadas apagava o aviso no quadro seguinte
-  setTimeout(() => leaveGame('A conexão com o host caiu. Entre de novo pelo código.'), 4000);
+  if (NET.isHost) return;
+  if (NET.hostSaiu) return hostFechou(NET.hostSaiu);
+  if (NET.lost) return; // já reconectando
+  const code = NET.code; if (!code) return hostFechou('O host fechou a sala');
+  NET.lost = true; NET.reIni = performance.now(); NET.reN = 0;
+  try { NET.hostConn?.close(); } catch (e) { } NET.hostConn = null;
+  if (inGame) { document.exitPointerLock?.(); $('#pause').classList.add('hidden'); centerMsg('Conexão com o host caiu', 'Reconectando...', 60); } // QA onda 2: pelo centerMsg (com prazo): escrito direto no #center, a contagem do congelamento das Rodadas apagava o aviso no quadro seguinte
+  else if (LB.on) { $('#joinStatus').textContent = 'Reconectando à sala...'; $('#joinStatus').className = 'status'; }
+  const tenta = () => {
+    if (!NET.lost || NET.isHost) return;
+    NET.reN++;
+    joinRoom(code, {
+      ok: () => { NET.lost = false; NET.reN = 0; if (inGame) centerMsg('Reconectado', 'De volta à partida', 2); else $('#joinStatus').textContent = ''; },
+      falhou: (txt, tipo) => {
+        if (!NET.lost) return;
+        const pn = performance.now(), fim = tipo === 'recusa' || (tipo === 'sumiu' && NET.reN >= 3) || pn - NET.reIni > RECON.prazo; // a sala sumiu do servidor 3 vezes seguidas: o host saiu
+        if (fim) return hostFechou(tipo === 'recusa' ? txt : tipo === 'sumiu' ? 'O host saiu e a sala fechou.' : 'A conexão com o host caiu e não voltou.');
+        if (inGame) centerMsg('Conexão com o host caiu', `Reconectando... (tentativa ${NET.reN + 1})`, 60);
+        setTimeout(tenta, RECON.espera[Math.min(NET.reN - 1, RECON.espera.length - 1)]);
+      },
+    });
+  };
+  setTimeout(tenta, RECON.espera[0]);
+}
+function hostFechou(txt) { // fim de verdade: volta ao menu com o motivo
+  if (NET.fechando) return; NET.fechando = true; NET.lost = true;
+  if (LB.on && !inGame) { LB.on = false; lobbyUI(); $('#joinStatus').textContent = txt || 'O host fechou a sala'; setTimeout(() => leaveGame(txt || 'O host fechou a sala'), 2500); return; }
+  if (!inGame) return void (NET.fechando = false);
+  document.exitPointerLock?.(); $('#pause').classList.add('hidden');
+  centerMsg('A partida acabou para você', txt || 'Conexão com o host perdida', 10);
+  setTimeout(() => leaveGame((txt || 'A conexão com o host caiu.') + ' Entre de novo pelo código.'), 4000);
 }
 
 // ================================================================
@@ -25780,6 +25840,8 @@ function srvOnData(conn, d) {
   conn.lastSeen = performance.now();
   if (typeof d.t !== 'string') return;
   if (d.t === 'carregou') { conn.carga = 0; return; } // QA onda 2: terminou de montar o mapa (ver CARGA_MAX)
+  if (d.t === 'hb') return; // sinal de vida no canal confiável (o ping vai no rápido, que perde pacote): só o lastSeen acima
+  if (d.t === 'vis') { conn.oculto = !!d.h; return; } // aba do cliente escondida: o host espera até 10 min (ver SILENCIO)
   if (d.t === 'ping') { if (conn.pid && finN(d.c) && d.c > 0 && d.c < 1e12 && taxaOk(conn, 'ping')) sendFastTo(conn, { t: 'pong', c: d.c }); return; } // só depois do join: conexão sem jogador não ganha resposta
   if (d.t === 'join' && !conn.pid) {
     const recusa = txt => { try { conn.send({ t: 'err', txt }); } catch (e) { } setTimeout(() => { try { conn.close(); } catch (e) { } }, 1500); }; // fechar logo perdia o motivo no caminho (o amigo via só "Conexão recusada")
@@ -25792,14 +25854,23 @@ function srvOnData(conn, d) {
     let name = String(d.name || 'Jogador').normalize('NFKC').replace(INVISIVEIS, '').trim().slice(0, 16) || 'Jogador';
     const nome0 = name, rk = typeof d.rk === 'string' && /^[0-9a-f-]{8,40}$/i.test(d.rk) ? d.rk : null, chaveLeft = rk ? nome0 + '\u0000' + rk : nome0; // rk: token de reentrada (só quem tem nome E token recupera a partida)
     if (S.banidos?.has(chaveLeft) || S.banidos?.has('nome:' + nome0)) { conn.pid = null; NET.conns.delete(id); return recusa('Você foi removido desta sala pelo host'); }
-    if (rk) { const velho = [...S.players.values()].find(p => !p.isBot && p.id !== id && p.chaveLeft === chaveLeft), vc = velho && NET.conns.get(velho.id); if (vc && vc !== conn) srvDrop(vc); } // QA onda 2: voltou (mesmo nome E token) antes de o host notar a queda (até 20 s sem sinal): tira o fantasma parado no mapa, e nos Zumbis os pontos e armas voltam (antes entrava como "Nome (2)" e perdia tudo)
+    conn.oculto = !!d.h;
+    if (rk) { const velho = [...S.players.values()].find(p => !p.isBot && p.id !== id && p.chaveLeft === chaveLeft), vc = velho && NET.conns.get(velho.id); if (vc && vc !== conn) srvDrop(vc, true); } // QA onda 2: voltou (mesmo nome E token) antes de o host notar a queda (até 20 s sem sinal): tira o fantasma parado no mapa, e nos Zumbis os pontos e armas voltam (antes entrava como "Nome (2)" e perdia tudo)
     for (let n = 2; [...S.players.values()].some(p => p.name === name); n++) name = nome0.slice(0, 12) + ' (' + n + ')';
     const np = srvAddPlayer(id, name, false); np.skins = cleanSk(d.sk); np.chaveLeft = chaveLeft; np.nome0 = nome0;
     if (S.music) setTimeout(() => { try { if (S.music) conn.send({ t: 'music', url: S.music.url, el: srvMusPos(), paused: S.music.paused ? 1 : 0 }); } catch (e) { } }, 800); // música da sala já tocando
     conn.grace = performance.now() + GRACE_MAPA; if (!S.lobby) conn.carga = performance.now(); // quem entra no meio monta o mapa antes de mandar o primeiro sinal (carga: ver CARGA_MAX)
-    conn.send({ t: 'welcome', you: id, st: S.st, code: NET.code, hk: NET.hostKey, lobby: S.lobby ? 1 : 0 });
+    conn.send({ t: 'welcome', you: id, st: S.st, code: NET.code, hk: NET.hostKey, lobby: S.lobby ? 1 : 0, ho: document.hidden ? 1 : 0 });
     if (S.lobby) { lobbySync(); return; }
-    broadcast({ t: 'info', txt: name + ' entrou na sala' });
+    const L0 = S.left?.get(chaveLeft), volta = !!(L0 && now - L0.at < 300);
+    broadcast({ t: 'info', txt: name + (volta || d.re ? ' voltou para a partida' : ' entrou na sala') });
+    if (volta && S.st.mode !== 'zombies') { // caiu e voltou (mesmo nome E token, até 5 min): abates, mortes, time e dinheiro continuam (nos Zumbis, abaixo)
+      S.left.delete(chaveLeft);
+      if (L0.team && (L0.team === 't' || L0.team === 'ct') && teamMode()) { setTeam(np, L0.team); if (isTDM() && S.tdmLeft && L0.kills) S.tdmLeft[L0.team] = Math.max(0, (S.tdmLeft[L0.team] || 0) - L0.kills); } // os abates que tinham ido para o "placar de quem saiu" voltam para ele
+      for (const k of ['kills', 'deaths', 'money', 'hs', 'rw', 'lossStreak', 'mvp', 'as', 'gg']) if (finN(L0[k])) np[k] = L0[k];
+      if (S.st.mode === 'dm' && dmv() === 2) np.inv = ggInv(np); // Corrida de armas: volta na arma do nível em que estava
+      if (isR() && L0.inv) np.inv = L0.inv; // Rodadas: as armas que tinha comprado continuam com ele (quem cai não larga nada no mapa, só a bomba)
+    }
     if (S.st.mode === 'zombies' && Z.on && S.phase !== 'over') { // entra já jogando, com os pontos da dificuldade; quem caiu e voltou (até 5 min, mesmo nome e mesmo token) recupera pontos e armas,
       // e quem estava caído/morto na rodada só volta na próxima (sair e entrar não ressuscita mais)
       zResetPlayer(np); const L = S.left?.get(chaveLeft); if (L) S.left.delete(chaveLeft);
@@ -25813,7 +25884,7 @@ function srvOnData(conn, d) {
   if (!taxaOk(conn, d.t)) { if (conn.excesso > 2000) srvDrop(conn); return; } // enxurrada: descarta em silêncio; só uma inundação de verdade derruba
   srvHandle(conn.pid, d);
 }
-function srvDrop(conn) {
+function srvDrop(conn, voltando) { // voltando: a mesma pessoa já entrou de novo (reconexão antes de o host notar a queda): sem o aviso "saiu"
   const id = conn.pid; if (!id || !S.players.has(id)) return;
   bombDrop(S.players.get(id));
   const lp = S.players.get(id), name = lp.name;
@@ -25822,10 +25893,14 @@ function srvDrop(conn) {
     const L = (S.left ||= new Map()); L.set(lp.chaveLeft || name, { money: lp.money, inv: { ...lp.inv, third: null }, kills: lp.kills, hs: lp.hs, downs: lp.downs, revives: lp.revives, dead: !lp.alive || lp.downed, at: now });
     for (const [k, v] of L) if (now - v.at > 300) L.delete(k); // quem não voltou em 5 min não volta mais
     while (L.size > 32) L.delete(L.keys().next().value); // teto: entrar e sair com nomes diferentes não enche a memória
+  } else if (!S.lobby && S.phase !== 'over' && S.st.mode !== 'zombies') { // Mata-mata e Rodadas: quem cair e voltar (reconexão automática do cliente) continua com abates, mortes, time e dinheiro
+    const L = (S.left ||= new Map()); L.set(lp.chaveLeft || name, { kills: lp.kills, deaths: lp.deaths, money: lp.money, hs: lp.hs, rw: lp.rw, lossStreak: lp.lossStreak, mvp: lp.mvp, as: lp.as, gg: lp.gg, team: lp.team, inv: { ...lp.inv }, at: now });
+    for (const [k, v] of L) if (now - v.at > 300) L.delete(k);
+    while (L.size > 32) L.delete(L.keys().next().value);
   }
   S.players.delete(id); NET.conns.delete(id);
   try { conn.close(); } catch (e) { } // derrubado por erro: fecha de verdade, senão o cliente fica 12 s num jogo que não anda
-  broadcast({ t: 'bye', id }); broadcast({ t: 'info', txt: name + ' saiu' });
+  broadcast({ t: 'bye', id }); if (!voltando) broadcast({ t: 'info', txt: name + ' saiu' });
   if (S.st.mode === 'zombies' && Z.on) zCheckOver();
   if (S.lobby) lobbySync();
 }
@@ -26054,7 +26129,8 @@ function srvHandle(pid, m) {
       || Math.hypot(m.p[0] - p.pos[0], m.p[1] - p.pos[1] - 1.5, m.p[2] - p.pos[2]) > 4 || Math.hypot(m.v[0], m.v[1], m.v[2]) > 30) return; p.inv[m.k]--; broadcast({ t: 'nade', id: pid, k: m.k, p: m.p, v: m.v }, pid); break;
     case 'musReq': if (tNow() - (p.musT ?? -9) < 1) return; p.musT = tNow(); srvMusic(pid, m); break; // no máximo um pedido por segundo
     case 'chat': {
-      const cm = { t: 'chat', id: pid, txt: String(m.txt || '').slice(0, 120), tm: m.tm && isR() ? 1 : 0, dd: isR() && !p.alive && S.phase === 'live' ? 1 : 0 }; // morto só fala com morto (como no CS)
+      const txt = String(m.txt ?? '').normalize('NFKC').replace(INVISIVEIS, c => c === '<' || c === '>' ? c : '').trim().slice(0, 120); if (!txt) return; // vazio ou só caracteres invisíveis: nada (antes saía "Nome:" sem texto)
+      const cm = { t: 'chat', id: pid, txt, tm: m.tm && isR() && !S.lobby ? 1 : 0, dd: isR() && !p.alive && S.phase === 'live' && !S.lobby ? 1 : 0 }; // morto só fala com morto (como no CS)
       for (const q of S.players.values()) if ((!cm.tm || q.team === p.team) && (!cm.dd || !q.alive || S.phase !== 'live')) sendTo(q.id, cm);
       break;
     }
@@ -26156,7 +26232,7 @@ function srvStartMatch() {
   if (S.st.mode === 'zombies') { S.st.bots = 0; syncBots(); zStartGame(); return; }
   Z.on = false;
   syncBots();
-  S.round = 0; S.winner = null; S.tdmLeft = { t: 0, ct: 0 }; S.pre = 0; S.half = false; S.ot = 0; S.touts = {}; S.pauseNext = 0; S.hist = []; S.score = { t: 0, ct: 0 }; S.loss = { t: 0, ct: 0 }; S.bomb = null;
+  S.round = 0; S.winner = null; S.left = new Map(); /* partida nova: quem voltar não traz os pontos da anterior */ S.tdmLeft = { t: 0, ct: 0 }; S.pre = 0; S.half = false; S.ot = 0; S.touts = {}; S.pauseNext = 0; S.hist = []; S.score = { t: 0, ct: 0 }; S.loss = { t: 0, ct: 0 }; S.bomb = null;
   if (teamMode()) for (const p of [...S.players.values()].sort((a, b) => a.isBot - b.isBot)) setTeam(p, p.team === 't' || p.team === 'ct' ? p.team : teamPick()); // mantém os times do lobby
   else for (const p of S.players.values()) if (p.team) { p.team = undefined; p.color = COLORS[S.colorI++ % COLORS.length]; }
   for (const p of S.players.values()) p.gg = 0;
@@ -26419,7 +26495,8 @@ function srvState() {
   for (const conn of NET.conns.values()) if (conn.open) try { conn.send(conn.v >= 3 ? msg : conn.v >= 2 ? lean : msg); } catch (e) { } // v3 (R1): o R1enc manda só o que mudou (skins inclusive)
   onMsg(lean);
 }
-// quem fechou a aba sem avisar (o WebRTC às vezes demora pra perceber) sai depois de 20 s sem mandar nada (12 s derrubava PC fraco que travava carregando)
+// quem fechou a aba sem avisar (o WebRTC às vezes demora pra perceber) sai depois de 20 s sem mandar nada com a ligação caída, ou 90 s / 10 min
+// (aba escondida) com ela de pé (ver SILENCIO); 12 s derrubava PC fraco que travava carregando
 let dropCheckT = 0;
 const GRACE_MAPA = 45000; // ms extras de tolerância para montar o mapa (PC fraco/celular) ao começar ou entrar na partida
 // QA onda 2: celular/PC fraco montando a Vila ou o Sanatório pode passar dos 45 + 20 s, e o host derrubava quem ainda estava montando (e o
@@ -26429,7 +26506,7 @@ const CARGA_MAX = 180000;
 function srvCheckTimeouts() {
   const pn = performance.now(); if (dropCheckT && pn - dropCheckT > 3000) for (const c of NET.conns.values()) c.lastSeen = Math.max(c.lastSeen || 0, pn); // o host é que travou (montando o mapa): não culpa os outros
   if (pn < dropCheckT) return; dropCheckT = pn + 1000;
-  for (const conn of [...NET.conns.values()]) if (conn.lastSeen && pn - conn.lastSeen > 20000 && pn > (conn.grace || 0) && !(conn.carga && pn - conn.carga < CARGA_MAX)) { try { conn.close(); } catch (e) { } srvDrop(conn); }
+  for (const conn of [...NET.conns.values()]) if (conn.lastSeen && pn - conn.lastSeen > limiteSilencio(conn, conn.oculto) && pn > (conn.grace || 0) && !(conn.carga && pn - conn.carga < CARGA_MAX)) { try { conn.close(); } catch (e) { } srvDrop(conn); } // ver SILENCIO: calado com a ligação de pé espera mais
 }
 function srvTick(dt) {
   srvCheckTimeouts();
@@ -34504,8 +34581,12 @@ function onMsgInner(m) {
   if (MAPA_CLI && m.t !== 'zreset' && m.t !== 'bye') MAPA_CLI = null; // 6-g07: qualquer outra mensagem do host pode ter mexido no mapa
   switch (m.t) {
     case 'welcome': { C.myId = String(m.you); C.st = saneSt(m.st); NET.code = String(m.code || '').slice(0, 10); /* sala só com convite: código de 10 (com 8 o código e o link copiados no lobby não serviam) */ NET.hostKey = typeof m.hk === 'string' ? m.hk.slice(0, 16) : null;
-      if (m.lobby) { LB.on = true; lobbyUI(); break; }
-      NET.lastHost = performance.now() + GRACE_MAPA; ZC.snapTs = 0; buildMap(C.st.map); enterGame(); sendToHost({ t: 'carregou' }); break; } // V3: quem entra no meio monta o mapa com a mesma folga do 'start' (o 1.º sinal de vida do tick só vem depois de montar)
+      NET.hostOculto = !!m.ho; const volta = NET.voltando; NET.voltando = false;
+      if (volta) { for (const id of [...R.keys()]) removeRemote(id); C.players.clear(); NCLK.clear(); C.spec = null; } // reconexão: o id é novo e os outros vêm de novo no próximo 'state'
+      if (m.lobby) { if (inGame) { LB.ready = false; toMenu(); } LB.on = true; lobbyUI(); break; } // voltou e a sala já estava no lobby: sai da partida que acabou
+      NET.lastHost = performance.now() + GRACE_MAPA; ZC.snapTs = 0;
+      if (volta && inGame) { if (curMapId !== C.st.map) buildMap(C.st.map); sendToHost({ t: 'carregou' }); break; } // reconexão no meio da partida: o mapa já está montado (a partida, o resumo e o XP continuam)
+      buildMap(C.st.map); enterGame(); sendToHost({ t: 'carregou' }); break; } // V3: quem entra no meio monta o mapa com a mesma folga do 'start' (o 1.º sinal de vida do tick só vem depois de montar)
     case 'room': if (typeof m.code === 'string' && /^([A-Z0-9]{5}|[A-Z0-9]{10})$/.test(m.code)) { NET.code = m.code; NET.hostKey = typeof m.hk === 'string' ? m.hk.slice(0, 16) : NET.hostKey; updateRoomInfo(); toast('A sala tem um código novo: ' + m.code, 5); } break;
     case 'match':
       dsIntroEnd(); dsMatchSnap(); $('#hud').classList.remove('ending'); /* QA: partida nova pela pausa: XP da tela de fim conta daqui e a abertura roda de novo */
@@ -34672,7 +34753,9 @@ function onMsgInner(m) {
     case 'lobby': m.st = saneSt(m.st); if (!Array.isArray(m.pl)) m.pl = []; for (const q of m.pl) { if (q && typeof q === 'object') { q.id = String(q.id); q.n = String(q.n ?? '').slice(0, 20); q.c = /^#[0-9a-f]{3,8}$/i.test(q.c) ? q.c : '#cccccc'; q.tm = q.tm === 't' || q.tm === 'ct' ? q.tm : ''; q.av = avtLimpa(q.av) || ''; q.rd = q.rd ? 1 : 0; } } LB.data = m; C.st = m.st; lobbyUI(); break;
     case 'tolobby': LB.on = true; LB.ready = false; toMenu(); lobbyUI(); break;
     case 'start': NET.lastHost = performance.now() + GRACE_MAPA; NET.esperaHost = performance.now(); LB.on = false; C.st = saneSt(m.st); ZC.snapTs = 0; buildMap(C.st.map); MAPA_CLI = curMapId; enterGame(); lobbyUI(); sendToHost({ t: 'carregou' }); break; // 6-g07: MAPA_CLI
-    case 'deny': toast(m.txt, 4); LB.on = false; lobbyUI(); $('#joinStatus').textContent = m.txt; setTimeout(() => leaveGame(String(m.txt || '')), 2500); break;
+    case 'vis': NET.hostOculto = !!m.h; break; // a aba do host foi para segundo plano (ou voltou): espera mais antes de desistir dele
+    case 'fim': NET.hostSaiu = String(m.txt || 'O host fechou a sala').slice(0, 160); hostFechou(NET.hostSaiu); break; // o host saiu de propósito: nada de reconectar
+    case 'deny': NET.hostSaiu = String(m.txt || 'Você foi removido da sala').slice(0, 160); toast(m.txt, 4); LB.on = false; lobbyUI(); $('#joinStatus').textContent = m.txt; setTimeout(() => leaveGame(String(m.txt || '')), 2500); break;
     case 'bboom': { const p = new V3(m.p[0], m.p[1] + .6, m.p[2]); boomFx(p); play('c4', p); for (let i = 0; i < 6; i++) puff(p.clone().add(new V3(rand(-3, 3), rand(0, 3), rand(-3, 3))), 0x555555, 4, 3); break; }
     case 'nade': { spawnNade(m.id, m.k, m.p, m.v); const rp = R.get(m.id); if (rp && isW(m.k)) { setRemoteGun(rp, m.k); rp.thT = now; } break; } // arremesso em 3ª pessoa
     case 'msg': centerMsg(String(m.txt ?? '').slice(0, 80), kDica(String(m.sub ?? '').slice(0, 160)), finN(m.dur) ? clamp(m.dur, 0, 30) : 3); if (typeof m.snd === 'string') play(m.snd); break;
@@ -34683,7 +34766,7 @@ function onMsgInner(m) {
       const o = { url: 'tocou uma música', play: 'continuou a música', pause: 'pausou a música', stop: 'parou a música' }[m.op];
       if (o && m.by != null) toast(`♪ ${nameOf(m.by)} ${o}`, 3);
       break; }
-    case 'chat': chatAdd((m.dd ? '<span style="color:#f66">*MORTO*</span> ' : '') + (m.tm ? '<span style="color:#8fd">(time)</span> ' : '') + `<b style="color:${esc(colorOf(m.id))}">${esc(nameOf(m.id))}:</b> ${esc(String(m.txt ?? '').slice(0, 120))}`); play('chat'); break;
+    case 'chat': if (!inGame) { lbChatAdd(m); break; } chatAdd((m.dd ? '<span style="color:#f66">*MORTO*</span> ' : '') + (m.tm ? '<span style="color:#8fd">(time)</span> ' : '') + `<b style="color:${esc(colorOf(m.id))}">${esc(nameOf(m.id))}:</b> ${esc(String(m.txt ?? '').slice(0, 120))}`); play('chat'); break;
     case 'bye': removeRemote(m.id); C.players.delete(m.id); break;
   }
 }
@@ -34701,6 +34784,17 @@ function feedAdd(k, v, w, hs, as, tk, wb) {
   d.innerHTML = (k ? nm(k) : '') + (as ? ` <small>+</small> ${nm(as)}` : '') + (tk ? ' <span class="tk">ALIADO</span>' : '') + `<span class="fw" title="${esc(W[w]?.name || w)}">${dsIcon(w)}</span>` + (wb ? `<span class="fx wb">${DSI_WB}</span>` : '') + (hs ? `<span class="fx">${DSI_HS}</span>` : '') + nm(v);
   const f = $('#feed'); f.appendChild(d); while (f.children.length > 6) f.firstChild.remove();
   setTimeout(() => d.remove(), 6000);
+}
+// chat do lobby: as últimas 40 mensagens ficam em LB.chat (o lobby se redesenha inteiro ao trocar de host/cliente e ao voltar da partida)
+function lbChatAdd(m) {
+  const id = String(m.id), q = LB.data?.pl?.find(p => p.id === id), L = (LB.chat ||= []);
+  L.push({ id, n: q?.n ?? nameOf(id), c: q?.c ?? colorOf(id), txt: String(m.txt ?? '').slice(0, 120) }); while (L.length > 40) L.shift();
+  play('chat'); lbChatDesenha();
+}
+function lbChatDesenha() {
+  const el = $('#lbChat'); if (!el) return;
+  el.innerHTML = (LB.chat || []).map(x => `<div><b style="color:${esc(x.c)}">${esc(x.n)}:</b> ${esc(x.txt)}</div>`).join('');
+  el.scrollTop = el.scrollHeight;
 }
 function chatAdd(html) {
   const d = document.createElement('div'); d.innerHTML = html; const l = $('#chatlog'); l.appendChild(d);
@@ -34963,11 +35057,13 @@ function dsEndScreen(win, zr) {
   const ws = Object.entries(d?.wxp || {}).map(([k, v]) => [k, v - (x0.wxp[k] || 0)]).filter(([k, g]) => g > 0 && W[k]).sort((p, q) => q[1] - p[1]).slice(0, 3);
   const wRow = ([k, g]) => { const lv = wLevel(k), l0 = (() => { let xp = x0.wxp[k] || 0, l = 1; while (l < WLV_MAX && xp >= wlvNeed(l)) { xp -= wlvNeed(l); l++; } return l; })(); const un = lv.l > l0 && ATT[ATT_ORDER[lv.l - 2]] && attCabe(k, ATT_ORDER[lv.l - 2]) ? ATT[ATT_ORDER[lv.l - 2]].name : ''; /* hud2: como o wxpAdd: Pistolas Duplas só em pistola */
     return `<div class="ew"><span class="wi">${dsIcon(k)}</span><div class="wt"><b>${esc(W[k].name)}</b><small>NÍVEL ${lv.l}${un ? ` · <em>desbloqueou ${esc(un)}</em>` : ''}</small><div class="xb"><i style="--f:${lv.need ? (lv.xp / lv.need).toFixed(3) : 1}"></i></div></div><em>+${g | 0}</em></div>`; };
-  const rows = mode === 'zombies' ? ps.slice().sort((p, q) => q.k - p.k) : mode === 'rounds' ? ps.slice().sort((p, q) => (p.tm === q.tm ? 0 : p.tm === 'ct' ? -1 : 1) || q.k - p.k) : ps.slice().sort((p, q) => q.k - p.k);
+  const dmv = mode === 'dm' ? C.st?.dmv | 0 : 0, times = mode === 'rounds' || dmv === 1; // Mata-mata em times: placar por time, como nas Rodadas (antes vinha misturado e com a cor de cada um)
+  const rows = mode === 'zombies' ? ps.slice().sort((p, q) => q.k - p.k) : times ? ps.slice().sort((p, q) => (p.tm === q.tm ? 0 : p.tm === 'ct' ? -1 : 1) || q.k - p.k || p.d - q.d) : dmv === 2 ? ps.slice().sort((p, q) => (q.gg | 0) - (p.gg | 0) || q.k - p.k) /* corrida armada: vence quem foi mais longe, não quem matou mais */ : ps.slice().sort((p, q) => q.k - p.k || p.d - q.d);
+  { const i = rows.findIndex(p => p.id === C.myId); if (i >= 8) rows.splice(7, 0, rows.splice(i, 1)[0]); } // a tabela mostra 8: quem ficou abaixo do 8.º lugar ainda se vê (na última linha)
   const head = mode === 'zombies' ? '<tr><th>Jogador</th><th>Pontos</th><th>Abates</th><th>Quedas</th></tr>' : '<tr><th>Jogador</th><th>Abates</th><th>Mortes</th><th>K/D</th></tr>';
-  const row = p => `<tr class="${p.id === C.myId ? 'me' : ''}"><td><span class="sw" style="--c:${esc(mode === 'rounds' ? TEAMC[p.tm] || p.c : p.c)}"></span>${esc(p.n)}${p.b ? ' <small>bot</small>' : ''}</td>${mode === 'zombies' ? `<td>${p.m}</td><td>${p.k}</td><td>${p.dw || 0}</td>` : `<td>${p.k}</td><td>${p.d}</td><td>${(p.k / Math.max(1, p.d)).toFixed(2)}</td>`}</tr>`;
+  const row = p => `<tr class="${p.id === C.myId ? 'me' : ''}"><td><span class="sw" style="--c:${esc(times ? TEAMC[p.tm] || p.c : p.c)}"></span>${esc(p.n)}${p.b ? ' <small>bot</small>' : ''}</td>${mode === 'zombies' ? `<td>${p.m}</td><td>${p.k}</td><td>${p.dw || 0}</td>` : `<td>${p.k}</td><td>${p.d}</td><td>${(p.k / Math.max(1, p.d)).toFixed(2)}</td>`}</tr>`;
   const s = C.ms || {}, pct = (x, y) => y ? Math.round(100 * x / y) + '%' : '—';
-  const title = mode === 'zombies' ? 'FIM DE JOGO' : win ? 'VITÓRIA' : 'DERROTA', sub = mode === 'zombies' ? `${zr | 0} rodada${zr === 1 ? '' : 's'} sobrevivida${zr === 1 ? '' : 's'}` : mode === 'rounds' ? `${(C.sc || {}).t | 0} x ${(C.sc || {}).ct | 0}` : (MODE_N[mode] || '');
+  const title = mode === 'zombies' ? 'FIM DE JOGO' : win ? 'VITÓRIA' : 'DERROTA', sub = mode === 'zombies' ? `${zr | 0} rodada${zr === 1 ? '' : 's'} sobrevivida${zr === 1 ? '' : 's'}` : times ? `${(mode === 'rounds' ? TEAMN : TDMN).t} ${(C.sc || {}).t | 0} x ${(C.sc || {}).ct | 0} ${(mode === 'rounds' ? TEAMN : TDMN).ct}` /* antes só "13 x 10": não dava para saber qual era o seu lado */ : (DMV_N[dmv] || MODE_N[mode] || '');
   const el = document.createElement('div'); el.id = 'dsEnd'; el.className = mode === 'zombies' ? 'z' : win ? 'win' : 'lose';
   el.innerHTML = `<div class="eh"><small>${esc(MODE_N[mode] || '')} · ${esc(curMap?.name || '')}</small><h1>${title}</h1><p>${esc(sub)}</p></div>
     <div class="eg"><div class="ep"><div class="et">PLACAR</div><table>${head}${rows.slice(0, 8).map(row).join('')}</table>
@@ -35093,6 +35189,7 @@ function updateHud(dt) {
   // placar
   const showB = C.showBoard || (C.phase === 'over' && !DS.end); /* DS: com a tela de fim o placar só aparece no Tab */
   $('#board').classList.toggle('hidden', !showB);
+  $('#hud').classList.toggle('sb', showB && C.showBoard); /* placar aberto no Tab: some o aviso do centro ("RODADA N", contagem, MVP), que aparecia atrás da tabela */
   if (showB) dsBoard(st, ps, ZM);
   fpsN++; fpsT += dt; if (fpsT >= .5) { fps = Math.round(fpsN / fpsT); fpsN = 0; fpsT = 0; }
   const net = `${fps} FPS` + (NET.isHost ? ` · host · ${S.players.size} jogador(es)` : NET.rtt ? ` · ping ${Math.round(NET.rtt)} ms` : '');
@@ -36245,6 +36342,7 @@ function lobbyUI() {
     el.dataset.k = host ? 'h' : 'c';
     el.innerHTML = `<div class="lsH"><b>Grupo</b><span id="lbN"></span></div><div id="lbPl" class="lspl"></div>
       ${host ? '<div class="lsSec" id="lbFrSec"><div class="lsSH">Convidar amigos</div><div id="lbFr"></div></div>' : ''}
+      <div class="lsSec lsChat"><div class="lsSH">Chat</div><div id="lbChat" class="lcLog" aria-live="polite"></div><div class="mbRow"><input id="lbChatIn" placeholder="Mensagem para a sala (Enter envia)" maxlength="120" aria-label="Mensagem para a sala"></div></div>
       <details class="lsMus" id="lbMusD"><summary><span>Música tema</span><small id="lbMusNow"></small></summary>
         <div class="mbRow"><input id="lbMus" placeholder="Link da música" maxlength="400" aria-label="Link da música (Spotify, YouTube ou .mp3)"><button id="lbMusGo">Tocar</button><button id="lbMusX" class="ghost">Parar</button></div>
         <div class="hint">Spotify, YouTube ou .mp3. Todos ouvem juntos. Na partida: Esc &rsaquo; Sala, ou no chat /musica link.</div></details>
@@ -36253,6 +36351,8 @@ function lobbyUI() {
     mi.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') $('#lbMusGo').click(); if (e.key === 'Escape') mi.blur(); };
     $('#lbMusGo').onclick = () => { const v = mi.value.trim(); if (!v) return mi.focus(); save('music', v); musReq('url', v); };
     $('#lbMusX').onclick = () => musReq('stop');
+    const ci = $('#lbChatIn'); ci.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') { const v = ci.value.trim(); if (v) { sendToHost({ t: 'chat', txt: v }); ci.value = ''; } } if (e.key === 'Escape') ci.blur(); };
+    lbChatDesenha();
     frPing();
     el.onclick = e => { // trocar time, remover, convidar
       const b = e.target.closest('button'); if (!b || !host) return;
@@ -37233,7 +37333,7 @@ const myTm = () => C.players.get(C.myId)?.tm;
 function fimPartida(win) { // resumo da partida + patente
   const s = C.ms, mode = C.st?.mode; if (!s || mode === 'zombies') return;
   let rk = '';
-  const d = PROF.data; if (d && mode === 'rounds') { const old = d.elo ?? 1000, n = clamp(old + (win ? 25 : -20), 0, 2300); d.elo = n; profSave(); const a = patente(old), b = patente(n); rk = `<div class="dl">Patente</div><b>${b}</b> (${win ? '+25' : '-20'})${a !== b ? (n > old ? ' · <b style="color:#5f5">subiu!</b>' : ' · caiu') : ''}`; }
+  const d = PROF.data; if (d && mode === 'rounds') { const prim = d.elo == null, old = d.elo ?? 1000, n = clamp(old + (win ? 25 : -20), 0, 2300); d.elo = n; profSave(); const a = patente(old), b = patente(n); rk = `<div class="dl">Patente</div><b>${b}</b> (${prim ? 'primeira patente' : win ? '+25' : '-20'})${!prim && a !== b ? (n > old ? ' · <b style="color:#5f5">subiu!</b>' : ' · caiu') : ''}`; }
   const best = Object.entries(s.byW).sort((a, b) => b[1] - a[1])[0], rounds = mode === 'rounds' ? Math.max(1, C.round | 0) : 0, pct = (a, b) => b ? Math.round(100 * a / b) + '%' : '—';
   setHTML('msum', `<b>RESUMO DA PARTIDA</b><table><tr><td>Abates / mortes</td><td>${s.k} / ${s.d}</td></tr><tr><td>Precisão</td><td>${pct(s.h, s.s)} (${s.h}/${s.s} tiros)</td></tr><tr><td>Abates na cabeça</td><td>${pct(s.hk, s.k)}</td></tr><tr><td>Dano total</td><td>${Math.round(s.dmg)}</td></tr>${rounds ? `<tr><td>Dano por rodada</td><td>${Math.round(s.dmg / rounds)}</td></tr>` : ''}${best ? `<tr><td>Melhor arma</td><td>${esc(W[best[0]].name)} (${best[1]})</td></tr>` : ''}</table>${rk}`);
   $('#msum').classList.remove('hidden'); clearTimeout(C.msumT); C.msumT = setTimeout(() => $('#msum').classList.add('hidden'), 11000);
@@ -37284,7 +37384,7 @@ function renderKick() {
 function srvKick(pid) { // tira da sala e não deixa voltar (pelo nome + token de reentrada) enquanto a sala existir
   const p = S.players.get(pid), c = NET.conns.get(pid); if (!p || !c) return;
   (S.banidos ||= new Set()).add(p.chaveLeft || p.name); S.banidos.add('nome:' + (p.nome0 || p.name)); // nem com o mesmo nome sem token
-  try { c.send({ t: 'err', txt: 'Você foi removido da sala pelo host' }); } catch (e) { }
+  try { c.send({ t: 'deny', txt: 'Você foi removido da sala pelo host' }); } catch (e) { } // 'deny': o cliente sai sem tentar reconectar
   srvDrop(c); toast(p.name + ' foi removido da sala', 3);
 }
 function enterGame() {
@@ -37295,21 +37395,21 @@ function enterGame() {
   window.onbeforeunload = e => { releaseInput(); document.exitPointerLock?.(); e.preventDefault(); return ''; }; // se a pessoa cancelar, volta parada e na pausa
 }
 function sairSala(aviso) { // sair do lobby (ainda sem partida): sem recarregar a página. Fecha as ligações e o peer, zera a sala (S, LB, NET) e volta ao menu, com a cena 3D do menu viva
-  window.onbeforeunload = null; if (PROF.cloud) profSave(true);
+  window.onbeforeunload = null; if (PROF.cloud) profSave(true); avisaFimSala(); /* host: quem está na sala volta ao menu na hora, sem tentar reconectar */
   S.lobby = false; S.fromLobby = false; S.players.clear(); S.nextId = 1; S.colorI = 0; S.phase = 'warmup'; /* antes de fechar: o srvDrop das ligações que caem não acha mais ninguém (não avisa nem sincroniza o lobby) */
   for (const c of [...NET.conns.values(), ...(NET.pendL || [])]) try { c.close(); } catch (e) { }
   try { NET.hostConn?.close(); } catch (e) { }
   try { NET.peer?.destroy(); } catch (e) { }
   B11P.cb.length = 0; /* PeerJS ainda baixando: a sala não abre depois */
-  NET.conns.clear(); Object.assign(NET, { peer: null, isHost: false, code: null, hostConn: null, online: false, joining: false, hostKey: null, linkKey: null, lost: false, lastHost: 0, pendL: [], pend: 0 });
-  Object.assign(LB, { on: false, priv: false, data: null, getForm: null, ready: false, erro: '', indo: false }); LB.allow.clear(); LB.sent.clear();
+  NET.conns.clear(); Object.assign(NET, { peer: null, isHost: false, code: null, hostConn: null, online: false, joining: false, hostKey: null, linkKey: null, lost: false, lastHost: 0, pendL: [], pend: 0, hostSaiu: false, hostOculto: false, fechando: false, voltando: false, fimAvisado: false, reN: 0 });
+  Object.assign(LB, { on: false, priv: false, data: null, getForm: null, ready: false, erro: '', indo: false, chat: [] }); LB.allow.clear(); LB.sent.clear();
   C.myId = null; C.st = null; C.players.clear(); musStop(); mfClose(); ucClose();
   try { if (location.search) history.replaceState(null, '', location.pathname); } catch (e) { } /* o ?sala= do convite não entra de novo */
   const st = $('#joinStatus'); st.textContent = typeof aviso === 'string' ? aviso.slice(0, 160) : ''; st.className = 'status' + (st.textContent ? ' err' : '');
   $('#btnJoin').disabled = false;
   toMenu(); lobbyUI(); updateRoomInfo(); frPing(true);
 }
-function leaveGame(aviso) { if (!inGame) return sairSala(aviso); /* do lobby: volta ao menu sem recarregar; de uma partida, recarrega (o mapa e o mundo do jogo não se desmontam) */ window.onbeforeunload = null; if (typeof aviso === 'string' && aviso) try { sessionStorage.setItem('tiroteio.aviso', aviso.slice(0, 160)); } catch (e) { } /* o motivo (removido, sala fechada, conexão caiu) aparece de novo depois de recarregar */ if (PROF.cloud) profSave(true); try { NET.peer?.destroy(); } catch (e) { } location.href = location.pathname; } // salva o XP dos últimos segundos antes de recarregar
+function leaveGame(aviso) { if (!inGame) return sairSala(aviso); /* do lobby: volta ao menu sem recarregar; de uma partida, recarrega (o mapa e o mundo do jogo não se desmontam) */ window.onbeforeunload = null; if (typeof aviso === 'string' && aviso) try { sessionStorage.setItem('tiroteio.aviso', aviso.slice(0, 160)); } catch (e) { } /* o motivo (removido, sala fechada, conexão caiu) aparece de novo depois de recarregar */ if (PROF.cloud) profSave(true); avisaFimSala(); try { NET.peer?.destroy(); } catch (e) { } location.href = location.pathname; } // salva o XP dos últimos segundos antes de recarregar
 
 // ================================================================
 // Loop principal
@@ -38251,7 +38351,7 @@ if (DEBUG) queueMicrotask(() => { if (window.__T) Object.assign(window.__T, { DS
 if (DEBUG) window.__T = { get NOW() { return now; }, FPA, attOn, vxExport, vxbExport, VXB, VX, VXZ, vxzArma, vxzAlvos, vxzNucleo, vxzHash, VMC, THREE, FPW, fpw, akAnim, akPassada, showPause, attPartsProc, skinSwatch, MARKS, startFire, startSmoke, startDecoy, nades, losClear, srvHE, V3, srvEndRound, srvStartRound, srvKill, setTeam, srvTarget, botBuy, addMark, sendMark, srvState, decoys, openBuy, flashBang, spawnNade, srvDamage, srvHandle, fires, smokes, startHost, S, C, me, G, R, NET, W, MAPS, COL: () => COL, get NAV() { return NAV; }, nearestNode, segClear, footFree, onMsg, srvOnData, srvDrop, LB, PROF, sendToHost, buildMap, navPath, trace, camera, shoot, equip, knifeAttack, throwNade, srvBuy, srvStartMatch, broadcast,
   CFG, drawPlanta, remNormal, applyQuality, renderer, Z, ZC, get ZD() { return ZD; }, FF, startReload, vmCam, vmRoot, thQ, THC, thPump, grantAllSkins, PROF, openBuy, closeBuy, KG, HAND3D, KANIM, ARMS, GRIP, FRAME, FPK, FPW, FPC, FPM, FPV, FPKNIFE, gunModel, get vmGun() { return vmGun; }, srvZUse, srvZHold, zHit, zStartRound, zSpawnOne, zCount, zHp, zHurt, zCands, keys, zUse, zInteract, spawnNade, zKill, zDrop, zEndRound,
   sim(sec, dt = 1 / 60) { window.__simLock = true; if (window.__simNow) now = window.__simNow; for (let t = 0; t < sec; t += dt) { now += dt; tick(dt); } window.__simNow = now; } };
-if (DEBUG) Object.assign(window.__T, { remoteGunTpl, RGUN, VX2, VX3L, zBoxShow, arma3, setRemoteGun, getRemote, AR, arsenalUI, ATT, ARVX, arVox, arSnap, arModel: () => ARV, BIND, BIND_A, bindPoe, bindTira, bindPadrao, bindConflito, bindLoad, bHeld, kN, inputDown, inputUp, ctlUI, lostConnection, sairSala, MSQ, NET_: () => NET }); // testes (pendências de proporção, 3ª pessoa e Arsenal)
+if (DEBUG) Object.assign(window.__T, { remoteGunTpl, RGUN, VX2, VX3L, zBoxShow, arma3, setRemoteGun, getRemote, AR, arsenalUI, ATT, ARVX, arVox, arSnap, arModel: () => ARV, BIND, BIND_A, bindPoe, bindTira, bindPadrao, bindConflito, bindLoad, bHeld, kN, inputDown, inputUp, ctlUI, lostConnection, sairSala, MSQ, NET_: () => NET, leaveGame, limiteSilencio, ligacaoViva, SILENCIO, patente, fimPartida, LB_: () => LB, dsEndScreen, mpUI, centerMsg, lbChatAdd }); // testes (pendências de proporção, 3ª pessoa e Arsenal)
 if (DEBUG) Object.assign(window.__T, { c4Maos, maoBuild, vmScene, MAO, fpIK }); // E3: testes das mãos únicas
 if (DEBUG) Object.assign(window.__T, { vxbAvatar, vxbRegiao, VXB, AVB, avbTodos, skinsChanged }); /* L1: braços com a luva e a manga do boneco */
 if (DEBUG) Object.assign(window.__T, { VX2, vxObj, vx3, vxAquecer, knBuild, vxDrena: () => { const t = performance.now(); while (VX2.fila.length) vxPasso(null, 1e9); return performance.now() - t; }, RGUN, remoteGunTpl, setRemoteGun, c4Maos, cloneShared, DROPM, vxBHAND: () => BHAND, vxWarm: () => !!WARM }); // vx2: medição
