@@ -29,6 +29,18 @@ test('Rodadas: o congelamento não anda enquanto um cliente carrega; anda depois
   assert.equal(r.f2, 'live');
 });
 
+// onda 5: o now só anda no quadro seguinte (a montagem inteira passa de uma vez) e o dt do quadro é limitado (.05 s): o tempo que o now
+// pulou entre o srvStartMatch e o 1º tick também fica segurado (antes o 'pre' dos Zumbis acabava na tela de carga do host)
+test('Rodadas: o tempo da montagem (now que pula com o dt limitado) também fica segurado', { timeout: 120000 }, async () => {
+  const r = await noJogo(J.page, T => {
+    const c = window.__liga(T); T.srvStartMatch(); const pe0 = T.S.phaseEnd - T.NOW;
+    T.S.cargaNow -= 20; // como se a montagem tivesse levado 20 s depois de marcar o congelamento
+    T.sim(.1); const pe1 = T.S.phaseEnd - T.NOW;
+    c.carga = 0; T.sim(.1); T.NET.conns.delete('falso'); return { pe0, pe1 };
+  });
+  assert.ok(r.pe1 - r.pe0 > 19, `o congelamento não recebeu o tempo da montagem (${r.pe0} -> ${r.pe1})`);
+});
+
 test('Rodadas: um cliente travado não segura a sala para sempre (prazo)', { timeout: 120000 }, async () => {
   const r = await noJogo(J.page, T => {
     const c = window.__liga(T); T.srvStartMatch(); T.S.cargaT0 -= 100000; // o começo foi há 100 s (passou do prazo)
