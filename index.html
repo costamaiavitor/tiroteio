@@ -14628,6 +14628,7 @@ renderer.shadowMap.render = function (lights, sc, cam) {
     } finally { renderer.clear = cl; }
   } finally { for (const o of B05.peq) o.castShadow = true; B05.peq.length = 0; raiz.length = 0; }
 };
+if (DEBUG) { const ganchos = () => window.__T ? Object.assign(window.__T, { B05 }) : setTimeout(ganchos, 50); setTimeout(ganchos, 0); } // testes e medidas
 // ===== O1-B05 fim =====
 function visApply() { // brilho (configuração) e luzes extras; roda ao montar o mapa e ao mudar as configurações
   const M = curMap; if (!M) return;
@@ -37315,6 +37316,7 @@ function srvKick(pid) { // tira da sala e não deixa voltar (pelo nome + token d
 function enterGame() {
   dsMatchSnap(); /* DS: XP do começo (tela de fim) e abertura */
   inGame = true; C.ms = { s: 0, h: 0, k: 0, hk: 0, d: 0, dmg: 0, byW: {} }; // estatísticas da partida (resumo no fim e treino)
+  if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur?.(); // QA onda 4: o botão/campo do menu clicado por último (Entrar, código, Iniciar) não fica com o foco na partida (Espaço/Enter fora da trava o acionavam)
   $('#menu').classList.add('hidden'); $('#hud').classList.remove('hidden'); $('#click').classList.remove('hidden');
   vmSetWeapon('knife'); updateRoomInfo();
   window.onbeforeunload = e => { releaseInput(); document.exitPointerLock?.(); e.preventDefault(); return ''; }; // se a pessoa cancelar, volta parada e na pausa
