@@ -21553,7 +21553,7 @@ function vxBracos(root, P, W2, X) { // troca a malha dos braços (com esqueleto)
 // gráfico Baixo) ficam os braços do pacote pintados pelo shader (vxbAvatar). Cache por código do boneco + arquivo; troca do boneco
 // (skinsChanged) refaz.
 const AVB = { ent: new Map(), vivos: [], w: null, n: 0, cb: new Map(), mat: null };
-const AVB_FORMA = false; /* forma do braço refeita pelo boneco (VXB3): desligada — em alguns bonecos (manga grossa, luva escura) o braço saía gigante e a mão esfarelada/transparente; ficam os braços do pacote pintados com as cores do boneco (vxbAvatar) */
+const AVB_FORMA = true; /* forma do braço refeita pelo boneco (VXB3); false = só os braços do pacote pintados com as cores do boneco (vxbAvatar). tests/braco-avatar.test.mjs confere casca fechada, tamanho e mãos inteiras */
 const avbOn = () => AVB_FORMA && VX.on && CFG.gfx !== 'baixo' && !window.__vxExport && !window.__semAvb;
 function avbMat() { if (!AVB.mat) { AVB.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .74, metalness: 0, name: 'voxPele' }); AVB.mat.userData.env = .7; vxEnv(); } return AVB.mat; }
 function avbWorker() { /* Worker próprio (o dos bonecos fica livre para os bots) */
@@ -21575,7 +21575,7 @@ function avbAplica(vm) {
   if (cod && avbOn() && e === undefined && !VX2.aq) avbPede(ch, cod, u.avbNome, u.avbOssos()); /* no aquecimento do mapa (faca montada no ócio) não pede: pede quando a arma for para a mão */
 }
 // cache no IndexedDB (arquivo 'VXB3' pronto, por código do boneco + arquivo + versão do gerador): a volta à partida não refaz a conta
-const AVB_VER = 'b1', AVB_IDB = { db: null, max: 8 };
+const AVB_VER = 'b2', AVB_IDB = { db: null, max: 8 };
 function avbIdb() { if (AVB_IDB.db === null) AVB_IDB.db = new Promise(ok => { try { const q = indexedDB.open('dangun-bracos', 1); q.onupgradeneeded = () => q.result.createObjectStore('b'); q.onsuccess = () => ok(q.result); q.onerror = q.onblocked = () => ok(null); } catch { ok(null); } }); return AVB_IDB.db; }
 function avbIdbLe(k) { return avbIdb().then(db => db && new Promise(ok => { try { const q = db.transaction('b').objectStore('b').get(k); q.onsuccess = () => ok(q.result?.buf || null); q.onerror = () => ok(null); } catch { ok(null); } })); }
 function avbIdbPoe(k, buf) { avbIdb().then(db => { if (!db) return; try { const st = db.transaction('b', 'readwrite').objectStore('b'); st.put({ buf, t: Date.now() }, k);
