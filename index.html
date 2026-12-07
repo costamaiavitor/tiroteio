@@ -25439,7 +25439,7 @@ function sendToHostFast(m) {
 const NCLK = new Map(), NRING = 64, _nsrt = new Float32Array(NRING);
 function netTime(src, ts) {
   if (!(ts > 0)) return now;
-  const arr = DEBUG && window.__simLock ? now : performance.now() / 1000; // hora em que chegou de fato (now é a do último quadro: +0–33 ms de tremida falsa)
+  const arr = DEBUG && window.__simLock ? now : performance.now() / 1000 - PSOLO.acc; // hora em que chegou de fato (now é a do último quadro: +0–33 ms de tremida falsa); PSOLO.acc: o now desconta a pausa solo dos Zumbis
   const o = arr - ts; let c = NCLK.get(src);
   if (!c || Math.abs(o - c.off) > 5) { c = { off: o, lastTs: 0, os: new Float32Array(NRING), gs: new Float32Array(NRING), oi: 0, on: 0, gi: 0, gn: 0, d: 0, tgt: .12, at: 0, calcT: 0 }; NCLK.set(src, c); }
   if (o < c.off) c.off = o; else c.off += (o - c.off) * .002;
@@ -37294,7 +37294,7 @@ function showPause() {
   $('#pHostBox').style.display = host ? '' : 'none'; $('#pGuestBox').style.display = host ? 'none' : ''; teamBtn();
   if (host) { getPauseForm = matchForm($('#pauseForm'), S.st); renderKick(); }
   else { $('#pGuestBox').innerHTML = `<div class="pzH"><h3>Partida</h3><span class="pzTag">Só o host muda</span></div><div class="mcard ro">${mxCard(C.st, { tag: 'Escolhido pelo host' })}</div><div class="hint">O host troca o modo, o mapa e as opções no menu de pausa dele; a partida recomeça para todos.</div>`; mxPlantas($('#pGuestBox')); $('#pKick').innerHTML = ''; }
-  $('#pzSub').textContent = r.nome + ' · ' + r.mapa; $('#pzMatchTag').textContent = host ? 'host' : '';
+  $('#pzSub').textContent = r.nome + ' · ' + r.mapa + (pausaSolo() ? ' · jogo parado' : ''); $('#pzMatchTag').textContent = host ? 'host' : '';
   $('#btnSairCampo').classList.toggle('hidden', !(typeof window.emCampoTiro === 'function' && window.emCampoTiro())); /* Campo de Tiro (outro módulo): sair do campo */
   updateRoomInfo(); pzTab(PZ.tab); ctPausa(); /* campo de tiro */
 }
@@ -37343,12 +37343,22 @@ const clock = new THREE.Clock();
 // Aba minimizada/escondida para de desenhar (requestAnimationFrame pausa). Um worker mantém
 // a simulação rodando, senão o host congelaria a partida de todo mundo.
 let bgLast = 0, lastFrameAt = 0;
+// QA onda 4: Zumbis sozinho (host sem ninguém ligado) com a pausa aberta para o jogo, como no CoD: antes a pausa só soltava o mouse e os
+// zumbis derrubavam quem tinha aberto o menu (ou trocado de janela). O relógio do jogo (now) desconta o tempo parado, então rodada,
+// bebidas, poderes e caixa continuam de onde estavam. Com alguém na sala (ou fora dos Zumbis) segue como antes.
+const PSOLO = { t0: 0, acc: 0 };
+const pausaSolo = () => inGame && NET.isHost && !NET.conns.size && S.st?.mode === 'zombies' && Z.on && !$('#pause').classList.contains('hidden');
+function relogio(pn) { // pn em segundos (performance.now); devolve true quando o jogo está parado na pausa solo
+  const ps = pausaSolo();
+  if (ps && !PSOLO.t0) PSOLO.t0 = pn; else if (!ps && PSOLO.t0) { PSOLO.acc += pn - PSOLO.t0; PSOLO.t0 = 0; }
+  now = (PSOLO.t0 || pn) - PSOLO.acc; return ps;
+}
 try {
   const tw = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),33)'], { type: 'text/javascript' })));
   tw.onmessage = () => {
     if (!inGame || performance.now() - lastFrameAt < 200 || (DEBUG && window.__simLock)) { bgLast = 0; return; }
     const t = performance.now() / 1000, dt = bgLast ? Math.min(t - bgLast, .1) : 1 / 30;
-    bgLast = t; now = t; tick(dt);
+    bgLast = t; if (!relogio(t)) tick(dt);
   };
 } catch (e) { }
 // ===== O1-A15: transparente de dois lados sem reavaliar o programa a cada quadro =====
@@ -37397,10 +37407,10 @@ function a15Passe() { // varre a cena a cada ~1 s (o atmos monta objetos depois 
 function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(clock.getDelta(), .05);
-  now = performance.now() / 1000; lastFrameAt = performance.now();
+  const parado = relogio(performance.now() / 1000); lastFrameAt = performance.now();
   if (!inGame) { if (menuFundo(dt)) return; if (B11M.sujo) { B11M.sujo = false; renderer.clear(); } return; } // O1-B11: no menu não desenha nada (o clear de todo quadro esperava a GPU ocupada)
   B11M.sujo = true; // O1-B11
-  if (DEBUG && window.__simLock) now = window.__simNow ?? now; else tick(dt); // testes automáticos controlam o tempo (só em desenvolvimento)
+  if (DEBUG && window.__simLock) now = window.__simNow ?? now; else if (!parado) tick(dt); // testes automáticos controlam o tempo (só em desenvolvimento); pausa solo dos Zumbis: parado
   if (WARM) renderer.clear(); else renderScene(); // aquecendo os shaders do mapa: não desenha (o desenho compilaria tudo de uma vez)
 }
 // ===== O4-D04: vegetação em pedaços desenhada numa chamada por família =====
