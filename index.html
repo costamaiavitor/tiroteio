@@ -29208,16 +29208,11 @@ function zTickZombies(dt) {
     const d = hyp(dx, dz);
     if (d >= rr || d < 1e-4) continue;
     const push = (rr - d) / 2, nx = dx / d * push, nz = dz / d * push;
-    if (inA) {
-      if (!blockedAt(pa.x - nx, pa.y + .01, pa.z - nz, 1.7)) { pa.x -= nx; pa.z -= nz; }
-      if (!blockedAt(pb.x + nx, pb.y + .01, pb.z + nz, 1.7)) { pb.x += nx; pb.z += nz; }
+    if (inA) { // zEmJog: a separação não empurra ninguém para dentro de um jogador (QA onda 5: o zumbi do meio da roda entrava em quem estava
+      // encostado na parede, o zPush do cliente não o tirava e o tiro com o olho dentro da caixa dele não acertava: o jogador ficava preso na horda)
+      if (!blockedAt(pa.x - nx, pa.y + .01, pa.z - nz, 1.7) && !zEmJog(pa.x - nx, pa.y, pa.z - nz, a.rad)) { pa.x -= nx; pa.z -= nz; }
+      if (!blockedAt(pb.x + nx, pb.y + .01, pb.z + nz, 1.7) && !zEmJog(pb.x + nx, pb.y, pb.z + nz, b.rad)) { pb.x += nx; pb.z += nz; }
     } else { pa.x -= nx; pa.z -= nz; pb.x += nx; pb.z += nz; }
-  }
-  for (let zi = 0; zi < arr.length; zi++) { const z = arr[zi]; if (z.st !== 'in') continue; // não entra no jogador: a separação entre zumbis empurrava o de dentro da roda para cima de quem estava encurralado (o zPush
-    const P = z.body.pos, rr = z.rad + .32; // do cliente não tira o jogador encostado na parede) e o tiro com o olho dentro da caixa dele não acertava: o jogador ficava preso no meio da horda
-    for (const q of S.players.values()) { if (!q.alive || Math.abs(q.pos[1] - P.y) > 1.5) continue; const dx = P.x - q.pos[0], dz = P.z - q.pos[2]; if (dx >= rr || dx <= -rr || dz >= rr || dz <= -rr) continue;
-      let d = hyp(dx, dz), nx, nz; if (d < 1e-3) { nx = Math.sin(z.yaw || 0); nz = Math.cos(z.yaw || 0); d = 0; } else { nx = dx / d; nz = dz / d; } if (d >= rr) continue;
-      const k = rr - d; if (!blockedAt(P.x + nx * k, P.y + .01, P.z + nz * k, 1.7)) { P.x += nx * k; P.z += nz * k; } }
   }
   for (let zi = 0; zi < arr.length; zi++) { const z = arr[zi]; if (z.st !== 'out' && z.st !== 'tear') continue; // quem está fora nunca atravessa a parede
     const w = ZD.windows[z.win], P = z.body.pos, s = (P.x - w.x) * w.n[0] + (P.z - w.z) * w.n[1];
@@ -29225,6 +29220,7 @@ function zTickZombies(dt) {
   }
   arr.length = 0; tg.length = 0; // não segura referência de zumbi morto
 }
+function zEmJog(x, y, z, rad) { const r = rad + .32; for (const q of S.players.values()) if (q.alive && Math.abs(q.pos[1] - y) < 1.5 && hyp(q.pos[0] - x, q.pos[2] - z) < r) return true; return false; } // ponto dentro de um jogador (raio do zumbi + o do jogador, como o zPush)
 function zChase(z, dt) {
   const b = z.body, P = b.pos, tgt = z.tgt;
   let gx = 0, gz = 0, has = false, dist = 0, dX = 0, dZ = 0;

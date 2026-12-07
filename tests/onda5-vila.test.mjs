@@ -1,7 +1,8 @@
 // QA onda 5 (Vila jogada pela interface do começo ao fim): o que a partida de verdade mostrou.
 // - Tiro à queima-roupa: com o olho dentro da caixa de acerto de um zumbi (colado em quem atira) o rayBox só pega a face de entrada
 //   e o tiro atravessava: o jogador encurralado na horda não matava o que estava em cima dele.
-// - Zumbi não entra no jogador: a separação entre zumbis empurrava o do meio da roda para dentro de quem estava encostado na parede.
+// - Zumbi não entra no jogador: a separação entre zumbis empurrava o do meio da roda para dentro de quem estava encostado na parede
+//   (agora ela não empurra ninguém para dentro de um jogador; investidas e saltos não mudam).
 // - Escolta (II.3): na rodada 9 a horda inteira ia no Nogueira e ele caía em 3 s; agora no máximo maxZ (+1 por jogador) vão nele de
 //   cada vez e os outros seguem os jogadores.
 // - "PACK-A-PUNCH MONTADO" com a energia já ligada (gerador da Pedreira antes das peças) não manda ligar a energia.
@@ -42,15 +43,15 @@ test('tiro à queima-roupa: olho dentro da caixa do alvo acerta (antes o raio at
   assert.deepEqual(J.erros, []);
 });
 
-test('zumbi não fica dentro do jogador: empurrado para fora (a roda da horda não o enfia em quem está encurralado)', { timeout: 120000 }, async () => {
+test('a separação entre zumbis não empurra o do meio da roda para dentro do jogador', { timeout: 120000 }, async () => {
   const r = await rodar((T, { p, poe, segura, zumbi }) => {
     if (T.Z.phase !== 'round') { T.Z.phaseEnd = window.__simNow; T.sim(.05); } segura(); poe(-2.5, 9);
-    const a = zumbi(-2.5, 9.05), b = zumbi(-2.3, 9.4), c = zumbi(-2.9, 8.7);
-    T.sim(.3);
-    const d = [a, b, c].map(z => +Math.hypot(z.body.pos.x - p.pos[0], z.body.pos.z - p.pos[2]).toFixed(2));
-    segura(); return { d };
+    const a = zumbi(-2.5 + .66, 9), b = zumbi(-2.5 + .9, 9), c = zumbi(-2.5 + .9, 9.15); // b e c colados em a, do lado de fora: a separação empurra a para o jogador
+    for (const z of [a, b, c]) { z.speed = 0; z.atkT = 1e12; }
+    let min = 9; for (let k = 0; k < 10; k++) { T.sim(.05); min = Math.min(min, Math.hypot(a.body.pos.x - p.pos[0], a.body.pos.z - p.pos[2])); }
+    segura(); return { min: +min.toFixed(3) };
   });
-  for (const d of r.d) assert.ok(d >= .55, 'zumbi a ' + d + ' m do jogador: ' + r.d);
+  assert.ok(r.min >= .6, 'zumbi entrou no jogador: ' + r.min + ' m');
   assert.deepEqual(J.erros, []);
 });
 
