@@ -20036,18 +20036,23 @@ const TP_POSE = {
   nade: { sh: [[.25, 0, 0], [-.25, 0, 0]], idle: { T: [.2, -.18, -.25], p: 0, y: 0 }, aim: { T: [.24, .02, -.12], p: 0, y: 0 }, run: { T: [.26, -.38, -.1], p: 0, y: 0 }, two: [0, 0, 0] },
   L: [-.22, -.46, -.08], reach: [.3, .34], aimT: .7, swapT: .4, // mão esquerda solta; braço e antebraço (m); quanto tempo fica mirando depois do tiro; saque (s)
 };
-const TPV = { a: new V3(), b: new V3(), c: new V3(), d: new V3(), e: new V3(), up: new V3(0, 1, 0), q: new THREE.Quaternion(), eu: new THREE.Euler(0, 0, 0, 'YXZ'), sR: new V3(), sL: new V3() };
+const TPV = { a: new V3(), b: new V3(), c: new V3(), d: new V3(), e: new V3(), f: new V3(), g: new V3(), up: new V3(0, 1, 0), q: new THREE.Quaternion(), q0: new THREE.Quaternion(), eu: new THREE.Euler(0, 0, 0, 'YXZ'), sR: new V3(), sL: new V3() };
 function tpSeg(m, A, B) { // cilindro de altura 1 esticado de A até B
   const v = TPV.e.subVectors(B, A), l = v.length() || 1e-4; m.position.copy(A).addScaledVector(v, .5); m.quaternion.setFromUnitVectors(TPV.up, v.multiplyScalar(1 / l)); m.scale.set(1, l, 1);
 }
+// tp3: no avatar a mão é desenhada a partir do pulso (a.pul = pulso em relação ao ponto da pegada, no espaço da mão): o braço vai até o
+// pulso e a mão fica na pegada. Antes o antebraço ia até o ponto da pegada (entrava na mão) e o alcance não contava a mão: nas armas
+// longas (Nova, XM1014) a mão esquerda parava uns 10 cm antes da telha e ficava solta embaixo da arma. Devolve quanto faltou (m).
 function tpArm(a, S, H, q) { // ombro S → mão H (espaço dos braços); cotovelo para baixo e para fora
-  const [L1, L2] = TP_POSE.reach, d = TPV.c.subVectors(H, S), L = clamp(d.length(), .08, L1 + L2 - .004); d.normalize();
+  const [L1, L2] = TP_POSE.reach, P = a.tw && a.pul ? TPV.f.copy(a.pul).applyQuaternion(q || TPV.q0).add(H) : H;
+  const d = TPV.c.subVectors(P, S), D = d.length(), L = clamp(D, .08, L1 + L2 - .004); d.normalize();
   const x = (L1 * L1 - L2 * L2 + L * L) / (2 * L), h = Math.sqrt(Math.max(0, L1 * L1 - x * x));
   const pv = TPV.d.set(a.s * .55, -1, .3); pv.addScaledVector(d, -pv.dot(d)).normalize();
   a.sh.position.copy(S); a.el.position.copy(S).addScaledVector(d, x).addScaledVector(pv, h);
-  a.hand.position.copy(S).addScaledVector(d, L); if (q) a.hand.quaternion.copy(q); else a.hand.quaternion.identity();
-  if (a.tw) { tpTorce(a.up, S, a.el.position, pv); tpTorce(a.fo, a.el.position, a.hand.position, pv); return; } // avatar: o lado de dentro (bíceps) fica do lado oposto ao cotovelo
-  tpSeg(a.up, S, a.el.position); tpSeg(a.fo, a.el.position, a.hand.position);
+  const Wp = TPV.g.copy(S).addScaledVector(d, L); // pulso (alcançado)
+  a.hand.position.copy(Wp).sub(P).add(H); if (q) a.hand.quaternion.copy(q); else a.hand.quaternion.identity();
+  if (a.tw) { tpTorce(a.up, S, a.el.position, pv); tpTorce(a.fo, a.el.position, Wp, pv); return D - L; } // avatar: o lado de dentro (bíceps) fica do lado oposto ao cotovelo
+  tpSeg(a.up, S, a.el.position); tpSeg(a.fo, a.el.position, a.hand.position); return D - L;
 }
 const TPT = { x: new V3(), y: new V3(), z: new V3(), m: new THREE.Matrix4() };
 function tpTorce(m, A, B, pv) { // como o tpSeg, mas com a torção certa: y de A para B, z = frente do braço = contrário do cotovelo (pv)
@@ -20071,18 +20076,33 @@ function tpPose(g, tp, pitch, k) {
   // arma: âncora (no espaço da arma) cai em T; saque/troca = arma vem de baixo
   const A = tp ? TPV.a.copy(tp.anc).applyQuaternion(q) : TPV.a.set(0, 0, 0);
   ud.gh.quaternion.copy(q); ud.gh.position.set(T[0] - A.x, T[1] - A.y - .22 * sw, T[2] - A.z);
-  const H = TPV.b;
+  const H = TPV.b, two = tp?.lh && (P.two[0] * (1 - ka) * (1 - kr) + P.two[1] * ka * (1 - kr) + P.two[2] * kr) > .5;
+  if (ud.tpL.malha) tpMaoModo(ud.tpL, two && tp.cls === 'rifle' ? 'Lfuzil' : 'L'); // avatar: mão esquerda fechada ao longo do guarda-mão
+  if (two) { // tp3: mão esquerda longe demais (arma comprida: escopetas, metralhadoras) = a arma recua no ombro até ela alcançar (no máximo 12 cm)
+    H.copy(tp.lh).applyQuaternion(q).add(ud.gh.position); if (ud.tpL.tw && ud.tpL.pul) H.add(TPV.f.copy(ud.tpL.pul).applyQuaternion(q));
+    const [L1, L2] = TP_POSE.reach, fora = H.distanceTo(sL) - (L1 + L2 - .012);
+    if (fora > 0) ud.gh.position.add(TPV.f.set(0, 0, Math.min(.12, fora * 1.2)).applyQuaternion(q));
+  }
   if (tp) H.copy(tp.rh).applyQuaternion(q).add(ud.gh.position); else H.set(.12, -.2, -.3);
   tpArm(ud.tpR, sR, H, tp ? q : null);
-  const two = tp?.lh && (P.two[0] * (1 - ka) * (1 - kr) + P.two[1] * ka * (1 - kr) + P.two[2] * kr) > .5;
   if (two) H.copy(tp.lh).applyQuaternion(q).add(ud.gh.position);
   else { const [x, y, z] = TP_POSE.L, c = Math.cos(pitch), s = Math.sin(pitch); H.set(x, y * c + z * s, -y * s + z * c); } // mão solta pendurada (desfaz a inclinação dos braços)
   tpArm(ud.tpL, sL, H, two ? q : null);
 }
+// tp3: morto: os braços largam a arma (que cai no chão) e abrem ao lado do corpo enquanto ele tomba (k 0..1); antes ficavam na pose de
+// mira, apontando para o céu com o corpo deitado
+function tpMorto(g, k) {
+  const ud = g.userData, s = ud.shK || 1, u = smooth(clamp(k, 0, 1)); ud.arms.rotation.x = lerp(ud.arms.rotation.x, 0, u); ud.head.rotation.x = lerp(ud.head.rotation.x, .35, u);
+  if (ud.tpL.malha) tpMaoModo(ud.tpL, 'L');
+  const E = TPV.eu; TPV.q.setFromEuler(E.set(-.4, 0, -.5));
+  tpArm(ud.tpR, TPV.sR.set(.25 * s, 0, 0), TPV.b.set(lerp(.2, .25 * s + .3, u), lerp(-.25, -.4, u), lerp(-.35, .02, u)), TPV.q);
+  TPV.q.setFromEuler(E.set(-.4, 0, .5));
+  tpArm(ud.tpL, TPV.sL.set(-.25 * s, 0, 0), TPV.b.set(lerp(-.2, -.25 * s - .3, u), lerp(-.25, -.4, u), lerp(-.35, .02, u)), TPV.q);
+}
 // plantando (k 'p': digita o código) ou desarmando ('d': mexe nos fios): ajoelhado, olhando para baixo, as duas mãos à frente
 function tpAct(g, kk, t) {
   const ud = g.userData, P = TP_POSE.pistol, H = TPV.b, f = kk === 'p' ? Math.max(0, Math.sin(t * 22)) * .035 : Math.sin(t * 9) * .03;
-  ud.arms.rotation.x = 0; ud.head.rotation.x = -.55;
+  ud.arms.rotation.x = 0; ud.head.rotation.x = -.55; if (ud.tpL.malha) tpMaoModo(ud.tpL, 'L');
   const k = ud.shK || 1; H.set(.08, -.5 + f, -.36); tpArm(ud.tpR, TPV.sR.fromArray(P.sh[0]).multiplyScalar(k), H, null);
   H.set(-.08, -.5 + (kk === 'p' ? 0 : -f), -.36); tpArm(ud.tpL, TPV.sL.fromArray(P.sh[1]).multiplyScalar(k), H, null);
 }
@@ -20093,7 +20113,22 @@ function tpInfo(t, w) {
   const box = new THREE.Box3(); t.updateMatrixWorld(true); t.traverseVisible(o => { if (o.isMesh) box.expandByObject(o); });
   const mz = (ud.muzzle || new V3()).clone().multiplyScalar(s), rh = (ud.rh || new V3(0, -.04, .05)).clone().multiplyScalar(s);
   const anc = cls === 'rifle' && !box.isEmpty() ? new V3(0, mz.y, box.max.z) : rh.clone(); // fuzil: soleira da coronha na altura do cano
-  return (t.userData.tp = { cls, anc, rh, lh: ud.lh ? ud.lh.clone().multiplyScalar(s) : null, mz });
+  // tp3: sem coronha (Sawed-Off, HS10, MAC-10, MP9, MP5K, Kiparis): a traseira da arma ia para o ombro e a arma inteira ficava na cara (a caixa
+  // entrava no rosto). Coronha de mentira: a mão do gatilho fica a 26 cm do ombro, como nas outras; a arma vai para a frente, na altura do olho
+  const sem = cls === 'rifle' && wd.model !== 'law' && !box.isEmpty() && box.max.z - rh.z < .17; /* a LAW vai no ombro mesmo */ if (sem) anc.z = rh.z + .26;
+  const lh = ud.lh ? ud.lh.clone().multiplyScalar(s) : null;
+  if (lh && cls === 'rifle' && !ud.lgrip) tpFundo(t, lh); // tp3: mão esquerda encostada embaixo do guarda-mão/telha desta arma (procedural ou baixada)
+  return (t.userData.tp = { cls, anc, rh, lh, mz, sem });
+}
+// tp3: o ponto da mão esquerda (furo do punho do avatar, TP_MAO.Lfuzil) vai para 1,2 cm acima do fundo da arma naquele ponto do cano:
+// raio de baixo para cima em x = 0 (só as malhas visíveis: a baixada esconde as do código). Longe do ponto de antes (bateu em outra
+// peça, ou não bateu) fica como estava. Nas armas baixadas (M4, AWP, XM1014...) a mão esquerda ficava 3 a 8 cm abaixo do guarda-mão.
+const TPF = { r: new THREE.Raycaster(), o: new V3(), d: new V3(0, 1, 0) };
+function tpFundo(t, lh) {
+  const L = []; t.traverseVisible(o => { if (o.isMesh && !o.material?.transparent) L.push(o); }); if (!L.length) return;
+  t.updateMatrixWorld(true); TPF.r.set(TPF.o.set(0, lh.y - .25, lh.z), TPF.d); TPF.r.far = .5; // o molde não tem pai: o mundo dele é o espaço do tp (já na escala)
+  const h = TPF.r.intersectObjects(L, false)[0]; if (!h) return;
+  const y = h.point.y + .012; if (y > lh.y - .05 && y < lh.y + (t.userData.dl ? .11 : .06)) lh.y = y; // a baixada fica mais alta que a do código (gatilho em rh + 5 cm): o guarda-mão dela chega a 8 cm acima do lh de antes
 }
 
 // ================================================================
@@ -24987,6 +25022,32 @@ function localSpawn(m) {
 // braçadeira nos dois braços com o bodyM (que já troca de cor com o time).
 const AVT = { mod: null, modP: null, falhou: false, w: null, n: 0, cb: new Map(), ent: new Map(), fila: [], ocup: false, mat: null, vazio: null, FINO_MAX: 2, FINO_D: 6, MEIO_D: 18, MAX_ENT: 40, MAX_FINO: 4 };
 const AVT_PRI = { m: 0, l: 1, f: 2 };
+// tp3: as mãos do avatar saem do Worker já fechadas, no espaço da mão (= o da arma, frente -z, origem no ponto da pegada), com a pose
+// do esqueleto da arma de js/avatar/avatar.js (hold): direita G (0, -,055, ,29), pulso (-,012, -,087, ,222), polo (-1, ,25, 0);
+// esquerda G (0, -,006, t), pulso (,03, -,068, t - ,055), polo (,5, -1, -,1) (no avatar x e z têm o sinal trocado). A mão (mao(), em
+// avatar.js) é um punho: y do pulso aos nós dos dedos, os dedos lado a lado em x (indicador em +x na esquerda) e fechados para -z; o
+// furo do punho fica em y ,08 e z -,022. A direita fecha num eixo inclinado para baixo (o punho da arma): certo. A esquerda fechava num
+// eixo atravessado na arma (de lado a lado, subindo), então ela ficava embaixo da telha/guarda-mão como quem segura uma barra de lado,
+// sem pegar nada (Nova e XM1014 eram as piores: além disso o braço não alcançava). Nas armas de fuzil (duas mãos no guarda-mão) a malha
+// da mão esquerda gira em volta do furo para o eixo dele ficar ao longo do cano: palma embaixo, dedos subindo pelo lado direito,
+// indicador para a frente. Mexer aqui não muda o esqueleto do avatar.js (os braços da primeira pessoa, braco.js, usam o dele).
+const TP_MAO = (() => {
+  const fr = (W, G, dor) => { const y = G.clone().sub(W).normalize(), z = dor.clone().addScaledVector(y, -dor.dot(y)).normalize(), x = new V3().crossVectors(y, z), h = W.clone().addScaledVector(y, .08).addScaledVector(z, -.022);
+    const j = p => new V3(-p.x, p.y, -p.z); // avatar -> jogo (giro de meia volta em y), em relação a G
+    return { B: new THREE.Matrix4().makeBasis(j(x), j(y), j(z)), furo: j(h.sub(G)), W: j(W.clone().sub(G)) }; };
+  const R = fr(new V3(-.012, -.087, .222), new V3(0, -.055, .29), new V3(-1, .25, 0)), L = fr(new V3(.03, -.068, -.055), new V3(0, -.006, 0), new V3(.5, -1, -.1));
+  const gira = (F, x, z, alvo) => { // malha girada: dedos ao longo de x, palma para z; o furo vai para alvo (espaço da mão)
+    const X = new V3(...x).normalize(), Z = new V3(...z); Z.addScaledVector(X, -Z.dot(X)).normalize(); const Y = new V3().crossVectors(Z, X);
+    const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z).multiply(F.B.clone().transpose())), A = new V3(...alvo);
+    return { q, p: A.clone().sub(F.furo.clone().applyQuaternion(q)), pul: F.W.clone().sub(F.furo).applyQuaternion(q).add(A) };
+  };
+  const nada = F => ({ q: new THREE.Quaternion(), p: new V3(), pul: F.W.clone() });
+  return { R: nada(R), L: nada(L), Lfuzil: gira(L, [0, 0, -1], [.25, -.97, 0], [0, 0, 0]) };
+})();
+function tpMaoModo(a, m) { // malha da mão do avatar na pose m (TP_MAO) e o pulso dela
+  if (a.modo === m || !a.malha) return; a.modo = m; const M = TP_MAO[m];
+  a.malha.quaternion.copy(M.q); a.malha.position.copy(M.p); a.pul.copy(M.pul);
+}
 function avtMod() {
   return AVT.modP ||= import('./js/avatar/avatar.js').then(m => { AVT.mod = m; avtMeuPadrao(); return m; }, e => { console.warn('avatar: módulo', e); AVT.falhou = true; return null; });
 }
@@ -25053,7 +25114,7 @@ function avtVestir(model, e, banda = true) {
     for (const [a, L] of [[ud.tpR, 'R'], [ud.tpL, 'L']]) {
       av.arm.push([a, { sh: a.sh, up: a.up, fo: a.fo }]); a.tw = true;
       for (const p of ['sh', 'up', 'fo']) { const g = new THREE.Group(); g.position.copy(a[p].position); g.quaternion.copy(a[p].quaternion); g.scale.copy(a[p].scale); ud.arms.add(g); a[p] = g; av.m[p + L] = mk(g); }
-      av.m['h' + L] = mk(a.hand);
+      a.malha = av.m['h' + L] = mk(a.hand); a.pul = new V3(); a.modo = null; tpMaoModo(a, L);
     }
     for (const n of ['inner', 'head', 'legL', 'legR']) av.m[n] = mk(ud[n]);
     av.band = [ud.tpR.up, ud.tpL.up].map(g => { const b = new THREE.Mesh(AVT.bandGeo ||= new THREE.CylinderGeometry(1, 1, 1, 16, 1, true), ud.bodyM); g.add(b); return b; });
@@ -25067,7 +25128,7 @@ function avtVestir(model, e, banda = true) {
 function avtDespir(model) {
   const ud = model.userData, av = ud.av; if (!av) return;
   for (const m of Object.values(av.m)) m.parent?.remove(m); for (const b of av.band) b.parent?.remove(b);
-  for (const [a, o] of av.arm) { a.tw = false; for (const p of ['sh', 'up', 'fo']) { a[p].parent?.remove(a[p]); a[p] = o[p]; } }
+  for (const [a, o] of av.arm) { a.tw = false; a.pul = a.malha = a.modo = null; for (const p of ['sh', 'up', 'fo']) { a[p].parent?.remove(a[p]); a[p] = o[p]; } }
   for (const o of av.oc) o.visible = true; for (const k of ['head', 'legL', 'legR']) ud[k].position.copy(av.pos[k]);
   ud.shK = 0; ud.av = null;
 }
@@ -25203,7 +25264,7 @@ function updateRemotes(dt) {
       K.kn = rp.tp?.cls === 'knife' ? (now - (rp.knT ?? -9)) / (rp.kv === 2 ? .55 : .32) : -1; K.kv = rp.kv; // golpe de faca
       K.th = (now - (rp.thT ?? -9)) / .5; // arremesso de granada: o objeto sai da mão no meio do arco e o próximo sobe no saque
       if (rp.gun) rp.gun.visible = !(K.th > .3 && K.th < 1) && !rp.dead; // morto: a arma cai no chão (não fica também na mão do corpo)
-      if (ac) tpAct(rp.model, rp.ac, now); else if (rp.alive || rp.dead) tpPose(rp.model, rp.tp, rp.pitch + dn, K); }
+      if (ac) tpAct(rp.model, rp.ac, now); else if (rp.dead) tpMorto(rp.model, (now - rp.deadT) / .45); else if (rp.alive) tpPose(rp.model, rp.tp, rp.pitch + dn, K); }
     rp.anim += dt * rp.spd * 1.7; const la = Math.sin(rp.anim) * .6 * Math.min(1, rp.spd / 5);
     // no ar (pulo / queda): pernas dobradas para a frente em vez de seguir andando
     rp.air = lerp(rp.air || 0, vy > 2.2 && !dn && !rp.dead ? 1 : 0, 1 - Math.exp(-dt * (vy > 2.2 ? 14 : 6)));
@@ -36457,7 +36518,7 @@ function pgStage() {
   requestAnimationFrame(V.loop);
 }
 function pgPose(g) { // de pé, braços soltos ao lado do corpo (sem arma)
-  const ud = g.userData, k = ud.shK || 1; ud.arms.rotation.x = 0;
+  const ud = g.userData, k = ud.shK || 1; ud.arms.rotation.x = 0; if (ud.tpL.malha) tpMaoModo(ud.tpL, 'L');
   tpArm(ud.tpR, TPV.sR.set(.25 * k, 0, 0), TPV.b.set(.25 * k + .05, -.6, -.06), TPV.q.setFromEuler(TPV.eu.set(-.25, 0, -.15)));
   tpArm(ud.tpL, TPV.sL.set(-.25 * k, 0, 0), TPV.b.set(-.25 * k - .05, -.6, -.06), TPV.q.setFromEuler(TPV.eu.set(-.25, 0, .15)));
   ud.gh.visible = false;
