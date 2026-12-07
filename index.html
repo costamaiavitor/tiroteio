@@ -34387,7 +34387,7 @@ CAMP_GANCHOS.msg.dr = m => { // { e: 'preso' | 'solta' | 'morte' }
   else if (m.e === 'morte') { if (!drXZ(m)) return; const p = new V3(m.x, .3, m.z); play('dragua', p); puff(p, 0x050807, 3.2, 1, .5); }
 };
 { const tel0 = CAMP_GANCHOS.msg.tel; CAMP_GANCHOS.msg.tel = m => { // correção (O3-D07, visto pelo O3-D11): o mesmo aviso (cp + mensagem do ar) uma vez só
-  const L = CAMP.c?.tel; if (L?.length && m && typeof m.a === 'string' && finN(m.s)) { const fim = now + m.s, k = JSON.stringify(['disco', 'linha', 'setor'].includes(m.f) && Array.isArray(m.p) ? m.p.slice(0, 8) : []); /* O3-D16: o p como o tel guarda (sem forma = []) */ if (L.some(t => t.a === m.a && Math.abs(t.t0 + t.s - fim) < .15 && JSON.stringify(t.p) === k)) return; }
+  const L = CAMP.c?.tel; if (L?.length && m && typeof m.a === 'string' && finN(m.s)) { const fim = now + m.s, k = JSON.stringify(['disco', 'linha', 'setor'].includes(m.f) && Array.isArray(m.p) ? m.p.slice(0, 8) : []); /* O3-D16: o p como o tel guarda (sem forma = []) */ if (L.some(t => t.a === m.a && (Math.abs(t.t0 + t.s - fim) < .15 || (finN(m.at) && Math.abs(t.t0 + t.s + t.at - fim - m.at) < .15)) && JSON.stringify(t.p) === k)) return; } /* onda 5: o cp que chega já no ativo (s = 0, at = o que falta) também é o mesmo aviso: compara o fim do ativo (antes virava um 2º aviso e os 3 tiros da rajada recomeçavam nele) */
   return tel0(m); }; }
 if (DEBUG) { const ganchos = () => window.__T ? Object.assign(window.__T, { CAMP_DIRETOR, DRSRV, DRCLI, DR_POSE, drDanoFraco, drCoro, drSolta, drTick, drFase, drPregadores, drModelo, CAMP_ZKS, CAMP_G, campPilarRestaura, srvZUse: typeof srvZUse === 'function' ? srvZUse : undefined }) : setTimeout(ganchos, 50); setTimeout(ganchos, 0); }
 // ===== FIM O3-D13 =====
