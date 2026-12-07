@@ -26444,7 +26444,7 @@ function srvCheckTimeouts() {
 const CARGA_SEGURA = 90000; // um PC lento leva 30-60 s no Sanatório; mais que isso, a sala não fica presa a um PC travado
 function srvCarregando() { // ids dos jogadores que ainda montam o mapa (vazio = todos prontos ou passou do prazo)
   const pn = performance.now(); if (!S.cargaT0 || pn - S.cargaT0 > CARGA_SEGURA) return null;
-  const ids = []; if (WARM && S.players.has(C.myId)) ids.push(C.myId);
+  const ids = []; if (WARM && S.players.has(C.myId) && !(DEBUG && window.__simLock)) ids.push(C.myId); // testes com o relógio travado (T.sim): o aquecimento corre no relógio de verdade e não segura o simulado
   for (const c of NET.conns.values()) if (c.carga && c.carga >= S.cargaT0 - 1000 && c.pid && S.players.has(c.pid)) ids.push(c.pid);
   if (!ids.length) S.cargaT0 = 0; // todo mundo pronto: não volta a segurar (quem entra no meio não para a partida)
   return ids.length ? ids : null;
