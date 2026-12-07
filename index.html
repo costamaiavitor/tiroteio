@@ -21553,7 +21553,8 @@ function vxBracos(root, P, W2, X) { // troca a malha dos braços (com esqueleto)
 // gráfico Baixo) ficam os braços do pacote pintados pelo shader (vxbAvatar). Cache por código do boneco + arquivo; troca do boneco
 // (skinsChanged) refaz.
 const AVB = { ent: new Map(), vivos: [], w: null, n: 0, cb: new Map(), mat: null };
-const avbOn = () => VX.on && CFG.gfx !== 'baixo' && !window.__vxExport && !window.__semAvb;
+const AVB_FORMA = false; /* forma do braço refeita pelo boneco (VXB3): desligada — em alguns bonecos (manga grossa, luva escura) o braço saía gigante e a mão esfarelada/transparente; ficam os braços do pacote pintados com as cores do boneco (vxbAvatar) */
+const avbOn = () => AVB_FORMA && VX.on && CFG.gfx !== 'baixo' && !window.__vxExport && !window.__semAvb;
 function avbMat() { if (!AVB.mat) { AVB.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .74, metalness: 0, name: 'voxPele' }); AVB.mat.userData.env = .7; vxEnv(); } return AVB.mat; }
 function avbWorker() { /* Worker próprio (o dos bonecos fica livre para os bots) */
   if (AVB.w !== null) return AVB.w;
