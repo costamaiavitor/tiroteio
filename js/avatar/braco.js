@@ -14,15 +14,15 @@ const V3 = THREE.Vector3;
 const KEY = (i, j, k) => ((i + 4096) * 8192 + (j + 4096)) * 8192 + (k + 4096);
 const VIZ6 = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], V6 = Int8Array.from(VIZ6.flat());
 const V26 = []; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) if (a || b || c) V26.push(a, b, c);
-export const BRACO = { pele: .86, jit: .035, banda: [4, 9], fora: [4, 9], farelo: [400, .05], miolo: [3, 2], folga: [2.5, 4], claro: .35, rDedo: .011, rPol: .0145, mao: .95, rBraco: .085, rAnte: .07 }; /* pele: raio da pele do boneco / raio do braço do pacote; banda: camadas em volta do arquivo em que cada cubo leva os pesos do voxel do pacote mais perto; fora: até quantas camadas da casca do pacote a superfície do boneco vai (depois disso é vazio: o braço não incha nem se abre); farelo: pedaço solto menor que min(n, fração do maior) sai; miolo: margem para dentro do envelope do pacote que é sempre cheia (grossa, fina); folga: além do envelope do pacote (unidades finas); r*: raio máximo em volta do trecho do boneco */
+export const BRACO = { pele: .86, jit: .035, banda: [4, 9], fora: [4, 9], farelo: [400, .05], miolo: [3, 2], folga: [2.5, 4], claro: .35, vinco: { dedo: .38, palma: .6, tom: [1, .86, 1, .86, .94], peso: .15 }, relevo: [.45, 1.5, 1, .35], rDedo: .011, rPol: .0145, mao: .95, rBraco: .085, rAnte: .07 }; /* pele: raio da pele do boneco / raio do braço do pacote; banda: camadas em volta do arquivo em que cada cubo leva os pesos do voxel do pacote mais perto; fora: até quantas camadas da casca do pacote a superfície do boneco vai (depois disso é vazio: o braço não incha nem se abre); farelo: pedaço solto menor que min(n, fração do maior) sai; miolo: margem para dentro do envelope do pacote que é sempre cheia (grossa, fina); folga: além do envelope do pacote (unidades finas); r*: raio máximo em volta do trecho do boneco; vinco: escurecer do cubo de um dedo encostado em outro dedo / na palma, tom de cada dedo (mínimo ao indicador, polegar) e o peso de osso que já conta como dedo; relevo: luminância relativa da cor cozida do pacote na mão [mín, máx, força na luva e roupa, força na pele] */
 
 function le(buf) { /* 'VXB2' -> grossa (unidades 2h) e fina (h) */
   const dv = new DataView(buf); if (buf.byteLength < 16 || dv.getUint32(0, true) !== 0x32425856) return null;
   const hf = dv.getFloat32(4, true), nc = dv.getUint32(8, true), nf = dv.getUint32(12, true); let o = 16;
-  const ler = n => { const I = new Int32Array(n), J = new Int32Array(n), K = new Int32Array(n), BI = new Uint8Array(n * 4), BW = new Float32Array(n * 4);
-    for (let t = 0; t < n; t++, o += 17) { I[t] = dv.getInt16(o, true); J[t] = dv.getInt16(o + 2, true); K[t] = dv.getInt16(o + 4, true); let s = 0;
+  const ler = n => { const I = new Int32Array(n), J = new Int32Array(n), K = new Int32Array(n), BI = new Uint8Array(n * 4), BW = new Float32Array(n * 4), LU = new Float32Array(n); /* LU: luminância da cor cozida do pacote */
+    for (let t = 0; t < n; t++, o += 17) { I[t] = dv.getInt16(o, true); J[t] = dv.getInt16(o + 2, true); K[t] = dv.getInt16(o + 4, true); let s = 0; LU[t] = (dv.getUint8(o + 6) * .2126 + dv.getUint8(o + 7) * .7152 + dv.getUint8(o + 8) * .0722) / 255;
       for (let q = 0; q < 4; q++) { BI[t * 4 + q] = dv.getUint8(o + 9 + q); s += BW[t * 4 + q] = dv.getUint8(o + 13 + q) / 255; } if (s > 0) for (let q = 0; q < 4; q++) BW[t * 4 + q] /= s; }
-    return { n, I, J, K, BI, BW }; };
+    return { n, I, J, K, BI, BW, LU }; };
   const C = ler(nc), F = ler(nf); return { hf, C, F };
 }
 function grava(hf, Vc, Vf) { /* 'VXB3': o do vxbPack e mais 1 byte por voxel com as faces a desenhar */
@@ -126,6 +126,7 @@ export function gerarBraco(cfg0, pack) {
   const envBin = (g, x, y, z) => { const E = ENV[g], dx = x - E.P0.x, dy = y - E.P0.y, dz = z - E.P0.z, t = (dx * E.y.x + dy * E.y.y + dz * E.y.z) / E.L, a = dx * E.x.x + dy * E.x.y + dz * E.x.z, c = dx * E.z.x + dy * E.z.y + dz * E.z.z;
     envT = t; const it = Math.max(0, Math.min(NT - 1, Math.floor((t + .4) / 1.8 * NT))), ia = Math.floor((Math.atan2(c, a) / (2 * Math.PI) + .5) * NA) % NA; envR = Math.hypot(a, c); return it * NA + ia; };
   let envR = 0, envT = 0;
+  const DEDO = new Int8Array(nb).fill(-1); /* vinco: palma 0, dedos 1-4 (do mínimo ao indicador), polegar 5; -1 fora da mão */
   const H0 = {}, MB = new Array(nb).fill(null), CK = new Array(nb).fill(null), info = { lados: {} }; /* CK: onde o ponto levado pode cair (falange: perto do trecho do dedo do boneco; mão: fora dos dedos dobrados do boneco) */
   for (const s in L) {
     const X = L[s], sa = ladoAv[s], H = k['hd' + sa], Sa = k['S' + sa], Ea = k['E' + sa], Wa = k['W' + sa];
@@ -178,6 +179,7 @@ export function gerarBraco(cfg0, pack) {
       c.forEach((b, q) => { GR[b] = envNovo(J[q], J[q + 1], FhP[0]); MB[b] = seg[q]; CK[b] = { t: 1, a: JA[q], b: JA[q + 1], r: (poli.length === 3 ? BRACO.rPol : BRACO.rDedo) + infL }; }); };
     X.dedos.forEach((c, n) => falange(c, dedA[n]));
     if (X.pol) falange(X.pol, polA);
+    for (const b of X.sub) if (!fal.has(b)) DEDO[b] = 0; X.dedos.forEach((c, n) => { for (const b of c) DEDO[b] = n + 1; }); if (X.pol) for (const b of X.pol) DEDO[b] = 5;
     info.lados[s] = { avatar: sa, espelho: esp, palma: ex, rUP, rFP, rUA, rFA, radU, radF, radH, syU, syF, syH, dedos: X.dedos.length, pol: !!X.pol, S: X.S.toArray().map(x => +x.toFixed(1)), E: X.E.toArray().map(x => +x.toFixed(1)), W: X.W.toArray().map(x => +x.toFixed(1)) };
   }
   for (const [S, g] of [[C, true], [F, false]]) for (let t = 0; t < S.n; t++) { let bw = 0, b = -1; for (let q = 0; q < 4; q++) if (S.BW[t * 4 + q] > bw) { bw = S.BW[t * 4 + q]; b = S.BI[t * 4 + q]; } if (bw < .5 || GR[b] < 0) continue;
@@ -194,6 +196,7 @@ export function gerarBraco(cfg0, pack) {
   const ladoMaisPerto = (x, y, z) => { let m = null, md = 1e18; for (const s in L) { const d = L[s].S.distanceToSquared(new V3(x, y, z)) + L[s].W.distanceToSquared(new V3(x, y, z)); if (d < md) { md = d; m = s; } } return m; };
   // ---- fonte dos pesos: os voxels do arquivo (grossa e fina) numa tabela
   const NS = C.n + F.n, SBI = new Uint8Array(NS * 4), SBW = new Float32Array(NS * 4); SBI.set(C.BI); SBI.set(F.BI, C.n * 4); SBW.set(C.BW); SBW.set(F.BW, C.n * 4);
+  const SLU = new Float32Array(NS); SLU.set(C.LU); SLU.set(F.LU, C.n);
   const pmao = src => { let w = 0; for (let q = 0; q < 4; q++) if (papel[SBI[src * 4 + q]] === 3) w += SBW[src * 4 + q]; return w; };
   // centro de um cubo -> boneco (média dos mapas dos ossos); devolve a escala (m do boneco por unidade fina) do osso de maior peso
   const pa = [0, 0, 0];
@@ -209,62 +212,91 @@ export function gerarBraco(cfg0, pack) {
     if (c.t === 1) { _p.set(pa[0], pa[1], pa[2]); _a.subVectors(c.b, c.a); const t = Math.max(0, Math.min(1, _b.subVectors(_p, c.a).dot(_a) / _a.lengthSq())); return _p.distanceTo(_b.copy(c.a).addScaledVector(_a, t)) <= c.r; }
     const e = c.Hi, y = e[1] * pa[0] + e[5] * pa[1] + e[9] * pa[2] + e[13], z = e[2] * pa[0] + e[6] * pa[1] + e[10] * pa[2] + e[14], x = e[0] * pa[0] + e[4] * pa[1] + e[8] * pa[2] + e[12]; return !((y > .03 && z < -.02) || (y > .09 && z < -.012) || y < -.05 || y > .13 || x < -.065 || x > .065 || z > .05 || z < -.04); };
   // ---- uma grade (passo 2 = grossa, 1 = fina): banda em volta do arquivo, depois a superfície do boneco seguida para fora da banda.
-  // Células numa tabela de espalhamento com arrays tipados (i, j, k, voxel do arquivo de onde vêm os pesos, estado, distância da banda);
-  // filas com as coordenadas empacotadas num número (a tabela pode crescer no meio)
+  // Células em blocos de 8x8x8 (índice dos blocos denso na caixa das sementes com margem: toda célula nasce a no máximo max(R, Rf) + 1
+  // passos da banda; cada célula guarda a fonte dos pesos, o estado, a distância da banda e se já foi para a saída). O índice de uma célula
+  // não muda quando os arrays crescem (antes: tabela de espalhamento, o tempo ia quase todo em procurar a célula)
   let amostras = 0;
   const PK = (i, j, k) => ((i + 2048) * 4096 + (j + 2048)) * 4096 + (k + 2048);
   const grade = (st, R, Rf, quer) => {
-    let cap = 1 << 18, m = cap - 1, n = 0, KI = new Int16Array(cap), KJ = new Int16Array(cap), KK = new Int16Array(cap), US = new Uint8Array(cap), SRC = new Int32Array(cap), ST = new Uint8Array(cap), DD = new Uint8Array(cap);
-    const hs = (i, j, k) => (Math.imul(i, 73856093) ^ Math.imul(j, 19349663) ^ Math.imul(k, 83492791)) & m;
-    const acha = (i, j, k) => { let h = hs(i, j, k); while (US[h]) { if (KI[h] === i && KJ[h] === j && KK[h] === k) return h; h = (h + 1) & m; } return -1 - h; };
-    const cresce = () => { const o = { KI, KJ, KK, US, SRC, ST, DD }, oc = cap; cap *= 2; m = cap - 1; KI = new Int16Array(cap); KJ = new Int16Array(cap); KK = new Int16Array(cap); US = new Uint8Array(cap); SRC = new Int32Array(cap); ST = new Uint8Array(cap); DD = new Uint8Array(cap);
-      for (let x = 0; x < oc; x++) if (o.US[x]) { const h = -1 - acha(o.KI[x], o.KJ[x], o.KK[x]); KI[h] = o.KI[x]; KJ[h] = o.KJ[x]; KK[h] = o.KK[x]; US[h] = 1; SRC[h] = o.SRC[x]; ST[h] = o.ST[x]; DD[h] = o.DD[x]; } };
-    const poe = (i, j, k, src, d) => { let h = acha(i, j, k); if (h >= 0) return -1; if (n * 2 > cap) { cresce(); h = acha(i, j, k); } h = -1 - h; KI[h] = i; KJ[h] = j; KK[h] = k; US[h] = 1; SRC[h] = src; ST[h] = 0; DD[h] = d; n++; return h; };
+    const S0 = st === 2 ? C : F, S1 = st === 2 ? F : C, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+    const caixa = (i, j, k) => { if (i < lo[0]) lo[0] = i; if (j < lo[1]) lo[1] = j; if (k < lo[2]) lo[2] = k; if (i > hi[0]) hi[0] = i; if (j > hi[1]) hi[1] = j; if (k > hi[2]) hi[2] = k; };
+    for (let t = 0; t < S0.n; t++) caixa(S0.I[t], S0.J[t], S0.K[t]);
+    for (let t = 0; t < S1.n; t++) if (st === 2) caixa(Math.floor(S1.I[t] / 2), Math.floor(S1.J[t] / 2), Math.floor(S1.K[t] / 2)); else { caixa(S1.I[t] * 2, S1.J[t] * 2, S1.K[t] * 2); caixa(S1.I[t] * 2 + 1, S1.J[t] * 2 + 1, S1.K[t] * 2 + 1); }
+    const MG = Math.max(R, Rf) + 3, X0 = lo[0] - MG, Y0 = lo[1] - MG, Z0 = lo[2] - MG, LX = hi[0] + MG - X0 + 1, LY = hi[1] + MG - Y0 + 1, LZ = hi[2] + MG - Z0 + 1;
+    const NBY = (LY >> 3) + 1, NBZ = (LZ >> 3) + 1, BR = new Int32Array(((LX >> 3) + 1) * NBY * NBZ).fill(-1), BO = [];
+    /* US: célula existe; SU: resposta de sup guardada (1 sim, 2 não); FO: célula já na saída */
+    let cap = 1 << 18, nbk = 0, n = 0, US = new Uint8Array(cap), SRC = new Int32Array(cap), ST = new Uint8Array(cap), DD = new Uint8Array(cap), SU = new Uint8Array(cap), FO = new Uint8Array(cap);
+    const cresce = () => { cap *= 2; const g = (A, T) => { const B2 = new T(cap); B2.set(A); return B2; }; US = g(US, Uint8Array); SRC = g(SRC, Int32Array); ST = g(ST, Uint8Array); DD = g(DD, Uint8Array); SU = g(SU, Uint8Array); FO = g(FO, Uint8Array); };
+    const acha = (i, j, k) => { const a = i - X0, b = j - Y0, c = k - Z0; if (a < 0 || b < 0 || c < 0 || a >= LX || b >= LY || c >= LZ) return -1;
+      const bk = BR[((a >> 3) * NBY + (b >> 3)) * NBZ + (c >> 3)]; if (bk < 0) return -1; const h = bk << 9 | (a & 7) << 6 | (b & 7) << 3 | (c & 7); return US[h] ? h : -1; };
+    const KI = h => BO[(h >> 9) * 3] + (h >> 6 & 7), KJ = h => BO[(h >> 9) * 3 + 1] + (h >> 3 & 7), KK = h => BO[(h >> 9) * 3 + 2] + (h & 7);
+    const poe = (i, j, k, src, d) => { if (acha(i, j, k) >= 0) return -1; const a = i - X0, b = j - Y0, c = k - Z0;
+      if (a < 0 || b < 0 || c < 0 || a >= LX || b >= LY || c >= LZ) throw new Error('braço: célula fora da caixa');
+      const ib = ((a >> 3) * NBY + (b >> 3)) * NBZ + (c >> 3); let bk = BR[ib]; if (bk < 0) { bk = BR[ib] = nbk++; if (nbk << 9 > cap) cresce(); BO.push(X0 + (a & ~7), Y0 + (b & ~7), Z0 + (c & ~7)); }
+      const h = bk << 9 | (a & 7) << 6 | (b & 7) << 3 | (c & 7); US[h] = 1; SRC[h] = src; ST[h] = 0; DD[h] = d; n++; return h; };
+    const QU = new Uint8Array(NS); for (let s2 = 0; s2 < NS; s2++) QU[s2] = quer(s2) ? 1 : 0; quer = s2 => QU[s2] === 1;
     let fila = [];
-    const semente = (i, j, k, src) => { if (poe(i, j, k, src, 0) >= 0) fila.push(PK(i, j, k)); };
-    const S0 = st === 2 ? C : F, S1 = st === 2 ? F : C;
+    const semente = (i, j, k, src) => { const h = poe(i, j, k, src, 0); if (h >= 0) fila.push(h); };
     for (let t = 0; t < S0.n; t++) semente(S0.I[t], S0.J[t], S0.K[t], st === 2 ? t : C.n + t);
     for (let t = 0; t < S1.n; t++) { const src = st === 2 ? C.n + t : t;
       if (st === 2) semente(Math.floor(S1.I[t] / 2), Math.floor(S1.J[t] / 2), Math.floor(S1.K[t] / 2), src);
       else if (pmao(src) > .25) for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) for (let c = 0; c < 2; c++) semente(S1.I[t] * 2 + a, S1.J[t] * 2 + b, S1.K[t] * 2 + c, src); }
-    const banda = fila.slice(), des = x => { const k = x % 4096, r = (x - k) / 4096, j = r % 4096; return [(r - j) / 4096 - 2048, j - 2048, k - 2048]; };
-    for (let r = 1; r <= R; r++) { const nova = []; for (const x of fila) { const [i, j, k] = des(x), src = SRC[acha(i, j, k)]; for (let q = 0; q < 18; q += 3) { const a = V6[q], b = V6[q + 1], c = V6[q + 2]; if (poe(i + a, j + b, k + c, src, r) >= 0) { nova.push(PK(i + a, j + b, k + c)); banda.push(PK(i + a, j + b, k + c)); } } } fila = nova; }
-    const cheio = h => { if (ST[h]) return ST[h] === 1; if (DD[h] > Rf) { ST[h] = 2; return false; } /* além do alcance da busca: vazio (a casca fecha ali; cheio sem casca deixava a face escondida e um buraco) */ const rm = leva((KI[h] + .5) * st, (KJ[h] + .5) * st, (KK[h] + .5) * st, SRC[h]); amostras++;
-      if (miolo(SRC[h], (KI[h] + .5) * st, (KJ[h] + .5) * st, (KK[h] + .5) * st, BRACO.miolo[st - 1])) { ST[h] = 1; return true; }
-      if (!rm || !pode(SRC[h], (KI[h] + .5) * st, (KJ[h] + .5) * st, (KK[h] + .5) * st, BRACO.folga[st - 1])) { ST[h] = 2; return false; } /* fora do envelope do pacote: vazio, a superfície fecha ali */ ST[h] = amo(pa[0], pa[1], pa[2], rm * st, out).D <= 0 ? 1 : 2; return ST[h] === 1; };
-    const cel = (i, j, k, src, d) => { let h = acha(i, j, k); if (h >= 0) return h; /* distância da banda: a menor dos vizinhos que já existem + 1 */
+    const banda = fila.slice();
+    for (let r = 1; r <= R; r++) { const nova = []; for (const x of fila) { const i = KI(x), j = KJ(x), k = KK(x), src = SRC[x]; for (let q = 0; q < 18; q += 3) { const h = poe(i + V6[q], j + V6[q + 1], k + V6[q + 2], src, r); if (h >= 0) { nova.push(h); banda.push(h); } } } fila = nova; }
+    const cheio = h => { if (ST[h]) return ST[h] === 1; if (DD[h] > Rf) { ST[h] = 2; return false; } /* além do alcance da busca: vazio (a casca fecha ali; cheio sem casca deixava a face escondida e um buraco) */
+      const x = (KI(h) + .5) * st, y = (KJ(h) + .5) * st, z = (KK(h) + .5) * st; amostras++;
+      if (miolo(SRC[h], x, y, z, BRACO.miolo[st - 1])) { ST[h] = 1; return true; } /* o miolo não depende do ponto levado: leva só depois */
+      const rm = leva(x, y, z, SRC[h]);
+      if (!rm || !pode(SRC[h], x, y, z, BRACO.folga[st - 1])) { ST[h] = 2; return false; } /* fora do envelope do pacote: vazio, a superfície fecha ali */ ST[h] = amo(pa[0], pa[1], pa[2], rm * st, out).D <= 0 ? 1 : 2; return ST[h] === 1; };
+    const cel = (i, j, k, src, d) => { const h = acha(i, j, k); if (h >= 0) return h; /* distância da banda: a menor dos vizinhos que já existem + 1 */
       for (let q = 0; q < 18; q += 3) { const g = acha(i + V6[q], j + V6[q + 1], k + V6[q + 2]); if (g >= 0 && DD[g] + 1 < d) d = DD[g] + 1; } return poe(i, j, k, src, Math.min(255, d)); };
-    const sup = (i, j, k) => { const h = acha(i, j, k); if (!cheio(h)) return false; const src = SRC[h], d = DD[h] + 1;
-      for (let q = 0; q < 18; q += 3) { const g = cel(i + V6[q], j + V6[q + 1], k + V6[q + 2], src, d); if (!cheio(g) || !quer(SRC[g])) return true; } return false; }; /* vizinho da outra grade (costura braço | mão) também expõe: a casca de cada grade fecha sozinha */
-    const saida = [], fora = new Set(); let fila2 = [];
-    for (const x of banda) { const [i, j, k] = des(x); if (sup(i, j, k) && quer(SRC[acha(i, j, k)])) { fora.add(x); saida.push(i, j, k, SRC[acha(i, j, k)]); fila2.push(x); } }
-    while (fila2.length) { const nova = []; for (const x of fila2) { const k = x % 4096, r = (x - k) / 4096, j = r % 4096, i = (r - j) / 4096 - 2048, h0 = acha(i, j - 2048, k - 2048), src = SRC[h0], d = DD[h0] + 1;
-      for (let q = 0; q < 78; q += 3) { const a = i + V26[q], b = j - 2048 + V26[q + 1], c = k - 2048 + V26[q + 2], y = PK(a, b, c); if (fora.has(y)) continue; const h = cel(a, b, c, src, d); if (DD[h] > Rf) continue;
-        if (sup(a, b, c)) { const s2 = SRC[acha(a, b, c)]; if (quer(s2)) { fora.add(y); saida.push(a, b, c, s2); nova.push(y); } } } } fila2 = nova; }
+    const sup = h => { if (SU[h]) return SU[h] === 1; let r = false; /* a resposta não muda depois da primeira vez (os vizinhos ficam criados e o cheio guardado): guardada */
+      if (cheio(h)) { const i = KI(h), j = KJ(h), k = KK(h), src = SRC[h], d = DD[h] + 1;
+        for (let q = 0; q < 18; q += 3) { const g = cel(i + V6[q], j + V6[q + 1], k + V6[q + 2], src, d); if (!cheio(g) || !quer(SRC[g])) { r = true; break; } } } /* vizinho da outra grade (costura braço | mão) também expõe: a casca de cada grade fecha sozinha */
+      SU[h] = r ? 1 : 2; return r; };
+    const saida = []; let fila2 = [];
+    for (const h of banda) if (sup(h) && quer(SRC[h])) { FO[h] = 1; saida.push(h); fila2.push(h); }
+    while (fila2.length) { const nova = []; for (const x of fila2) { const i = KI(x), j = KJ(x), k = KK(x), src = SRC[x], d = DD[x] + 1;
+      for (let q = 0; q < 78; q += 3) { const a = i + V26[q], b = j + V26[q + 1], c = k + V26[q + 2]; let h = acha(a, b, c); if (h >= 0) { if (FO[h]) continue; } else h = cel(a, b, c, src, d); if (DD[h] > Rf) continue;
+        if (sup(h) && quer(SRC[h])) { FO[h] = 1; saida.push(h); nova.push(h); } } } fila2 = nova; }
     // pedaços soltos (casca fechada pequena, longe do resto: farelo em volta dos dedos) saem inteiros; nenhuma face escondida aponta para
     // eles (vizinho de face é do mesmo pedaço), então a casca que fica continua fechada
-    { const comp = new Map(), tam = []; for (let x = 0; x < saida.length; x += 4) { const y0 = PK(saida[x], saida[x + 1], saida[x + 2]); if (comp.has(y0)) continue; const c0 = tam.length; let n2 = 0; comp.set(y0, c0); const pil = [y0];
-        while (pil.length) { const y = pil.pop(), [i, j, k] = des(y); n2++; for (let q = 0; q < 78; q += 3) { const z = PK(i + V26[q], j + V26[q + 1], k + V26[q + 2]); if (fora.has(z) && !comp.has(z)) { comp.set(z, c0); pil.push(z); } } } tam.push(n2); }
+    { const comp = new Int32Array(nbk << 9).fill(-1), tam = []; for (const h0 of saida) { if (comp[h0] >= 0) continue; const c0 = tam.length; let n2 = 0; comp[h0] = c0; const pil = [h0];
+        while (pil.length) { const y = pil.pop(), i = KI(y), j = KJ(y), k = KK(y); n2++; for (let q = 0; q < 78; q += 3) { const z = acha(i + V26[q], j + V26[q + 1], k + V26[q + 2]); if (z >= 0 && FO[z] && comp[z] < 0) { comp[z] = c0; pil.push(z); } } } tam.push(n2); }
       const mx = Math.max(0, ...tam), min = Math.min(BRACO.farelo[0], mx * BRACO.farelo[1]), s2 = [];
-      for (let x = 0; x < saida.length; x += 4) { const y = PK(saida[x], saida[x + 1], saida[x + 2]); if (tam[comp.get(y)] >= min) s2.push(saida[x], saida[x + 1], saida[x + 2], saida[x + 3]); else fora.delete(y); }
-      info['farelo' + st] = (saida.length - s2.length) / 4; saida.length = 0; for (const e of s2) saida.push(e); }
+      for (const h of saida) if (tam[comp[h]] >= min) s2.push(h); else FO[h] = 0;
+      info['farelo' + st] = saida.length - s2.length; saida.length = 0; for (const e of s2) saida.push(e); }
     // faces de cada cubo (bit f = vizinho f vazio no boneco, ou cheio mas da outra grade: a costura braço | mão fica fechada). O arquivo
     // leva as faces prontas ('VXB3'): o lado de dentro da casca nunca é desenhado (sem isso, quase o dobro de triângulos)
-    for (let x = 0; x < saida.length; x += 4) { const i = saida[x], j = saida[x + 1], k = saida[x + 2], h0 = acha(i, j, k); let mk = 0;
-      for (let q = 0, f = 0; q < 18; q += 3, f++) { const g = cel(i + V6[q], j + V6[q + 1], k + V6[q + 2], SRC[h0], DD[h0] + 1); if (!cheio(g) || !quer(SRC[g])) mk |= 1 << f; } saida[x + 3] = SRC[h0] * 64 + mk; }
-    info['cel' + st] = n; return saida;
+    // vinco (só a mão, grade fina): na mão fechada (faca) os dedos encostam uns nos outros e na palma e a luva virava um bloco só. O cubo
+    // de um dedo que tem (26 vizinhos) um cubo de outro dedo ou da palma na saída escurece; os dedos vizinhos alternam um pouco o tom.
+    // Só a cor muda (a forma e as faces continuam as mesmas)
+    const res = [], vc = st === 1 ? new Float32Array(saida.length).fill(1) : null;
+    if (vc) { const LB = new Int8Array(nbk << 9).fill(-1), V = BRACO.vinco, lab = src => { const ac = [0, 0, 0, 0, 0, 0]; let mao = 0; for (let q = 0; q < 4; q++) { const d = DEDO[SBI[src * 4 + q]], w = SBW[src * 4 + q]; if (d >= 0) { mao += w; ac[d] += w; } }
+        let l = mao > .5 ? 0 : -1, mw = V.peso; for (let d = 1; d < 6; d++) if (ac[d] >= mw) { mw = ac[d]; l = d; } return l; }; /* dedo com peso >= V.peso (o nó do dedo, que o pacote pesa mais na palma, entra no dedo) */
+      for (const h of saida) LB[h] = lab(SRC[h]);
+      saida.forEach((h0, n) => { const d = LB[h0]; if (d < 0) return; const i = KI(h0), j = KJ(h0), k = KK(h0); let m = d > 0 ? V.tom[d - 1] : 1;
+        for (let q = 0; q < 78; q += 3) { const g = acha(i + V26[q], j + V26[q + 1], k + V26[q + 2]); if (g < 0 || !FO[g]) continue; const f = LB[g]; if (f >= 0 && f !== d && (d > 0 || f > 0)) m = Math.min(m, d > 0 && f > 0 ? V.dedo : V.palma); }
+        vc[n] = m; }); }
+    for (const h0 of saida) { const i = KI(h0), j = KJ(h0), k = KK(h0); let mk = 0;
+      for (let q = 0, f = 0; q < 18; q += 3, f++) { const g = cel(i + V6[q], j + V6[q + 1], k + V6[q + 2], SRC[h0], DD[h0] + 1); if (!cheio(g) || !quer(SRC[g])) mk |= 1 << f; } res.push(i, j, k, SRC[h0] * 64 + mk); }
+    info['cel' + st] = n; if (vc) res.vc = vc; return res;
   };
   info.tPrep = Math.round((typeof performance !== 'undefined' ? performance : Date).now() - t0);
   const Vc = grade(2, BRACO.banda[0], BRACO.fora[0], src => pmao(src) <= .5), Vf = grade(1, BRACO.banda[1], BRACO.fora[1], src => pmao(src) > .5);
   info.tGrade = Math.round((typeof performance !== 'undefined' ? performance : Date).now() - t0);
   // ---- cor (sRGB 0..255, chuvisco do voxel fino) e pesos
   const lin = x => Math.pow(x, 2.2), srgb = x => Math.pow(x, 1 / 2.2);
-  const fecha = (V, st) => { const r = [];
+  // relevo do pacote na mão: a cor cozida do arquivo (costuras e dobras da luva do pacote, que marcam os dedos) multiplica a do boneco
+  // pela luminância relativa (a média da mão = 1); na pele à mostra entra fraco (as costuras são da luva)
+  let luM = 0, luN = 0; for (let t = 0; t < NS; t++) if (pmao(t) > .5) { luM += SLU[t]; luN++; } luM = luN ? luM / luN : 1;
+  const fecha = (V, st) => { const r = [], vc = V.vc;
     for (let x = 0; x < V.length; x += 4) { const i = V[x], j = V[x + 1], k = V[x + 2], src = Math.floor(V[x + 3] / 64), mk = V[x + 3] % 64, rm = leva((i + .5) * st, (j + .5) * st, (k + .5) * st, src); amo(pa[0], pa[1], pa[2], rm * st, out);
       let c = corPrim(PA, out.O, out.PT, pa[0], pa[1], pa[2]); if (!c) { amo(pa[0], pa[1], pa[2], .06, out); c = corPrim(PA, out.O, out.PT, pa[0], pa[1], pa[2]) || [.5, .5, .5]; }
       const pele = (out.PT >= 0 ? PA[out.PT] : PA[out.O])?.tag === 'pele', jt = 1 + (hash3(i, j, k) - .5) * 2 * BRACO.jit; c = [c[0] * jt, c[1] * jt, c[2] * jt];
       if (pele) { const l = c[0] * .3 + c[1] * .59 + c[2] * .11; if (l > .75) c = c.map(y => y * .75 / l); }
       else { const cl = c.map(y => lin(Math.min(1, Math.max(0, y)))), mm = .2126 * cl[0] + .7152 * cl[1] + .0722 * cl[2]; if (mm > BRACO.claro) c = cl.map(y => srgb(y * BRACO.claro / mm)); }
+      if (st === 1) { let m = vc ? vc[x / 4] : 1; if (pmao(src) > .5 && luM > 0) { const z = Math.min(BRACO.relevo[1], Math.max(BRACO.relevo[0], SLU[src] / luM)); m *= 1 + (z - 1) * (pele ? BRACO.relevo[3] : BRACO.relevo[2]); } if (m !== 1) c = c.map(y => y * m); }
       const bi = [], bw = []; let tot = 0; for (let q = 0; q < 4; q++) { bi.push(SBI[src * 4 + q]); const w = Math.round(SBW[src * 4 + q] * 255); bw.push(w); tot += w; } bw[0] += 255 - tot;
       r.push({ i, j, k, mk, c: c.map(y => Math.round(Math.min(1, Math.max(0, y)) * 255)), bi, bw }); }
     return r; };

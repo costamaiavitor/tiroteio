@@ -123,8 +123,12 @@ export function normalizar(cfg0 = {}) {
   return cfg;
 }
 // braços da primeira pessoa no jogo: pele, tipo e cor da luva, tipo e cor da manga (cores sólidas '#hex'; camo vira a cor de base)
+// camuflagem como cor sólida: a média das cores na proporção em que aparecem (a 1.ª, a de fundo, sozinha clareava o braço: MultiCam virava creme)
+const CAMO_PESO = [.45, .25, .18, .12];
+function camoMedia(nome) { const P = CAMOS[nome].p.map(hx), m = [0, 0, 0]; let t = 0; P.forEach((c, i) => { const w = CAMO_PESO[i] ?? .08; t += w; for (let k = 0; k < 3; k++) m[k] += c[k] * w; });
+  return '#' + m.map(x => Math.round(x / t * 255).toString(16).padStart(2, '0')).join(''); }
 export function bracos(cfg0) {
-  const cfg = normalizar(cfg0), cc = cfg.cores, rc = (part, tab) => { let x = cc[part]; if (x === undefined) x = (tab[cfg[part]] || [])[0]; if (x === 'camo') x = cfg.camo; if (Array.isArray(x)) x = x[0]; return typeof x === 'string' ? base(x) : null; };
+  const cfg = normalizar(cfg0), cc = cfg.cores, rc = (part, tab) => { let x = cc[part]; if (x === undefined) x = (tab[cfg[part]] || [])[0]; if (x === 'camo') x = cfg.camo; if (Array.isArray(x)) x = x[0]; return typeof x === 'string' ? (CAMOS[x] ? camoMedia(x) : base(x)) : null; };
   const manga = TRONCO_MANGA[cfg.tronco] || 'longa', luva = LUVAS[cfg.luvas] && cfg.luvas !== 'nenhuma' ? cfg.luvas : 'nenhuma';
   return { pele: PELES[cfg.pele] || cfg.pele, luva, corLuva: luva === 'nenhuma' ? null : rc('luvas', LUVA_COR), manga, corManga: manga === 'nenhuma' ? null : rc('tronco', TRONCO_COR) };
 }
