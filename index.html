@@ -21431,8 +21431,8 @@ function vxbAvMat(m) {
   const U = m.userData.av = { avOn: { value: 0 }, avSL: { value: 9 }, avSM: { value: 2.02 }, avLuva: { value: new THREE.Color() }, avPonta: { value: new THREE.Color() }, avManga: { value: new THREE.Color() }, avPele: { value: new THREE.Color() } };
   m.onBeforeCompile = sh => { Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 avR; uniform float avOn, avSL, avSM; uniform vec3 avLuva, avPonta, avManga, avPele;')
-      .replace('#include <color_vertex>', '#include <color_vertex>\n#ifdef USE_COLOR\nif (avOn > .5 && avR.z > 0.) { float s = avR.x * 2.; vec3 c = s >= avSL ? avLuva : s < avSM ? avManga : avPele; vec3 b = mix(c, avPonta, avR.y); float z = avR.z * 2.; vColor.rgb = z <= 1. ? b * z : min(b * z, b + (1. - b) * (z - 1.) * .3); }\n#endif'); };
-  m.customProgramCacheKey = () => 'voxPeleAv';
+      .replace('#include <color_vertex>', '#include <color_vertex>\n#ifdef USE_COLOR\nif (avOn > .5 && avR.z > 0.) { float s = avR.x * 2.; vec3 c = s >= avSL ? avLuva : s < avSM ? avManga : avPele; vec3 b = mix(c, avPonta, avR.y); float z = avR.z * 2.; float kp = (all(equal(c, avPele)) ? 1. - avR.y : 0.) + (all(equal(avPonta, avPele)) ? avR.y : 0.); z = mix(z, 1. + (z - 1.) * .35, kp); vColor.rgb = z <= 1. ? b * z : min(b * z, b + (1. - b) * (z - 1.) * .3); }\n#endif'); };
+  m.customProgramCacheKey = () => 'voxPeleAv'; /* chk2: na pele à mostra (sem manga, sem luva, ponta do meio dedo) o relevo cozido do pacote (dobras e trama da manga) cai a 35%: o braço nu parecia uma manga cor de pele */
   vxbAvatar();
 }
 function vxbAvatar() { /* cores do boneco salvo nos uniforms (barato: só refaz quando o código do avatar muda) */
