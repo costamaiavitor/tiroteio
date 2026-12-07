@@ -21075,7 +21075,7 @@ async function vxwAbre(buf) { // gzip -> binário; se o servidor já entregou se
   const u = new Uint8Array(buf, 0, Math.min(2, buf.byteLength)); if (u[0] !== 0x1f || u[1] !== 0x8b) return buf;
   return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 }
-function vxwFaz(tipo, buf, meio) { return vxwAbre(buf).then(b => (tipo === 'bracos' ? vxwBracos : vxwArma)(b, meio)); }
+function vxwFaz(tipo, buf, meio) { return vxwAbre(buf).then(b => { if (tipo !== 'bracos') return vxwArma(b, meio); const r = vxwBracos(b, meio); if (r) { r.src = b; r.meio = meio; r.tr.push(b); } return r; }); } /* mem2: braços: o arquivo aberto volta junto (é o que fica guardado) */
 const VXW = { w: null, n: 0, cb: new Map() };
 function vxwPede(tipo, buf, meio) { // monta no Worker (os buffers vão e voltam transferidos); sem Worker: uma vez, no ócio
   if (VXW.w === null) try {
@@ -21097,10 +21097,30 @@ function vxGeo(g) {
   geo.boundingSphere = new THREE.Sphere(new V3((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 2);
   geo.userData.keep = true; return geo;
 }
+// mem2: braços em voxel (VX.cache 'bracos_*' e os do boneco, AVB): o formato guardado na CPU passa a ser o arquivo de voxels já aberto
+// (VXB2/VXB3, ~3-4 MB) e não a malha montada (~50-70 MB cada: posição, normal, cor, ossos, pesos, índice e o avR). Os arrays da
+// malha saem logo depois de subir para a placa e também quando o braço do boneco (AVB) toma o lugar da malha do pacote; se o three
+// precisar deles de novo (contexto WebGL perdido, geometria descartada e usada de novo, volta ao braço do pacote) eles são refeitos
+// na hora, pela mesma conta (vxwBracos e vxbRegiao) e iguais. A malha na placa é a mesma de antes. Medido (Vila, Médio): ~150 MB.
+const VXBL = { n: 0 };
+function vxbAttr(geo, a) { // array sob demanda: lido depois de sair, refaz a malha toda a partir do arquivo
+  if (!a || a.__vxb) return; a.__vxb = 1; let v = a.array;
+  Object.defineProperty(a, 'array', { configurable: true, get() { if (v === null) vxbRefaz(geo); return v; }, set(x) { v = x; } });
+  a.__solta = () => { v = null; }; a.__tem = () => v !== null;
+  a.onUpload(function () { v = null; }); // o three já subiu (o createBuffer usa a referência que leu antes)
+}
+function vxbLibera(geo, src) { if (!src) return geo; geo.userData.vxSrc = src; if (!geo.boundingBox) geo.computeBoundingBox(); for (const k in geo.attributes) vxbAttr(geo, geo.attributes[k]); vxbAttr(geo, geo.index); return geo; }
+function vxbSoltaCpu(geo) { if (!geo?.userData.vxSrc) return; for (const k in geo.attributes) geo.attributes[k].__solta?.(); geo.index?.__solta?.(); }
+function vxbRefaz(geo) { // mesma conta do Worker, no fio principal (raro)
+  const S = geo.userData.vxSrc, r = vxwBracos(S.buf, S.meio); VXBL.n++; if (!r) throw new Error('vxb: arquivo');
+  const A = geo.attributes, m = { position: 'p', normal: 'n', color: 'c', skinIndex: 'si', skinWeight: 'sw' };
+  for (const k in m) if (A[k]) A[k].array = r.geo[m[k]]; geo.index.array = r.geo.i;
+  if (A.avR && geo.userData.vxbAvR) { const a = A.avR; geo.deleteAttribute('avR'); vxbRegiao(geo, ...geo.userData.vxbAvR); const b = geo.attributes.avR; geo.setAttribute('avR', a); a.array = b.array; }
+}
 const vxBytes = g => { let s = 0; if (g) { for (const k in g.attributes) s += g.attributes[k].array.byteLength; s += g.index?.array.byteLength || 0; } return s; };
 function vxEnt(tipo, r) {
   if (!r) return null; let bytes = 0, tri = 0; const geo = g => { const x = vxGeo(g); bytes += vxBytes(x); tri += g.i.length / 3; return x; };
-  if (tipo === 'bracos') return { h: r.h, geo: geo(r.geo), bytes, tri };
+  if (tipo === 'bracos') return { h: r.h, geo: vxbLibera(geo(r.geo), r.src && { buf: r.src, meio: r.meio }), bytes, tri };
   const partes = r.partes.map(p => { for (const k in p.vx) bytes += p.vx[k].byteLength; return vxComV({ malha: p.malha, osso: p.osso, h: p.h, geos: p.geos.map(g => g && geo(g)), vx: p.vx }); });
   return { partes, bytes, tri };
 }
@@ -21585,7 +21605,7 @@ function vxbRegiao(geo, o, h) { /* avR de cada face (4 vértices seguidos = uma 
     for (let k = 0; k < 4; k++) { out[(v0 + k) * 4] = r; out[(v0 + k) * 4 + 1] = t; out[(v0 + k) * 4 + 3] = 255; } }
   const med = soma / Math.max(1, n >> 2) || 1;
   for (let f = 0; f < n >> 2; f++) { const z = Math.round(Math.min(1.9, Math.max(.3, lum[f] / med)) / 2 * 255); for (let k = 0; k < 4; k++) out[(f * 4 + k) * 4 + 2] = z; }
-  geo.setAttribute('avR', new THREE.BufferAttribute(out, 4, true));
+  geo.setAttribute('avR', new THREE.BufferAttribute(out, 4, true)); if (geo.userData.vxSrc) { geo.userData.vxbAvR = [o, h]; vxbAttr(geo, geo.attributes.avR); } // mem2
 }
 // item 0: o reflexo dos voxels da mão segue a luz do mapa (VM_ENV), como os materiais da arma feita no código: à noite (Zumbi, Sanatório,
 // exposição 1,4) o reflexo cheio da sala branca deixava a arma quase branca
@@ -21654,6 +21674,7 @@ function vxBracos(root, P, W2, X) { // troca a malha dos braços (com esqueleto)
     const vm = new THREE.SkinnedMesh(c.geo, vxbMat()); vm.name = 'voxBraco'; vm.userData.vox = 1; vm.frustumCulled = false;
     o.parent.add(vm); vm.position.copy(o.position); vm.quaternion.copy(o.quaternion); vm.scale.copy(o.scale); vm.updateMatrixWorld(true);
     vm.bind(o.skeleton, o.bindMatrix.clone().multiply(new THREE.Matrix4().makeScale(c.h, c.h, c.h))); o.visible = false; // posição em unidades de voxel: o passo entra na matriz de amarração
+    vm.boundingSphere = c.geo.boundingSphere.clone().applyMatrix4(vm.bindMatrix); if (c.geo.boundingBox) vm.boundingBox = c.geo.boundingBox.clone().applyMatrix4(vm.bindMatrix); /* mem2: na pose de amarração (só ordena o desenho; a conta pelos vértices com os ossos lia 1,5 milhão de vértices e eles não ficam mais na CPU) */
     avbPoe(vm, nome, o, c); /* avb: os braços do boneco (mesmo esqueleto) entram no lugar quando ficarem prontos */
   });
 }
@@ -21681,7 +21702,7 @@ function avbPoe(vm, nome, o, c) {
 }
 function avbAplica(vm) {
   const u = vm.userData, cod = avtLimpa(PROF.data?.av) || '', ch = cod + '|' + u.avbNome, e = cod && avbOn() ? AVB.ent.get(ch) : null;
-  if (e?.geo && e.h === u.avbH) { if (vm.geometry !== e.geo) { vm.geometry = e.geo; vm.material = avbMat(); } return; }
+  if (e?.geo && e.h === u.avbH) { if (vm.geometry !== e.geo) { vm.geometry = e.geo; vm.material = avbMat(); if (!AVB.vivos.some(r => r.deref()?.geometry === u.avb0)) vxbSoltaCpu(u.avb0); } return; } /* mem2: a malha do pacote que ninguém desenha sai da CPU (volta sozinha se precisar) */
   if (vm.geometry !== u.avb0) { vm.geometry = u.avb0; vm.material = vxbMat(); }
   if (cod && avbOn() && e === undefined && !VX2.aq) avbPede(ch, cod, u.avbNome, u.avbOssos()); /* no aquecimento do mapa (faca montada no ócio) não pede: pede quando a arma for para a mão */
 }
@@ -38547,7 +38568,7 @@ if (DEBUG) window.__T = { get NOW() { return now; }, FPA, attOn, vxExport, vxbEx
   sim(sec, dt = 1 / 60) { window.__simLock = true; if (window.__simNow) now = window.__simNow; for (let t = 0; t < sec; t += dt) { now += dt; tick(dt); } window.__simNow = now; } };
 if (DEBUG) Object.assign(window.__T, { remoteGunTpl, RGUN, VX2, VX3L, zBoxShow, arma3, setRemoteGun, getRemote, AR, arsenalUI, ATT, ARVX, arVox, arSnap, arModel: () => ARV, BIND, BIND_A, bindPoe, bindTira, bindPadrao, bindConflito, bindLoad, bHeld, kN, inputDown, inputUp, ctlUI, lostConnection, sairSala, MSQ, NET_: () => NET, leaveGame, limiteSilencio, ligacaoViva, SILENCIO, patente, fimPartida, LB_: () => LB, dsEndScreen, mpUI, centerMsg, lbChatAdd }); // testes (pendências de proporção, 3ª pessoa e Arsenal)
 if (DEBUG) Object.assign(window.__T, { c4Maos, maoBuild, vmScene, MAO, fpIK }); // E3: testes das mãos únicas
-if (DEBUG) Object.assign(window.__T, { vxbAvatar, vxbRegiao, VXB, AVB, avbTodos, skinsChanged }); /* L1: braços com a luva e a manga do boneco */
+if (DEBUG) Object.assign(window.__T, { vxbAvatar, vxbRegiao, VXB, AVB, VXBL, avbTodos, skinsChanged }); /* L1: braços com a luva e a manga do boneco */
 if (DEBUG) Object.assign(window.__T, { VX2, vxObj, vx3, vxAquecer, knBuild, vxDrena: () => { const t = performance.now(); while (VX2.fila.length) vxPasso(null, 1e9); return performance.now() - t; }, RGUN, remoteGunTpl, setRemoteGun, c4Maos, cloneShared, DROPM, vxBHAND: () => BHAND, vxWarm: () => !!WARM }); // vx2: medição
 if (DEBUG) Object.assign(window.__T, { R1, R1enc, R1dec, r1PosH, r1PosC, r1FastDec }); // R1: ganchos de teste do formato de fio
 // ===== O2-C01: ganchos de teste para a auditoria de itens (tools/itens/auditoria.mjs); só leitura e as funções do próprio jogo, nada de gameplay =====
