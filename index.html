@@ -21582,7 +21582,7 @@ function avbAplica(vm) {
   if (cod && avbOn() && e === undefined && !VX2.aq) avbPede(ch, cod, u.avbNome, u.avbOssos()); /* no aquecimento do mapa (faca montada no ócio) não pede: pede quando a arma for para a mão */
 }
 // cache no IndexedDB (arquivo 'VXB3' pronto, por código do boneco + arquivo + versão do gerador): a volta à partida não refaz a conta
-const AVB_VER = 'b2', AVB_IDB = { db: null, max: 8 };
+const AVB_VER = 'b3', AVB_IDB = { db: null, max: 8 };
 function avbIdb() { if (AVB_IDB.db === null) AVB_IDB.db = new Promise(ok => { try { const q = indexedDB.open('dangun-bracos', 1); q.onupgradeneeded = () => q.result.createObjectStore('b'); q.onsuccess = () => ok(q.result); q.onerror = q.onblocked = () => ok(null); } catch { ok(null); } }); return AVB_IDB.db; }
 function avbIdbLe(k) { return avbIdb().then(db => db && new Promise(ok => { try { const q = db.transaction('b').objectStore('b').get(k); q.onsuccess = () => ok(q.result?.buf || null); q.onerror = () => ok(null); } catch { ok(null); } })); }
 function avbIdbPoe(k, buf) { avbIdb().then(db => { if (!db) return; try { const st = db.transaction('b', 'readwrite').objectStore('b'); st.put({ buf, t: Date.now() }, k);
@@ -22924,7 +22924,7 @@ const FPKNIFE = { url: 'assets/fps/knife/scene.gltf', k: .01, eye: [0, 8, -22], 
   clips: { idle: [0, 42], inspect: [43, 66], stab: [66, 87], slash: [87, 112], slash2: [112, 138], draw: [138, 153] },
   // ponto de encaixe do modelo (FPKN: guarda da KA-BAR / centro do anel da karambit) vai para Q no pacote,
   // fwd/up: para onde vão o cano (lâmina) e o dorso do modelo; len: comprimento total (cm)
-  fit: { knife: { Q: [0, 6.3, .2], fwd: [0, 1, 0], up: [0, 0, -1], len: 30 }, karambit: { Q: [1.6, 8.5, .2], fwd: [0, 1, 0], up: [-1, 0, 0], len: 30 } } }; // butterfly: lâmina de lado para a câmera e mais à frente (os cabos não passam tanto do mindinho) // butterfly: cabos fechados no punho, lâmina saindo pelo lado do indicador
+  fit: { knife: { Q: [0, 5.8, .2], fwd: [0, 1, 0], up: [0, 0, -1], len: 30 } /* fc2: 5 mm para trás: a guarda encosta no indicador (o couro laranja do cabo aparecia entre os dois como um pedaço de pele) */, karambit: { Q: [1.6, 8.5, .2], fwd: [0, 1, 0], up: [-1, 0, 0], len: 30 } } }; // butterfly: lâmina de lado para a câmera e mais à frente (os cabos não passam tanto do mindinho) // butterfly: cabos fechados no punho, lâmina saindo pelo lado do indicador
 const knPack = () => FPC['k:pack'] || (FPC['k:pack'] = new GLTFLoader().loadAsync(FPKNIFE.url).then(g => (FPC['k:pack'] = g), e => { console.warn('faca', e); delete FPC['k:pack']; }));
 // E3: pré-carga no ócio (ao receber o inventário) do que as mãos únicas usam: pacote e braços voxel da faca (com a luva trocada), pacotes
 // da pistola/fuzil (granadas e C4) e o pacote das armas feitas no código do inventário; até ficar pronto a troca mostra as mãos antigas.
