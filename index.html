@@ -19943,7 +19943,7 @@ let GM_VM = false; // gunModel chamado pela primeira pessoa (lá a arma baixada 
 function dlGun(g, id, M) {
   const fw = fpw3(id), D = fw?.m && FPM[fw.m], key = D && 'm:' + fw.m;
   if (!D) return;
-  if (!fpReady(key)) { if (!FPC[key]) fpLoad(key); return; }
+  if (!fpReady(key)) { if (!FPC[key]) fpPedeMundo(key); return; } // mem1: na fila; o molde é refeito quando chegar
   if (B08.gate && !b08Ok('c|' + key)) { b08Pedir('c|' + key); return; } // O1-B08: na mão dos outros só entra pronta (programas e texturas)
   const ms = SkeletonUtils.clone(FPC[key].scene);
   ms.traverse(o => { if (o.isMesh && D.hide?.includes(o.name)) o.visible = false; }); ms.updateMatrixWorld(true);
@@ -20761,9 +20761,40 @@ const FPC = {}; // cache dos glTF carregados ('p:pacote' e 'm:modelo')
 function fpLoad(key) {
   if (FPC[key]) return FPC[key];
   const url = key[0] === 'p' ? FPK[key.slice(2)].url : 'assets/fps/w/' + ({ karambit: 'butterfly' }[key.slice(2)] || key.slice(2)) + '/scene.gltf'; // a faca 'karambit' agora é a butterfly
-  return (FPC[key] = new GLTFLoader().loadAsync(url).then(g => (FPC[key] = g), e => { console.warn('fps', key, e); delete FPC[key]; }));
+  return (FPC[key] = new GLTFLoader().loadAsync(url).then(g => (FPC[key] = fpEnxuga(g)), e => { console.warn('fps', key, e); delete FPC[key]; }));
 }
 const fpReady = k => FPC[k] && !(FPC[k] instanceof Promise);
+// ===== mem1: modelos das armas só quando precisa =====
+// Medido (Vila, Médio): os ~30 glTF das armas (todos baixados 8 s depois de abrir a página, para o mundo e a mão dos outros) ficavam
+// com ~460 MB alcançáveis (imagens decodificadas, o .bin inteiro no cache do parser, geometria). Agora baixa só o que aparece: o
+// inventário (fpPre/fpBuild), o que os outros jogadores e o chão mostram (dlGun pede; o molde é refeito quando chega: rgunRefaz),
+// a Caixa/baú quando alguém para diante dela ou sorteia (fpFilaCaixa) e o Arsenal/loja quando abrem (arVox). O pedido do mundo vai numa
+// fila de um arquivo por vez (o parse é no fio principal). Do glTF pronto sai o parser (json, o .bin inteiro e os caches dele:
+// a geometria já tem as suas fatias), igual a desenho.
+function fpEnxuga(g) { delete g.parser; return g; }
+const FPF = { fila: [], on: false };
+function fpLoadFila(key) { // modelo pedido pelo mundo (mão dos outros, chão, Caixa): um por vez; o pedido direto (fpLoad) passa na frente
+  if (FPC[key]) return Promise.resolve(FPC[key]);
+  return new Promise(ok => { FPF.fila.push([key, ok]); fpFilaAnda(); });
+}
+function fpFilaAnda() {
+  if (FPF.on) return; const it = FPF.fila.shift(); if (!it) return; FPF.on = true;
+  const [key, ok] = it; Promise.resolve(fpLoad(key)).then(g => { FPF.on = false; ok(g); fpFilaAnda(); }, () => { FPF.on = false; ok(null); fpFilaAnda(); });
+}
+function rgunRefaz(m) { // o modelo baixado m chegou (ou ficou pronto no mapa): refaz os moldes da 3ª pessoa feitos sem ele (todas as skins)
+  if (typeof RGUN === 'undefined') return; const z = C.st?.mode === 'zombies';
+  for (const [k, t] of [...RGUN]) { if (t.userData.dl) continue; const p = k.split('|'), mid = p[0];
+    if (fpw3(mid)?.m !== m || (p[2] === 'z') !== z) continue; try { remoteGunTpl(mid, p[1] || null); } catch (e) { console.warn('rgun', mid, e); } }
+}
+function fpPedeMundo(key) { // dlGun: baixa na fila e refaz os moldes quando chegar
+  if (FPC[key]) return; fpLoadFila(key).then(g => { if (g) setTimeout(() => rgunRefaz(key.slice(2))); });
+}
+const FPCX = { feito: false };
+function fpFilaCaixa() { // Caixa/baú: os modelos que a roleta mostra, na fila (uma vez por página)
+  if (FPCX.feito || typeof ZBOXLIST === 'undefined') return; FPCX.feito = true;
+  for (const id of ZBOXLIST) { const m = fpw3(id)?.m; if (m && FPM[m]) fpPedeMundo('m:' + m); }
+}
+// ===== mem1 fim =====
 const FP_ESPERA = 8; // s: até quanto a arma da mão fica escondida esperando o pacote dela (vmSetWeapon)
 // ===== O1-B08: armas baixadas (glTF) prontas antes do 1º desenho =====
 // Medido (B08, Médio, partida logo depois de abrir a página): mesmo com o B04 compilando no ócio, o 1º desenho de cada arma baixada
@@ -20807,7 +20838,7 @@ function b08Itens(id) { // malhas que vão ser desenhadas: 'c|m:x' arma na mão 
   return L;
 }
 const b08Chaves = id => id.split('|').slice(1).filter(Boolean);
-function b08Fim(j, ok) { if (ok) { if (!b08Ok(j.id)) B08.n++; B08.ok.set(j.id, j.mapa); if (VX.on && j.id.startsWith('c|m:') && W[j.id.slice(4)]) setTimeout(() => { if (inGame && (UNI || C.st?.mode !== 'zombies')) remoteGunTpl(j.id.slice(4), null); }); } else if (B08.job.get(j.id) === j) B08.job.delete(j.id); B08.aq.delete(j); j.r(); } // vx2: o molde da arma dos bots já vai para a fila de voxel no aquecimento
+function b08Fim(j, ok) { if (ok) { if (!b08Ok(j.id)) B08.n++; B08.ok.set(j.id, j.mapa); if (j.id.startsWith('c|m:')) setTimeout(() => { if (inGame) rgunRefaz(j.id.slice(4)); }); /* mem1: as skins também */ if (VX.on && j.id.startsWith('c|m:') && W[j.id.slice(4)]) setTimeout(() => { if (inGame && (UNI || C.st?.mode !== 'zombies')) remoteGunTpl(j.id.slice(4), null); }); } else if (B08.job.get(j.id) === j) B08.job.delete(j.id); B08.aq.delete(j); j.r(); } // vx2: o molde da arma dos bots já vai para a fila de voxel no aquecimento
 function b08Pedir(id) { // prepara no ócio; j.p resolve quando ficar pronta (ou quando o mapa mudar)
   if (VX.on && id.startsWith('v|')) { const k = id.split('|'), m = k[2]?.slice(2), sup = m && FPM[m] && W[m]?.snd === 'silenced' && !W[m]?.sil; // USP-S/MP5-SD: o arquivo é o com supressor (o da USP sem ele não existe: era um 404 no console)
     vxLoad(vxNome(id + (sup ? '|sup' : ''))); vxLoad('bracos_' + (k[3] || k[1]).slice(2) + '_0'); } // vx: os arquivos da arma e dos braços também vêm no aquecimento
@@ -22998,7 +23029,7 @@ const FPKNIFE = { url: 'assets/fps/knife/scene.gltf', k: .01, eye: [0, 8, -22], 
   // ponto de encaixe do modelo (FPKN: guarda da KA-BAR / centro do anel da karambit) vai para Q no pacote,
   // fwd/up: para onde vão o cano (lâmina) e o dorso do modelo; len: comprimento total (cm)
   fit: { knife: { Q: [0, 5.8, .2], fwd: [0, 1, 0], up: [0, 0, -1], len: 30 } /* fc2: 5 mm para trás: a guarda encosta no indicador (o couro laranja do cabo aparecia entre os dois como um pedaço de pele) */, karambit: { Q: [1.6, 8.5, .2], fwd: [0, 1, 0], up: [-1, 0, 0], len: 30 } } }; // butterfly: lâmina de lado para a câmera e mais à frente (os cabos não passam tanto do mindinho) // butterfly: cabos fechados no punho, lâmina saindo pelo lado do indicador
-const knPack = () => FPC['k:pack'] || (FPC['k:pack'] = new GLTFLoader().loadAsync(FPKNIFE.url).then(g => (FPC['k:pack'] = g), e => { console.warn('faca', e); delete FPC['k:pack']; }));
+const knPack = () => FPC['k:pack'] || (FPC['k:pack'] = new GLTFLoader().loadAsync(FPKNIFE.url).then(g => (FPC['k:pack'] = fpEnxuga(g)), e => { console.warn('faca', e); delete FPC['k:pack']; }));
 // E3: pré-carga no ócio (ao receber o inventário) do que as mãos únicas usam: pacote e braços voxel da faca (com a luva trocada), pacotes
 // da pistola/fuzil (granadas e C4) e o pacote das armas feitas no código do inventário; até ficar pronto a troca mostra as mãos antigas.
 function maoPre(inv) {
@@ -28074,7 +28105,7 @@ function zClearHolder(h) { while (h.children.length) { const c = h.children[0]; 
 const ZBOXM = new Map(); // modelos da roleta da caixa, construídos uma vez
 function zBoxShow(w) {
   const b = ZC.world?.box; if (!b || (b.cur === w && !arma3Nova(b.holder.children[0]))) return;
-  while (b.holder.children.length) b.holder.remove(b.holder.children[0]); b.cur = w; if (!w) return; // modelos da caixa ficam em cache (a roleta troca de arma várias vezes por segundo)
+  while (b.holder.children.length) b.holder.remove(b.holder.children[0]); b.cur = w; if (!w) return; fpFilaCaixa(); // mem1; modelos da caixa ficam em cache (a roleta troca de arma várias vezes por segundo)
   let m = ZBOXM.get(w); if (!m || arma3Nova(m)) { m = arma3(w, w === 'monkey' ? 3 : 2); m.rotation.y = Math.PI / 2; ZBOXM.set(w, m); }
   b.holder.add(m); fpPreDepois(w, 350, () => b.cur === w); // item 0: a sorteada (a roleta troca mais rápido que isso)
 }
@@ -28679,7 +28710,7 @@ function zInteract(dt) {
     cand(dist, { k: 'perk', id: pk.k, txt, ok, cost, sub: P.desc }); // sub: o que a bebida faz, embaixo do preço
   }
   { const L = ZD.boxes[ZC.box.loc], dist = dd(L.x, L.z);
-    if (dist < 2.3) {
+    if (dist < 2.3) { fpFilaCaixa(); // mem1: diante da Caixa os modelos da roleta já vêm baixando
       if (ZC.box.st === 'idle') { const c = ZC.fire > now ? 10 : 950; cand(dist, { k: 'box', cost: c, txt: `Caixa Misteriosa [${c}]${c < 950 ? ' — LIQUIDAÇÃO' : ''}` }); }
       else if (ZC.box.st === 'offer' && ZC.box.user === C.myId && ZC.box.w) cand(dist, { k: 'boxtake', txt: `Pegar ${zWName(ZC.box.w)}` });
     } }
@@ -30655,7 +30686,7 @@ function zintBauDa(p, w, back, cur) { // host: entrega (letais e macaco como na 
 const ZBAU_LUZ = new THREE.MeshBasicMaterial({ color: 0xd8e0c8 }); // lâmpada do armário (compartilhada)
 const ZBAU_M = new Map(); // modelos do baú, construídos uma vez (separados do ZBOXM: um modelo só tem um pai)
 function zintBauMostra(e, w) {
-  if (e.cur === w && !arma3Nova(e.holder.children[0])) return; while (e.holder.children.length) e.holder.remove(e.holder.children[0]); e.cur = w; if (!w || !W[w]) return;
+  if (e.cur === w && !arma3Nova(e.holder.children[0])) return; while (e.holder.children.length) e.holder.remove(e.holder.children[0]); e.cur = w; if (!w || !W[w]) return; fpFilaCaixa(); // mem1
   let m = ZBAU_M.get(w); if (!m || arma3Nova(m)) { m = arma3(w, w === 'monkey' ? 2.6 : e.esc); m.rotation.y = Math.PI / 2; ZBAU_M.set(w, m); }
   e.holder.add(m); fpPreDepois(w, 350, () => e.cur === w); // item 0
 }
@@ -38506,8 +38537,8 @@ window.abrirCampoTiro = abrirCampoTiro; window.emCampoTiro = () => !!CAMPO.on; w
 applyQuality();
 loadHands();
 loadArms();
-fpLoad('p:ak'); fpLoad('m:knife'); fpLoad('m:karambit'); FPC['k:pack'] = new GLTFLoader().loadAsync(FPKNIFE.url).then(g => (FPC['k:pack'] = g));
-setTimeout(() => { let q = Promise.resolve(); for (const k of Object.keys(FPM)) q = q.then(() => fpLoad('m:' + k)); }, 8000); // modelos das armas aos poucos (mundo e mãos dos outros)
+fpLoad('p:ak'); fpLoad('m:knife'); fpLoad('m:karambit'); FPC['k:pack'] = new GLTFLoader().loadAsync(FPKNIFE.url).then(g => (FPC['k:pack'] = fpEnxuga(g)));
+// mem1: os modelos das armas não baixam mais todos de uma vez (8 s depois de abrir): cada um quando aparece (fpPedeMundo)
 requestAnimationFrame(frame);
 // ganchos de depuração (usados nos testes automáticos); só em desenvolvimento (DEBUG), nunca no site publicado
 if (DEBUG) queueMicrotask(() => { if (window.__T) Object.assign(window.__T, { DS, dsIntroStart, dsIntroEnd, dsEndScreen, dsMedal, dsLevelUp, dsMvp, warmMsg, centerMsg, feedAdd, showHitmarker, toast }); }); /* DS */
