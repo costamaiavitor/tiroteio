@@ -209,50 +209,66 @@ export function gerarBraco(cfg0, pack) {
     if (c.t === 1) { _p.set(pa[0], pa[1], pa[2]); _a.subVectors(c.b, c.a); const t = Math.max(0, Math.min(1, _b.subVectors(_p, c.a).dot(_a) / _a.lengthSq())); return _p.distanceTo(_b.copy(c.a).addScaledVector(_a, t)) <= c.r; }
     const e = c.Hi, y = e[1] * pa[0] + e[5] * pa[1] + e[9] * pa[2] + e[13], z = e[2] * pa[0] + e[6] * pa[1] + e[10] * pa[2] + e[14], x = e[0] * pa[0] + e[4] * pa[1] + e[8] * pa[2] + e[12]; return !((y > .03 && z < -.02) || (y > .09 && z < -.012) || y < -.05 || y > .13 || x < -.065 || x > .065 || z > .05 || z < -.04); };
   // ---- uma grade (passo 2 = grossa, 1 = fina): banda em volta do arquivo, depois a superfície do boneco seguida para fora da banda.
-  // Células numa tabela de espalhamento com arrays tipados (i, j, k, voxel do arquivo de onde vêm os pesos, estado, distância da banda);
-  // filas com as coordenadas empacotadas num número (a tabela pode crescer no meio)
+  // Células em blocos de 8x8x8 (índice dos blocos denso na caixa das sementes com margem: toda célula nasce a no máximo max(R, Rf) + 1
+  // passos da banda; cada célula guarda a fonte dos pesos, o estado, a distância da banda e se já foi para a saída). O índice de uma célula
+  // não muda quando os arrays crescem (antes: tabela de espalhamento, o tempo ia quase todo em procurar a célula)
   let amostras = 0;
   const PK = (i, j, k) => ((i + 2048) * 4096 + (j + 2048)) * 4096 + (k + 2048);
   const grade = (st, R, Rf, quer) => {
-    let cap = 1 << 18, m = cap - 1, n = 0, KI = new Int16Array(cap), KJ = new Int16Array(cap), KK = new Int16Array(cap), US = new Uint8Array(cap), SRC = new Int32Array(cap), ST = new Uint8Array(cap), DD = new Uint8Array(cap);
-    const hs = (i, j, k) => (Math.imul(i, 73856093) ^ Math.imul(j, 19349663) ^ Math.imul(k, 83492791)) & m;
-    const acha = (i, j, k) => { let h = hs(i, j, k); while (US[h]) { if (KI[h] === i && KJ[h] === j && KK[h] === k) return h; h = (h + 1) & m; } return -1 - h; };
-    const cresce = () => { const o = { KI, KJ, KK, US, SRC, ST, DD }, oc = cap; cap *= 2; m = cap - 1; KI = new Int16Array(cap); KJ = new Int16Array(cap); KK = new Int16Array(cap); US = new Uint8Array(cap); SRC = new Int32Array(cap); ST = new Uint8Array(cap); DD = new Uint8Array(cap);
-      for (let x = 0; x < oc; x++) if (o.US[x]) { const h = -1 - acha(o.KI[x], o.KJ[x], o.KK[x]); KI[h] = o.KI[x]; KJ[h] = o.KJ[x]; KK[h] = o.KK[x]; US[h] = 1; SRC[h] = o.SRC[x]; ST[h] = o.ST[x]; DD[h] = o.DD[x]; } };
-    const poe = (i, j, k, src, d) => { let h = acha(i, j, k); if (h >= 0) return -1; if (n * 2 > cap) { cresce(); h = acha(i, j, k); } h = -1 - h; KI[h] = i; KJ[h] = j; KK[h] = k; US[h] = 1; SRC[h] = src; ST[h] = 0; DD[h] = d; n++; return h; };
+    const S0 = st === 2 ? C : F, S1 = st === 2 ? F : C, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+    const caixa = (i, j, k) => { if (i < lo[0]) lo[0] = i; if (j < lo[1]) lo[1] = j; if (k < lo[2]) lo[2] = k; if (i > hi[0]) hi[0] = i; if (j > hi[1]) hi[1] = j; if (k > hi[2]) hi[2] = k; };
+    for (let t = 0; t < S0.n; t++) caixa(S0.I[t], S0.J[t], S0.K[t]);
+    for (let t = 0; t < S1.n; t++) if (st === 2) caixa(Math.floor(S1.I[t] / 2), Math.floor(S1.J[t] / 2), Math.floor(S1.K[t] / 2)); else { caixa(S1.I[t] * 2, S1.J[t] * 2, S1.K[t] * 2); caixa(S1.I[t] * 2 + 1, S1.J[t] * 2 + 1, S1.K[t] * 2 + 1); }
+    const MG = Math.max(R, Rf) + 3, X0 = lo[0] - MG, Y0 = lo[1] - MG, Z0 = lo[2] - MG, LX = hi[0] + MG - X0 + 1, LY = hi[1] + MG - Y0 + 1, LZ = hi[2] + MG - Z0 + 1;
+    const NBY = (LY >> 3) + 1, NBZ = (LZ >> 3) + 1, BR = new Int32Array(((LX >> 3) + 1) * NBY * NBZ).fill(-1), BO = [];
+    /* US: célula existe; SU: resposta de sup guardada (1 sim, 2 não); FO: célula já na saída */
+    let cap = 1 << 18, nbk = 0, n = 0, US = new Uint8Array(cap), SRC = new Int32Array(cap), ST = new Uint8Array(cap), DD = new Uint8Array(cap), SU = new Uint8Array(cap), FO = new Uint8Array(cap);
+    const cresce = () => { cap *= 2; const g = (A, T) => { const B2 = new T(cap); B2.set(A); return B2; }; US = g(US, Uint8Array); SRC = g(SRC, Int32Array); ST = g(ST, Uint8Array); DD = g(DD, Uint8Array); SU = g(SU, Uint8Array); FO = g(FO, Uint8Array); };
+    const acha = (i, j, k) => { const a = i - X0, b = j - Y0, c = k - Z0; if (a < 0 || b < 0 || c < 0 || a >= LX || b >= LY || c >= LZ) return -1;
+      const bk = BR[((a >> 3) * NBY + (b >> 3)) * NBZ + (c >> 3)]; if (bk < 0) return -1; const h = bk << 9 | (a & 7) << 6 | (b & 7) << 3 | (c & 7); return US[h] ? h : -1; };
+    const KI = h => BO[(h >> 9) * 3] + (h >> 6 & 7), KJ = h => BO[(h >> 9) * 3 + 1] + (h >> 3 & 7), KK = h => BO[(h >> 9) * 3 + 2] + (h & 7);
+    const poe = (i, j, k, src, d) => { if (acha(i, j, k) >= 0) return -1; const a = i - X0, b = j - Y0, c = k - Z0;
+      if (a < 0 || b < 0 || c < 0 || a >= LX || b >= LY || c >= LZ) throw new Error('braço: célula fora da caixa');
+      const ib = ((a >> 3) * NBY + (b >> 3)) * NBZ + (c >> 3); let bk = BR[ib]; if (bk < 0) { bk = BR[ib] = nbk++; if (nbk << 9 > cap) cresce(); BO.push(X0 + (a & ~7), Y0 + (b & ~7), Z0 + (c & ~7)); }
+      const h = bk << 9 | (a & 7) << 6 | (b & 7) << 3 | (c & 7); US[h] = 1; SRC[h] = src; ST[h] = 0; DD[h] = d; n++; return h; };
+    const QU = new Uint8Array(NS); for (let s2 = 0; s2 < NS; s2++) QU[s2] = quer(s2) ? 1 : 0; quer = s2 => QU[s2] === 1;
     let fila = [];
-    const semente = (i, j, k, src) => { if (poe(i, j, k, src, 0) >= 0) fila.push(PK(i, j, k)); };
-    const S0 = st === 2 ? C : F, S1 = st === 2 ? F : C;
+    const semente = (i, j, k, src) => { const h = poe(i, j, k, src, 0); if (h >= 0) fila.push(h); };
     for (let t = 0; t < S0.n; t++) semente(S0.I[t], S0.J[t], S0.K[t], st === 2 ? t : C.n + t);
     for (let t = 0; t < S1.n; t++) { const src = st === 2 ? C.n + t : t;
       if (st === 2) semente(Math.floor(S1.I[t] / 2), Math.floor(S1.J[t] / 2), Math.floor(S1.K[t] / 2), src);
       else if (pmao(src) > .25) for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) for (let c = 0; c < 2; c++) semente(S1.I[t] * 2 + a, S1.J[t] * 2 + b, S1.K[t] * 2 + c, src); }
-    const banda = fila.slice(), des = x => { const k = x % 4096, r = (x - k) / 4096, j = r % 4096; return [(r - j) / 4096 - 2048, j - 2048, k - 2048]; };
-    for (let r = 1; r <= R; r++) { const nova = []; for (const x of fila) { const [i, j, k] = des(x), src = SRC[acha(i, j, k)]; for (let q = 0; q < 18; q += 3) { const a = V6[q], b = V6[q + 1], c = V6[q + 2]; if (poe(i + a, j + b, k + c, src, r) >= 0) { nova.push(PK(i + a, j + b, k + c)); banda.push(PK(i + a, j + b, k + c)); } } } fila = nova; }
-    const cheio = h => { if (ST[h]) return ST[h] === 1; if (DD[h] > Rf) { ST[h] = 2; return false; } /* além do alcance da busca: vazio (a casca fecha ali; cheio sem casca deixava a face escondida e um buraco) */ const rm = leva((KI[h] + .5) * st, (KJ[h] + .5) * st, (KK[h] + .5) * st, SRC[h]); amostras++;
-      if (miolo(SRC[h], (KI[h] + .5) * st, (KJ[h] + .5) * st, (KK[h] + .5) * st, BRACO.miolo[st - 1])) { ST[h] = 1; return true; }
-      if (!rm || !pode(SRC[h], (KI[h] + .5) * st, (KJ[h] + .5) * st, (KK[h] + .5) * st, BRACO.folga[st - 1])) { ST[h] = 2; return false; } /* fora do envelope do pacote: vazio, a superfície fecha ali */ ST[h] = amo(pa[0], pa[1], pa[2], rm * st, out).D <= 0 ? 1 : 2; return ST[h] === 1; };
-    const cel = (i, j, k, src, d) => { let h = acha(i, j, k); if (h >= 0) return h; /* distância da banda: a menor dos vizinhos que já existem + 1 */
+    const banda = fila.slice();
+    for (let r = 1; r <= R; r++) { const nova = []; for (const x of fila) { const i = KI(x), j = KJ(x), k = KK(x), src = SRC[x]; for (let q = 0; q < 18; q += 3) { const h = poe(i + V6[q], j + V6[q + 1], k + V6[q + 2], src, r); if (h >= 0) { nova.push(h); banda.push(h); } } } fila = nova; }
+    const cheio = h => { if (ST[h]) return ST[h] === 1; if (DD[h] > Rf) { ST[h] = 2; return false; } /* além do alcance da busca: vazio (a casca fecha ali; cheio sem casca deixava a face escondida e um buraco) */
+      const x = (KI(h) + .5) * st, y = (KJ(h) + .5) * st, z = (KK(h) + .5) * st; amostras++;
+      if (miolo(SRC[h], x, y, z, BRACO.miolo[st - 1])) { ST[h] = 1; return true; } /* o miolo não depende do ponto levado: leva só depois */
+      const rm = leva(x, y, z, SRC[h]);
+      if (!rm || !pode(SRC[h], x, y, z, BRACO.folga[st - 1])) { ST[h] = 2; return false; } /* fora do envelope do pacote: vazio, a superfície fecha ali */ ST[h] = amo(pa[0], pa[1], pa[2], rm * st, out).D <= 0 ? 1 : 2; return ST[h] === 1; };
+    const cel = (i, j, k, src, d) => { const h = acha(i, j, k); if (h >= 0) return h; /* distância da banda: a menor dos vizinhos que já existem + 1 */
       for (let q = 0; q < 18; q += 3) { const g = acha(i + V6[q], j + V6[q + 1], k + V6[q + 2]); if (g >= 0 && DD[g] + 1 < d) d = DD[g] + 1; } return poe(i, j, k, src, Math.min(255, d)); };
-    const sup = (i, j, k) => { const h = acha(i, j, k); if (!cheio(h)) return false; const src = SRC[h], d = DD[h] + 1;
-      for (let q = 0; q < 18; q += 3) { const g = cel(i + V6[q], j + V6[q + 1], k + V6[q + 2], src, d); if (!cheio(g) || !quer(SRC[g])) return true; } return false; }; /* vizinho da outra grade (costura braço | mão) também expõe: a casca de cada grade fecha sozinha */
-    const saida = [], fora = new Set(); let fila2 = [];
-    for (const x of banda) { const [i, j, k] = des(x); if (sup(i, j, k) && quer(SRC[acha(i, j, k)])) { fora.add(x); saida.push(i, j, k, SRC[acha(i, j, k)]); fila2.push(x); } }
-    while (fila2.length) { const nova = []; for (const x of fila2) { const k = x % 4096, r = (x - k) / 4096, j = r % 4096, i = (r - j) / 4096 - 2048, h0 = acha(i, j - 2048, k - 2048), src = SRC[h0], d = DD[h0] + 1;
-      for (let q = 0; q < 78; q += 3) { const a = i + V26[q], b = j - 2048 + V26[q + 1], c = k - 2048 + V26[q + 2], y = PK(a, b, c); if (fora.has(y)) continue; const h = cel(a, b, c, src, d); if (DD[h] > Rf) continue;
-        if (sup(a, b, c)) { const s2 = SRC[acha(a, b, c)]; if (quer(s2)) { fora.add(y); saida.push(a, b, c, s2); nova.push(y); } } } } fila2 = nova; }
+    const sup = h => { if (SU[h]) return SU[h] === 1; let r = false; /* a resposta não muda depois da primeira vez (os vizinhos ficam criados e o cheio guardado): guardada */
+      if (cheio(h)) { const i = KI(h), j = KJ(h), k = KK(h), src = SRC[h], d = DD[h] + 1;
+        for (let q = 0; q < 18; q += 3) { const g = cel(i + V6[q], j + V6[q + 1], k + V6[q + 2], src, d); if (!cheio(g) || !quer(SRC[g])) { r = true; break; } } } /* vizinho da outra grade (costura braço | mão) também expõe: a casca de cada grade fecha sozinha */
+      SU[h] = r ? 1 : 2; return r; };
+    const saida = []; let fila2 = [];
+    for (const h of banda) if (sup(h) && quer(SRC[h])) { FO[h] = 1; saida.push(h); fila2.push(h); }
+    while (fila2.length) { const nova = []; for (const x of fila2) { const i = KI(x), j = KJ(x), k = KK(x), src = SRC[x], d = DD[x] + 1;
+      for (let q = 0; q < 78; q += 3) { const a = i + V26[q], b = j + V26[q + 1], c = k + V26[q + 2]; let h = acha(a, b, c); if (h >= 0) { if (FO[h]) continue; } else h = cel(a, b, c, src, d); if (DD[h] > Rf) continue;
+        if (sup(h) && quer(SRC[h])) { FO[h] = 1; saida.push(h); nova.push(h); } } } fila2 = nova; }
     // pedaços soltos (casca fechada pequena, longe do resto: farelo em volta dos dedos) saem inteiros; nenhuma face escondida aponta para
     // eles (vizinho de face é do mesmo pedaço), então a casca que fica continua fechada
-    { const comp = new Map(), tam = []; for (let x = 0; x < saida.length; x += 4) { const y0 = PK(saida[x], saida[x + 1], saida[x + 2]); if (comp.has(y0)) continue; const c0 = tam.length; let n2 = 0; comp.set(y0, c0); const pil = [y0];
-        while (pil.length) { const y = pil.pop(), [i, j, k] = des(y); n2++; for (let q = 0; q < 78; q += 3) { const z = PK(i + V26[q], j + V26[q + 1], k + V26[q + 2]); if (fora.has(z) && !comp.has(z)) { comp.set(z, c0); pil.push(z); } } } tam.push(n2); }
+    { const comp = new Int32Array(nbk << 9).fill(-1), tam = []; for (const h0 of saida) { if (comp[h0] >= 0) continue; const c0 = tam.length; let n2 = 0; comp[h0] = c0; const pil = [h0];
+        while (pil.length) { const y = pil.pop(), i = KI(y), j = KJ(y), k = KK(y); n2++; for (let q = 0; q < 78; q += 3) { const z = acha(i + V26[q], j + V26[q + 1], k + V26[q + 2]); if (z >= 0 && FO[z] && comp[z] < 0) { comp[z] = c0; pil.push(z); } } } tam.push(n2); }
       const mx = Math.max(0, ...tam), min = Math.min(BRACO.farelo[0], mx * BRACO.farelo[1]), s2 = [];
-      for (let x = 0; x < saida.length; x += 4) { const y = PK(saida[x], saida[x + 1], saida[x + 2]); if (tam[comp.get(y)] >= min) s2.push(saida[x], saida[x + 1], saida[x + 2], saida[x + 3]); else fora.delete(y); }
-      info['farelo' + st] = (saida.length - s2.length) / 4; saida.length = 0; for (const e of s2) saida.push(e); }
+      for (const h of saida) if (tam[comp[h]] >= min) s2.push(h); else FO[h] = 0;
+      info['farelo' + st] = saida.length - s2.length; saida.length = 0; for (const e of s2) saida.push(e); }
     // faces de cada cubo (bit f = vizinho f vazio no boneco, ou cheio mas da outra grade: a costura braço | mão fica fechada). O arquivo
     // leva as faces prontas ('VXB3'): o lado de dentro da casca nunca é desenhado (sem isso, quase o dobro de triângulos)
-    for (let x = 0; x < saida.length; x += 4) { const i = saida[x], j = saida[x + 1], k = saida[x + 2], h0 = acha(i, j, k); let mk = 0;
-      for (let q = 0, f = 0; q < 18; q += 3, f++) { const g = cel(i + V6[q], j + V6[q + 1], k + V6[q + 2], SRC[h0], DD[h0] + 1); if (!cheio(g) || !quer(SRC[g])) mk |= 1 << f; } saida[x + 3] = SRC[h0] * 64 + mk; }
-    info['cel' + st] = n; return saida;
+    const res = [];
+    for (const h0 of saida) { const i = KI(h0), j = KJ(h0), k = KK(h0); let mk = 0;
+      for (let q = 0, f = 0; q < 18; q += 3, f++) { const g = cel(i + V6[q], j + V6[q + 1], k + V6[q + 2], SRC[h0], DD[h0] + 1); if (!cheio(g) || !quer(SRC[g])) mk |= 1 << f; } res.push(i, j, k, SRC[h0] * 64 + mk); }
+    info['cel' + st] = n; return res;
   };
   info.tPrep = Math.round((typeof performance !== 'undefined' ? performance : Date).now() - t0);
   const Vc = grade(2, BRACO.banda[0], BRACO.fora[0], src => pmao(src) <= .5), Vf = grade(1, BRACO.banda[1], BRACO.fora[1], src => pmao(src) > .5);
