@@ -17821,6 +17821,11 @@ function warmLuzes(g) { const a = warmAlvo(g); a.luzes.length = 0; g.traverseVis
 //   warmSombras monta, para cada combinação que o shadowMap vai usar, um espelho do objeto (Object.create: mesmo tipo, geometria, ossos,
 //   instâncias) com um MeshDepthMaterial igual ao que o shadowMap montaria; ele entra na fila com alvo de render (sombra = render target).
 const WARM_LADO = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide };
+// sh1: o shadowMap do three copia map e alphaMap do material para o material de profundidade mesmo sem alphaTest, e aí cada um
+// vira outro programa (com e sem textura) que desenha igual: na sombra a textura só serve ao teste de alfa (alphaTest). Antes de
+// cada desenho da sombra (onBeforeShadow) as duas saem quando o material não tem alphaTest: mesma sombra, menos programas.
+const sombraMapa = m => m.alphaTest > 0 ? m.map : null;
+THREE.Object3D.prototype.onBeforeShadow = function (r, o, c, sc, g, d) { if (d && !(d.alphaTest > 0) && (d.map || d.alphaMap) && (d.isMeshDepthMaterial || d.isMeshDistanceMaterial) && d !== o.customDepthMaterial && d !== o.customDistanceMaterial) { d.map = null; d.alphaMap = null; } };
 function warmSombras(items, warm) {
   const temp = []; if (!renderer.shadowMap.enabled || renderer.shadowMap.type === THREE.VSMShadowMap) return temp;
   let luz = false; scene.traverseVisible(o => { if (o.isLight && o.castShadow && !o.isPointLight) luz = true; }); if (!luz) return temp;
@@ -17831,12 +17836,13 @@ function warmSombras(items, warm) {
     for (const m of [o.material].flat()) {
       if (!m.visible) continue;
       const lado = m.shadowSide != null ? m.shadowSide : WARM_LADO[m.side];
-      const k = [o.type, !!o.isInstancedMesh, !!o.instanceColor, !!o.morphTargetInfluences, !!ga.uv1, !!ga.uv2, !!ga.uv3, o.receiveShadow, cust ? cust.uuid : [lado, m.map?.channel ?? -1, m.alphaMap?.channel ?? -1, m.alphaTest > 0, !!(m.displacementMap && m.displacementScale), m.wireframe, !!m.clipShadows].join()].join();
+      const mp = sombraMapa(m); // sh1: sem alphaTest a textura não entra no programa da sombra
+      const k = [o.type, !!o.isInstancedMesh, !!o.instanceColor, !!o.morphTargetInfluences, !!ga.uv1, !!ga.uv2, !!ga.uv3, o.receiveShadow, cust ? cust.uuid : [lado, mp?.channel ?? -1, (m.alphaTest > 0 ? m.alphaMap : null)?.channel ?? -1, m.alphaTest > 0, !!(m.displacementMap && m.displacementScale), m.wireframe, !!m.clipShadows].join()].join();
       if (seen.has(k)) continue; seen.add(k);
       let d = cust;
       if (!d) {
         d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); temp.push(d);
-        Object.assign(d, { side: lado, wireframe: m.wireframe, alphaMap: m.alphaMap, alphaTest: m.alphaTest, map: m.map, clipShadows: m.clipShadows, clippingPlanes: m.clippingPlanes, clipIntersection: m.clipIntersection,
+        Object.assign(d, { side: lado, wireframe: m.wireframe, alphaMap: m.alphaTest > 0 ? m.alphaMap : null, alphaTest: m.alphaTest, map: mp, clipShadows: m.clipShadows, clippingPlanes: m.clippingPlanes, clipIntersection: m.clipIntersection,
           displacementMap: m.displacementMap, displacementScale: m.displacementScale, displacementBias: m.displacementBias });
       }
       const px = Object.create(o); px.material = d; px.children = []; items.push([px, camera, scene, 1]);
@@ -17873,7 +17879,7 @@ function warmGrade(W) {
 const CARGA = { t0: 0, t: 0, passos: [], aberta: false };
 function cargaMarca(nome, ini) {
   if (!DEBUG) return; const a = performance.now(); if (ini) { CARGA.t0 = CARGA.t = a; CARGA.passos = []; window.__CARGA = CARGA.passos; }
-  CARGA.passos.push([nome, Math.round(a - CARGA.t0), Math.round(a - CARGA.t), Math.round((performance.memory?.usedJSHeapSize || 0) / 1e6)]); CARGA.t = a;
+  CARGA.passos.push([nome, Math.round(a - CARGA.t0), Math.round(a - CARGA.t), Math.round((performance.memory?.usedJSHeapSize || 0) / 1e6), (() => { try { return renderer.info.programs.length; } catch { return -1; } })()]); CARGA.t = a; // [4]: programas já compilados
 }
 function buildMap(id) {
   cargaMarca('buildMap: início', !CARGA.aberta); if (DEBUG) CARGA.passos.push(['quem', String(new Error().stack).split('\n').slice(2, 9).map(l => l.trim().replace(/^at /, '').replace(/ \(.*:(\d+):\d+\)$/, ':$1')).join(' < ')]);
