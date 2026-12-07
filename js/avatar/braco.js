@@ -14,7 +14,7 @@ const V3 = THREE.Vector3;
 const KEY = (i, j, k) => ((i + 4096) * 8192 + (j + 4096)) * 8192 + (k + 4096);
 const VIZ6 = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], V6 = Int8Array.from(VIZ6.flat());
 const V26 = []; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) if (a || b || c) V26.push(a, b, c);
-export const BRACO = { pele: .86, jit: .035, banda: [1, 1], fora: [60, 8], folga: [2.5, 4], claro: .35, rDedo: .011, rPol: .0145, mao: .95, rBraco: .085, rAnte: .07 }; /* pele: raio da pele do boneco / raio do braço do pacote; banda e fora: camadas em volta do arquivo e até onde a superfície é seguida (grossa, fina); folga: além do envelope do pacote (unidades finas); r*: raio máximo em volta do trecho do boneco */
+export const BRACO = { pele: .86, jit: .035, banda: [4, 9], fora: [4, 9], folga: [2.5, 4], claro: .35, rDedo: .011, rPol: .0145, mao: .95, rBraco: .085, rAnte: .07 }; /* pele: raio da pele do boneco / raio do braço do pacote; banda: camadas em volta do arquivo em que cada cubo leva os pesos do voxel do pacote mais perto; fora: até quantas camadas da casca do pacote a superfície do boneco vai (depois disso é vazio: o braço não incha nem se abre) (grossa, fina); folga: além do envelope do pacote (unidades finas); r*: raio máximo em volta do trecho do boneco */
 
 function le(buf) { /* 'VXB2' -> grossa (unidades 2h) e fina (h) */
   const dv = new DataView(buf); if (buf.byteLength < 16 || dv.getUint32(0, true) !== 0x32425856) return null;
@@ -223,7 +223,7 @@ export function gerarBraco(cfg0, pack) {
       if (st === 2) semente(Math.floor(S1.I[t] / 2), Math.floor(S1.J[t] / 2), Math.floor(S1.K[t] / 2), src);
       else if (pmao(src) > .25) for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) for (let c = 0; c < 2; c++) semente(S1.I[t] * 2 + a, S1.J[t] * 2 + b, S1.K[t] * 2 + c, src); }
     const banda = fila.slice(), des = x => { const k = x % 4096, r = (x - k) / 4096, j = r % 4096; return [(r - j) / 4096 - 2048, j - 2048, k - 2048]; };
-    for (let r = 1; r <= R; r++) { const nova = []; for (const x of fila) { const [i, j, k] = des(x), src = SRC[acha(i, j, k)]; for (let q = 0; q < 18; q += 3) { const a = V6[q], b = V6[q + 1], c = V6[q + 2]; if (poe(i + a, j + b, k + c, src, 0) >= 0) { nova.push(PK(i + a, j + b, k + c)); banda.push(PK(i + a, j + b, k + c)); } } } fila = nova; }
+    for (let r = 1; r <= R; r++) { const nova = []; for (const x of fila) { const [i, j, k] = des(x), src = SRC[acha(i, j, k)]; for (let q = 0; q < 18; q += 3) { const a = V6[q], b = V6[q + 1], c = V6[q + 2]; if (poe(i + a, j + b, k + c, src, r) >= 0) { nova.push(PK(i + a, j + b, k + c)); banda.push(PK(i + a, j + b, k + c)); } } } fila = nova; }
     const cheio = h => { if (ST[h]) return ST[h] === 1; if (DD[h] > Rf) { ST[h] = 2; return false; } /* além do alcance da busca: vazio (a casca fecha ali; cheio sem casca deixava a face escondida e um buraco) */ const rm = leva((KI[h] + .5) * st, (KJ[h] + .5) * st, (KK[h] + .5) * st, SRC[h]); amostras++;
       if (!rm || !pode(SRC[h], (KI[h] + .5) * st, (KJ[h] + .5) * st, (KK[h] + .5) * st, BRACO.folga[st - 1])) { ST[h] = 2; return false; } /* fora do envelope do pacote: vazio, a superfície fecha ali */ ST[h] = amo(pa[0], pa[1], pa[2], rm * st, out).D <= 0 ? 1 : 2; return ST[h] === 1; };
     const cel = (i, j, k, src, d) => { let h = acha(i, j, k); if (h >= 0) return h; /* distância da banda: a menor dos vizinhos que já existem + 1 */
