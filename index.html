@@ -19961,6 +19961,7 @@ function nadeToss(ud, o, k) {
 // Granada, Semtex e macaco: depois do arremesso a mão voltava vazia (o objeto ficava escondido até trocar de arma) e de um salto (a pose
 // do fim do arremesso, fora da tela, virava a de descanso num quadro). Agora, se ainda sobra, o próximo sobe de baixo na mão em W11.volta s
 // (o arremesso continua a cada 1 s: G.nextFire não muda). LAW na mira: a tampa de trás do tubo ficava a 0,081 m do olho e enchia o pé da tela.
+const BULREC = { ids: ['aug', 'famas', 'g11', 'enfield'], o: [-.04, .05, -.2, .05, .35], ent: [.05, .2], sai: [.75, .92] }; // D21b: bullpup na recarga: deslocamento da arma [x, y, z (m), rx, rz (rad)] e as frações da recarga em que entra e sai
 const W11 = { volta: .3, y: .3, rx: .6, rz: .15 }; // ADS.recuo.law fica logo depois do ADS.recuo das escopetas (o ADS é declarado mais abaixo)
 function nadeVolta(ud, o) {
   const s = (now - ud.tossFim) / W11.volta;
@@ -21724,6 +21725,7 @@ function fpBuild(id, ud, gun, dono = vmGun) { // dono: quem recebe os voxels das
         if (D.magBase && F2.t1) fpMagBase(F2, root, ms, a2, fm.b, A, D.magBase); // fz2: carregador curto (G3SG1/SCAR-20): o fundo dele na mão
       }
     }
+    // D21b (BULREC): na recarga a arma vai à frente e tomba e a mão não leva o empurrão para baixo (fpIK): a mão com o carregador fica na tela
     // D21: bullpup do código (AUG, Famas, G11, Enfield): o carregador fica atrás do punho, longe do lugar do do pacote; na recarga a mão
     // esquerda (e o carregador com ela) vai junto desse desvio, senão ela buscava o carregador no ponto do fuzil comum, longe dele
     if (D.syn && fm && D.ud?.magRest?.z > 0) { const cA = fpBoneCenter(root, fm.a, m => !fpArm(m)), cB = new THREE.Box3().setFromObject(fm.b).getCenter(new V3());
@@ -21783,6 +21785,7 @@ function fpBuild(id, ud, gun, dono = vmGun) { // dono: quem recebe os voxels das
   holder.add(root);
   Object.assign(ud, { fps2: { holder, root, mixer, clips, act: null, cur: '', P, pk: W2.pack, mz, follow, ik, body, C, aq, maoD: D?.maoD || 0, maoDA: D?.maoDA || null, sl: tips.sight.clone().applyMatrix4(C), adsY: (P.adsY || 0) + (D?.adsY || 0), ap: new V3(0, (P.adsY || 0) + (D?.adsY || 0), -(P.ads ?? (P.view === 'pistol' ? ADS.csPistola : ADS.csLonga)) * (P.gEsc || 1) /* av2: arma maior (gEsc) mira mais longe: na tela fica do tamanho de antes */).sub(sp) }, vm: [-.165, .145, .43], rig: 'fps2', rig0: ud.rig, muzzle: new V3() }); // (D22: rig0: o da arma do código, para as camadas de peças que o pacote não tem)
   if (FPID[id]?.ads) ud.fps2.ap.z += FPID[id].ads; /* mq1: mira mais perto do olho */
+  if (BULREC.ids.includes(W[id]?.base || id)) ud.fps2.bul = 1; /* D21b: bullpup (recarga com a arma à frente e tombada) */
   ud.fps2.ej = ej; ud.fps2.vxFalta = VX.falta; ud.fps2.vxUso = VX.uso; ud.fps2.magP = magP; /* vxUso: volta a valer quando a arma sai do cache VMC */
   if (ud.akimbo && arms[0].ua) ud.fps2.hideL = arms[0].cl || arms[0].ua; /* ak3: encolhe desde a clavícula (o ombro ficava na frente do olho) */ // uni: Pistolas Duplas: o braço esquerdo do pacote some (a passada espelhada da direita segura a outra pistola)
   if (D?.syn) { ud.fps2.syn = 1; const mi = FSYN.mira[W[id]?.base || id]; ud.fps2.ap.z -= mi ? mi[0] : FSYN.adsZ[W2.pack] || 0; if (tips.sightR && !W[id]?.scope) { const r = tips.sightR.clone().applyMatrix4(Gv).applyQuaternion(aq).z + ud.fps2.ap.z; if (r > -FSYN.olho) ud.fps2.ap.z -= r + FSYN.olho; } /* D2: STG-44, MG42, Stoner, M16, Kar98k: a massa ficava a csLonga do olho, mas a alça é mais para trás: o olho passava dela (bloco preto na entrada, topo liso da caixa na mira cheia) */ if (mi?.[1]) { ud.fps2.semBracos = []; root.traverse(o => { if (o.isMesh && (o.name === 'voxBraco' || fpArm(o) || o.material?.name === '12ge')) { /* mira2: o cartucho na mão esquerda (escopetas) sai junto: ficava solto no ar à esquerda */ o.userData.v0 = o.visible; ud.fps2.semBracos.push(o); } }); } } else anMonta(ud.fps2, id, D, model, D ? tips.L / D.L : 1); // an: saque e recarga caprichados (peças recortadas dos voxels, ossos das camadas)
@@ -22884,7 +22887,7 @@ function fpIK(F) {
     if (a.hand) { I.t.setFromMatrixPosition(a.hand.matrixWorld).add(I.c); a.hand.position.copy(a.hand.parent.worldToLocal(I.t.clone())); a.hand.updateMatrixWorld(true); } }
   K.pushL = null;
   for (const a of K.arms) {
-    const s = (F.cur === 'reload' || F.cur === 'reloadE') && !(a.sd > 0 && (F.P.view === 'pistol' || F.z2)) ? smooth((a.tw.z + .25) / .15) * a.fora : 0; if (!s || !a.hand) continue; // só na recarga (as pistolas ficam perto do olho de propósito; fz2: a mão direita não sai do punho)
+    const s = (F.cur === 'reload' || F.cur === 'reloadE') && !(a.sd > 0 && (F.P.view === 'pistol' || F.z2)) && !F.bul ? smooth((a.tw.z + .25) / .15) * a.fora : 0; /* D21b: no bullpup a mão vai ao carregador atrás do punho (perto do olho de propósito): sem o empurrão para baixo */ if (!s || !a.hand) continue; // só na recarga (as pistolas ficam perto do olho de propósito; fz2: a mão direita não sai do punho)
     if (a.sd < 0) K.pushL = new V3(0, -.16 * s, -.1 * s), K.mdw && K.pushL.add(K.mdw);
     I.c.set(0, -.16 * s, -.1 * s); a.tw.add(I.c);
     I.t.setFromMatrixPosition(a.hand.matrixWorld).add(I.c); a.hand.position.copy(a.hand.parent.worldToLocal(I.t.clone())); a.hand.updateMatrixWorld(true);
@@ -24171,6 +24174,9 @@ function updateViewmodel(dt) {
   } else if (now < G.switchEnd && !pist && !ud.armsKnife && !ud.fps2?.clips.draw && !ud.fps2?.an) { const k = smooth((G.switchEnd - now) / (G.switchDur || .35)); o.y -= k * .22; o.rx -= k * .9; o.rz += k * .35; if (ud.scopeEye || ud.boltAction) { o.rx += k * .5; o.y -= k * .08; } } // precisão (a6): arma comprida sobe de baixo sem apontar a luneta para o olho // sacando a arma (os braços do Blender têm animação própria)
   if (ud.armsKnife) ARMS.mixer.update(dt);
   if (ud.fps2?.syn) fpSynAnim(ud, w); // E3 syn: peças da arma do código antes do pacote (o carregador que segue o do pacote fica com o pacote)
+  if (ud.fps2?.bul && G.reloadEnd && !G.reload) { // D21b: bullpup na recarga: a arma vai à frente, um pouco para cima e tomba (o carregador fica atrás do punho, embaixo da coronha): a mão esquerda com o carregador aparece no meio da recarga (antes as duas mãos saíam da tela)
+    const B = BULREC, t = clamp((now - G.reloadStart) / (G.reloadEnd - G.reloadStart), 0, 1), k = seg(t, B.ent[0], B.ent[1]) * (1 - seg(t, B.sai[0], B.sai[1]));
+    o.x += B.o[0] * k; o.y += B.o[1] * k; o.z += B.o[2] * k; o.rx += B.o[3] * k; o.rz += B.o[4] * k; }
   if (ud.fps2) fpUpdate(ud, dt);
   if (G.swing > 0) { G.swing = Math.max(0, G.swing - dt * 4); if (ud.toss) nadeToss(ud, o, 1 - G.swing); else { const s = Math.sin(G.swing * Math.PI); o.ry += s * 1.1; o.x -= s * .12; o.z -= s * .1; } } // (a8) arremesso/colocação
   if (ud.tossFim) nadeVolta(ud, o); // 6-w11: o próximo objeto sobe na mão
