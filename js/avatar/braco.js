@@ -229,7 +229,7 @@ export function gerarBraco(cfg0, pack) {
     const cel = (i, j, k, src, d) => { let h = acha(i, j, k); if (h >= 0) return h; /* distância da banda: a menor dos vizinhos que já existem + 1 */
       for (let q = 0; q < 18; q += 3) { const g = acha(i + V6[q], j + V6[q + 1], k + V6[q + 2]); if (g >= 0 && DD[g] + 1 < d) d = DD[g] + 1; } return poe(i, j, k, src, Math.min(255, d)); };
     const sup = (i, j, k) => { const h = acha(i, j, k); if (!cheio(h)) return false; const src = SRC[h], d = DD[h] + 1;
-      for (let q = 0; q < 18; q += 3) { const g = cel(i + V6[q], j + V6[q + 1], k + V6[q + 2], src, d); if (!cheio(g)) return true; } return false; };
+      for (let q = 0; q < 18; q += 3) { const g = cel(i + V6[q], j + V6[q + 1], k + V6[q + 2], src, d); if (!cheio(g) || !quer(SRC[g])) return true; } return false; }; /* vizinho da outra grade (costura braço | mão) também expõe: a casca de cada grade fecha sozinha */
     const saida = [], fora = new Set(); let fila2 = [];
     for (const x of banda) { const [i, j, k] = des(x); if (sup(i, j, k) && quer(SRC[acha(i, j, k)])) { fora.add(x); saida.push(i, j, k, SRC[acha(i, j, k)]); fila2.push(x); } }
     while (fila2.length) { const nova = []; for (const x of fila2) { const k = x % 4096, r = (x - k) / 4096, j = r % 4096, i = (r - j) / 4096 - 2048, h0 = acha(i, j - 2048, k - 2048), src = SRC[h0], d = DD[h0] + 1;
