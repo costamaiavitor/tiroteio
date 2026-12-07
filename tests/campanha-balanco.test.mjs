@@ -146,7 +146,7 @@ test('partida de verdade na Vila (relógio do jogo, zumbis morrendo, uma etapa p
   });
   assert.equal(r.travou, 0, `rodada travada: ${r.travou} ${JSON.stringify(r.log.at(-1))}`);
   assert.ok(r.round >= 11, `chegou à rodada ${r.round} em ${Math.round(r.t)} s`);
-  assert.equal(r.modo, 'infinito'); assert.deepEqual(r.log.slice(0, 3).map(l => l.et), ['I', 'II', 'C1'], 'uma etapa por rodada');
+  assert.equal(r.modo, 'infinito'); assert.deepEqual(r.log.filter(l => l.r >= 1).slice(0, 3).map(l => l.et), ['I', 'II', 'C1'], 'uma etapa por rodada'); // onda 5: o 'pre' (rodada 0) segura enquanto o host aquece: pode ainda estar no começo do laço
   assert.ok(r.log.some(l => l.dog && l.modo === 'infinito'), `cães no infinito ${JSON.stringify(r.log)}`); assert.ok(r.log.filter(l => l.modo === 'infinito').length >= 6);
   assert.deepEqual(J.erros.filter(e => !/WebGL|context/i.test(e)), [], 'sem erro na página');
 });

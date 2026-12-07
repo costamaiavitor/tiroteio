@@ -1540,6 +1540,17 @@ input[type=range]:focus{outline:0}input[type=range]:focus-visible::-webkit-slide
   const im = document.createElement('script'); im.type = 'importmap'; im.textContent = JSON.stringify({ imports: { three: three + 'build/three.module.js', 'three/addons/': three + 'examples/jsm/' } }); document.head.appendChild(im);
   window.LIB_DISCO = disco;
 })();
+// Onda 5 (carga): canvas 2D fora da página (texturas feitas no código: paredes, chão, braços, placas, giz...) fica na memória comum,
+// não na placa. Medido (SwiftShader, Alto): no canvas acelerado cada getImageData/putImageData e cada envio para o WebGL esperava a
+// placa terminar tudo o que estava na fila; o 1º getImageData depois da montagem (armMats, no enterGame) esperava 64 s no Sanatório e
+// 100 s na Vila. Os pixels saem iguais; o canvas que já está na página (HUD, minimapa) continua como estava.
+(function () {
+  const g = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (tipo, o) {
+    if (tipo === '2d' && !this.isConnected && !(o && 'willReadFrequently' in o)) o = Object.assign({}, o, { willReadFrequently: true });
+    return g.call(this, tipo, o);
+  };
+})();
 </script>
 </head>
 <body>
@@ -17858,7 +17869,14 @@ function warmGrade(W) {
   renderer.setRenderTarget(null); // gradeMedio desenha na tela
   try { for (const m of renderer.compile(q, camera)) { const pg = renderer.properties.get(m).currentProgram; if (pg) W.pend.push(pg); } } catch (e) { console.warn('aquecimento do passe de cor', e); }
 }
+// ===== onda 5: medida da carga do mapa (só em DEBUG: window.__CARGA = passos com ms desde o começo, ms do passo e heap JS em MB) =====
+const CARGA = { t0: 0, t: 0, passos: [], aberta: false };
+function cargaMarca(nome, ini) {
+  if (!DEBUG) return; const a = performance.now(); if (ini) { CARGA.t0 = CARGA.t = a; CARGA.passos = []; window.__CARGA = CARGA.passos; }
+  CARGA.passos.push([nome, Math.round(a - CARGA.t0), Math.round(a - CARGA.t), Math.round((performance.memory?.usedJSHeapSize || 0) / 1e6)]); CARGA.t = a;
+}
 function buildMap(id) {
+  cargaMarca('buildMap: início', !CARGA.aberta); if (DEBUG) CARGA.passos.push(['quem', String(new Error().stack).split('\n').slice(2, 9).map(l => l.trim().replace(/^at /, '').replace(/ \(.*:(\d+):\d+\)$/, ':$1')).join(' < ')]);
   const M = MAPS[id] || MAPS.arena; curMapId = MAPS[id] ? id : 'arena'; curMap = M; texZ = curMapId === 'vila'; // texturas da fase 3 só na Vila (o Sanatório recebe as dele na fase 5)
   texS = curMapId === 'sanatorio'; // 5B-1
   scene.remove(world); disposeGroup(world); world = a30Fixa(new THREE.Group()); scene.add(world); // O1-A30
@@ -17903,6 +17921,7 @@ function buildMap(id) {
     world.add(m);
   }
   if (merge) for (const { mat, gs } of merge.values()) { const m = new THREE.Mesh(mergeGeos(gs), mat); m.userData.blk = 1; m.castShadow = m.receiveShadow = true; world.add(m); }
+  cargaMarca('caixas');
   const leaf = new THREE.MeshLambertMaterial({ color: 0x2f5d3a }), snow = new THREE.MeshLambertMaterial({ color: 0xf4f7fa });
   const copas = new THREE.Group(); // O4-D03: as copas viram 2 malhas (com e sem sombra, cor por vértice) em vez de 3 por árvore
   for (const [x, z] of trees) {
@@ -17912,7 +17931,9 @@ function buildMap(id) {
   }
   if (trees.length) { if (merge) mergeParts(copas); world.add(copas); }
   if (M.build) M.build(M);
+  cargaMarca('M.build');
   if (M.zombie) mergeStatic();
+  cargaMarca('mergeStatic');
   if (M.marcas) paredeMarcas(M, boxes); // marcas nas paredes (3A-1)
   CULL = []; if (AT) for (const a of AT.areas) cullAdd(a.root, a.cx, a.cz, a.rad); if (M.zombie) for (const o of world.children) if (o.userData.blk && o.isMesh && !o.isInstancedMesh) { const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); CULL.push({ o, x: g.boundingSphere.center.x, z: g.boundingSphere.center.z, r: g.boundingSphere.radius }); }
   OCL.bx = null; if (M.zombie) oclMontar(M, boxes); // O1-B03
@@ -17920,10 +17941,13 @@ function buildMap(id) {
   if (M.zombie) a30Congela(); // O1-A30
   SPAWNS.a = M.spawns.map(([x, z]) => [x, 0, z]);
   SPAWNS.b = M.spawnsB ? M.spawnsB.map(([x, z]) => [x, 0, z]) : M.spawns.map(([x, z]) => [-x, 0, -z]);
+  cargaMarca('marcas/cull/ocl');
   if (M.zombie) zBuildWorld(M);
   else { ZC.on = false; ZC.world = null; buildNav(M); }
+  cargaMarca('zBuildWorld/nav');
   renderer.shadowMap.needsUpdate = true;
   warmUp(M);
+  cargaMarca('warmUp (lista)');
   MAPA_FRESCO = curMapId; queueMicrotask(() => { MAPA_FRESCO = null; }); // 6-g06
 }
 // ===== O3-M1: troca de mapa sem segurar o mapa anterior =====
@@ -18046,6 +18070,7 @@ function warmUp(M) {
     if (b11bPerdido(W)) { W.tm = setTimeout(step, 100); return; } // O1-B11b
     const t = performance.now();
     if (W.i < items.length) {
+      if (!W.i) cargaMarca('aquece: 1º passo (' + items.length + ' programas, ' + texs.length + ' texturas)');
       warmLuzes(scene); warmLuzes(vmScene); // 6-g06
       do {
         const [o, cam, g, sb] = items[W.i++]; if (!o.parent) continue; // saiu de cena enquanto isso
@@ -18056,11 +18081,14 @@ function warmUp(M) {
       warmMsg(W); W.tm = setTimeout(step, 0); return;
     }
     if (W.i < W.n) { // texturas: sobem uma a uma
+      if (W.i === items.length) cargaMarca('aquece: programas');
       do renderer.initTexture(texs[W.i++ - items.length]); while (W.i < W.n && performance.now() - t < 12);
       warmMsg(W); W.tm = setTimeout(step, 0); return;
     }
+    if (!W.mTex) { W.mTex = 1; cargaMarca('aquece: texturas'); }
     if (b08Falta(W)) { warmMsg(W); W.tm = setTimeout(step, 30); return; } // O1-B08: as armas baixadas da partida ficam prontas ainda na tela de carga
     W.pend = W.pend.filter(pg => !pg.isReady()); if (W.pend.length && performance.now() - W.t0 < 2e4) { W.tm = setTimeout(step, 10); return; } // contexto perdido nunca fica pronto: desiste em 20 s
+    cargaMarca('aquece: espera programas/armas');
     // e passa um quadro de verdade por tudo isso (sem recorte, projetando sombra): compila as variantes que o compile()
     // não pega (sombra com e sem ossos, passes do composer) e já sobe as malhas. Sem isso o primeiro quadro da partida
     // travava segundos. Para ser leve, nada é pintado: cada malha entra com 0 vértices (sobe e compila, mas não desenha);
@@ -18073,6 +18101,7 @@ function warmUp(M) {
     try { for (const g of dr.keys()) g.drawRange.count = 0; renderer.shadowMap.needsUpdate = true; cullTodo = true; renderScene(); renderer.clear(); }
     finally { cullTodo = false; for (const [g, n] of dr) g.drawRange.count = n; for (const [o, f, c] of fc) { o.frustumCulled = f; o.castShadow = c; } for (const o of ocultos) o.visible = false; } // O1-A34: ocultos
     renderer.shadowMap.needsUpdate = true;
+    cargaMarca('aquece: quadro final'); CARGA.aberta = false;
     W.end();
   };
   step();
@@ -26304,7 +26333,7 @@ function syncBots() {
   for (let i = want; i < bots.length; i++) { S.players.delete(bots[i].id); broadcast({ t: 'bye', id: bots[i].id }); }
 }
 function srvStartMatch() {
-  S.cargaT0 = performance.now(); // QA onda 4: o começo espera quem monta o mapa (srvSeguraCarga)
+  S.cargaT0 = performance.now(); S.cargaNow = now; // QA onda 4: o começo espera quem monta o mapa (srvSeguraCarga); onda 5: cargaNow = o now em que o 'pre' foi marcado (o now só anda no próximo quadro, depois da montagem inteira)
   if (S.st.mode === 'zombies') { S.st.bots = 0; syncBots(); for (const c of NET.conns.values()) if (c.pid) c.carga = performance.now(); zStartGame(); return; } // QA onda 4: no recomeço todos remontam o mapa (zreset) e avisam com o 'carregou'
   Z.on = false;
   syncBots();
@@ -26590,14 +26619,19 @@ function srvCheckTimeouts() {
 // depois do começo: o congelamento das Rodadas e o 'pre' dos Zumbis não andam; no Mata-mata o relógio espera e quem carrega fica protegido.
 const CARGA_SEGURA = 90000; // um PC lento leva 30-60 s no Sanatório; mais que isso, a sala não fica presa a um PC travado
 function srvCarregando() { // ids dos jogadores que ainda montam o mapa (vazio = todos prontos ou passou do prazo)
-  const pn = performance.now(); if (!S.cargaT0 || pn - S.cargaT0 > CARGA_SEGURA) return null;
+  const pn = performance.now(); if (!S.cargaT0) return null; const prazo = pn - S.cargaT0 > CARGA_SEGURA;
+  // onda 5: o aquecimento do próprio host segura sem prazo (no SwiftShader o Sanatório/Vila passam de 90 s: o 'pre' acabava, os zumbis
+  // derrubavam o host ainda na tela de carga e o recomeço montava o mapa de novo, mais uns minutos e o dobro de memória no pico)
   const ids = []; if (WARM && S.players.has(C.myId) && !(DEBUG && window.__simLock)) ids.push(C.myId); // testes com o relógio travado (T.sim): o aquecimento corre no relógio de verdade e não segura o simulado
-  for (const c of NET.conns.values()) if (c.carga && c.carga >= S.cargaT0 - 1000 && c.pid && S.players.has(c.pid)) ids.push(c.pid);
+  if (!prazo) for (const c of NET.conns.values()) if (c.carga && c.carga >= S.cargaT0 - 1000 && c.pid && S.players.has(c.pid)) ids.push(c.pid);
   if (!ids.length) S.cargaT0 = 0; // todo mundo pronto: não volta a segurar (quem entra no meio não para a partida)
   return ids.length ? ids : null;
 }
 function srvSeguraCarga(dt) {
-  const ids = srvCarregando(); if (!ids) return;
+  const ids = srvCarregando(); if (!ids) { S.cargaNow = 0; return; }
+  // onda 5: o dt do quadro é limitado (.05 s; .1 no relógio de fundo) e o now é o relógio de verdade: no PC que leva segundos por
+  // quadro (aquecimento no SwiftShader) o 'pre' andava sozinho mesmo segurado. Segura o tempo que o now andou desde a última vez.
+  if (S.cargaNow && now > S.cargaNow) dt = Math.max(dt, now - S.cargaNow); S.cargaNow = now;
   if (S.st.mode === 'zombies') { if (Z.on && Z.phase === 'pre') Z.phaseEnd += dt; return; }
   if (S.st.mode === 'dm') { if (S.phase === 'live') { S.phaseEnd += dt; for (const id of ids) { const p = S.players.get(id); if (p?.alive) p.prot = Math.max(p.prot || 0, now + 2); } } return; }
   if (S.phase === 'freeze') S.phaseEnd += dt;
@@ -34430,7 +34464,7 @@ CAMP_GANCHOS.msg.dr = m => { // { e: 'preso' | 'solta' | 'morte' }
   else if (m.e === 'morte') { if (!drXZ(m)) return; const p = new V3(m.x, .3, m.z); play('dragua', p); puff(p, 0x050807, 3.2, 1, .5); }
 };
 { const tel0 = CAMP_GANCHOS.msg.tel; CAMP_GANCHOS.msg.tel = m => { // correção (O3-D07, visto pelo O3-D11): o mesmo aviso (cp + mensagem do ar) uma vez só
-  const L = CAMP.c?.tel; if (L?.length && m && typeof m.a === 'string' && finN(m.s)) { const fim = now + m.s, k = JSON.stringify(['disco', 'linha', 'setor'].includes(m.f) && Array.isArray(m.p) ? m.p.slice(0, 8) : []); /* O3-D16: o p como o tel guarda (sem forma = []) */ if (L.some(t => t.a === m.a && Math.abs(t.t0 + t.s - fim) < .15 && JSON.stringify(t.p) === k)) return; }
+  const L = CAMP.c?.tel; if (L?.length && m && typeof m.a === 'string' && finN(m.s)) { const fim = now + m.s, k = JSON.stringify(['disco', 'linha', 'setor'].includes(m.f) && Array.isArray(m.p) ? m.p.slice(0, 8) : []); /* O3-D16: o p como o tel guarda (sem forma = []) */ if (L.some(t => t.a === m.a && (Math.abs(t.t0 + t.s - fim) < .15 || (finN(m.at) && Math.abs(t.t0 + t.s + t.at - fim - m.at) < .15)) && JSON.stringify(t.p) === k)) return; } /* onda 5: o cp que chega já no ativo (s = 0, at = o que falta) também é o mesmo aviso: compara o fim do ativo (antes virava um 2º aviso e os 3 tiros da rajada recomeçavam nele) */
   return tel0(m); }; }
 if (DEBUG) { const ganchos = () => window.__T ? Object.assign(window.__T, { CAMP_DIRETOR, DRSRV, DRCLI, DR_POSE, drDanoFraco, drCoro, drSolta, drTick, drFase, drPregadores, drModelo, CAMP_ZKS, CAMP_G, campPilarRestaura, srvZUse: typeof srvZUse === 'function' ? srvZUse : undefined }) : setTimeout(ganchos, 50); setTimeout(ganchos, 0); }
 // ===== FIM O3-D13 =====
@@ -36269,11 +36303,11 @@ function lobbyStart() {
   mfClose(); const st = LB.getForm(); save('lastSt', st); if (st.mode === 'zombies' && !(DEBUG && window.__semSorteio)) st.seed = 1 + Math.floor(Math.random() * 2e9); /* zumbi-v2 (Etapa 7): semente da partida (lugares sorteados iguais em todos os PCs) */ S.st = C.st = st; S.lobby = false; LB.on = false; S.fromLobby = true;
   for (const c of NET.conns.values()) { c.grace = performance.now() + GRACE_MAPA; c.carga = performance.now(); } // cada um monta o mapa no seu PC: quem demora não cai
   broadcast({ t: 'start', st }, C.myId); // os outros montam o mapa antes do primeiro "spawn"
-  buildMap(st.map); enterGame(); srvStartMatch(); lobbyUI();
+  buildMap(st.map); cargaMarca('buildMap: fim'); enterGame(); cargaMarca('enterGame'); srvStartMatch(); lobbyUI(); cargaMarca('srvStartMatch/lobbyUI');
 }
 function lobbyStartAviso() { // 6-g06: mostra "Carregando o mapa" e espera dois quadros (o aviso chega à tela) antes da montagem, que trava a aba
-  if (LB.indo) return; LB.indo = true; { const f = LB.getForm(); warmMsg({ i: 0, n: 1, pre: 1, map: f.map, mode: f.mode }); }
-  requestAnimationFrame(() => requestAnimationFrame(() => { LB.indo = false; try { lobbyStart(); } finally { if (!WARM) warmMsg(); } }));
+  if (LB.indo) return; LB.indo = true; cargaMarca('clique', true); CARGA.aberta = true; { const f = LB.getForm(); warmMsg({ i: 0, n: 1, pre: 1, map: f.map, mode: f.mode }); }
+  requestAnimationFrame(() => requestAnimationFrame(() => { LB.indo = false; cargaMarca('2 quadros'); try { lobbyStart(); } finally { if (!WARM) warmMsg(); } }));
 }
 // ---------- música da sala ----------
 // Qualquer jogador põe um link (Spotify, YouTube ou arquivo de áudio em https) no menu de pausa (Esc), no lobby ou no chat
@@ -37630,7 +37664,7 @@ function vjQuadro() {
     if (k) { im.instanceMatrix.clearUpdateRanges(); im.instanceMatrix.addUpdateRange(0, k * 16); im.instanceMatrix.needsUpdate = true; if (C) { im.instanceColor.clearUpdateRanges(); im.instanceColor.addUpdateRange(0, k * 3); im.instanceColor.needsUpdate = true; } }
   }
 }
-if (DEBUG) queueMicrotask(() => { if (window.__T) Object.assign(window.__T, { VJ, vjQuadro, renderScene, vmScene, pmJunta, rgJunta, playerModel }); }); // testes de desenho (bench do O4; __o4SemJunta: monta o mapa PvP sem a junção, para comparar)
+if (DEBUG) queueMicrotask(() => { if (window.__T) Object.assign(window.__T, { VJ, vjQuadro, renderScene, ZSOMBRA, zSombraQuadro, vmScene, pmJunta, rgJunta, playerModel }); }); // testes de desenho (bench do O4; __o4SemJunta: monta o mapa PvP sem a junção, para comparar)
 // ===== O4-D04 fim =====
 const MF = { t: 0, acc: 0, pedido: false };
 function menuFundo(dt) { // menu: palco 3D do grupo atrás da aba Jogar (msqQuadro); nas outras abas e em partida não desenha
@@ -37639,9 +37673,31 @@ function menuFundo(dt) { // menu: palco 3D do grupo atrás da aba Jogar (msqQuad
   if (mn.classList.contains('mstage') !== ok) mn.classList.toggle('mstage', ok);
   return ok;
 }
+// ===== onda 5: sombra dos zumbis só quando ela pode aparecer na tela (Alto) =====
+// A sombra dos zumbis (malha com ossos) é redesenhada a cada quadro no Alto e o three só recorta pela caixa da luz (160 m em volta do
+// jogador): zumbi atrás do jogador ou dentro da névoa também era desenhado na sombra. Medido (SwiftShader, Sanatório, 24 zumbis em
+// roda de 4 a 29 m do jogador): 24 chamadas e 43 mil triângulos no passe de sombra -> 14 e 24 mil (os 10 de trás saem). Agora cada zumbi lança sombra só se a esfera que cobre ele E a sombra dele no chão (estendida
+// no rumo do luar até 3 m abaixo dos pés) está na câmera e antes do fim da névoa (profundidade, como a névoa do three, + ZSOMBRA.folga).
+// Fora disso a sombra dele não cai em nada que apareça: o quadro sai igual.
+const ZSOMBRA = { on: true, folga: 5, fr: new THREE.Frustum(), pm: new THREE.Matrix4(), s: new THREE.Sphere(), l: new V3(), f: new V3(), n: 0, corte: 0 };
+function zSombraQuadro() {
+  if (!ZC.on || !ZC.zs.size) return; const Z_ = ZSOMBRA, liga = CFG.gfx === 'alto' && sun.castShadow;
+  camera.updateMatrixWorld(); Z_.pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); Z_.fr.setFromProjectionMatrix(Z_.pm);
+  const L = Z_.l.subVectors(sun.position, sun.target.position).normalize(), ly = Math.max(L.y, .05), lh = Math.hypot(L.x, L.z), far = (scene.fog?.far ?? 1e9) + Z_.folga;
+  camera.getWorldDirection(Z_.f); Z_.n = Z_.corte = 0;
+  for (const zc of ZC.zs.values()) {
+    const M_ = zc.model; let ms = zc.shM; if (!ms) { ms = zc.shM = []; M_.traverse(o => { if (o.isMesh && !o.userData.noShadow) ms.push(o); }); }
+    let v = liga;
+    if (v && Z_.on) { const sc = M_.scale.y || 1, H = (zc.dog ? 1.2 : 2.3) * sc + 3, len = H * lh / ly; // altura (com a folga de 3 m abaixo dos pés) e comprimento da sombra
+      const k = lh > 1e-4 ? len * .5 / lh : 0, c = Z_.s.center.set(M_.position.x - L.x * k, M_.position.y + (H - 3) * .5 - 1.5, M_.position.z - L.z * k);
+      Z_.s.radius = Math.hypot(len * .5, H * .5) + .6 * sc;
+      v = Z_.fr.intersectsSphere(Z_.s) && (c.x - camera.position.x) * Z_.f.x + (c.y - camera.position.y) * Z_.f.y + (c.z - camera.position.z) * Z_.f.z - Z_.s.radius < far; }
+    for (const o of ms) o.castShadow = v; Z_.n++; if (liga && !v) Z_.corte++;
+  }
+}
 function renderScene() {
   sky.position.copy(camera.position); if (CULL.length) zCull(); b10Quadro(); vjQuadro(); // O1-B10, O4-D04
-  if (CFG.gfx === 'alto') { gradePass.uniforms.time.value = now % 100; g01Composer(); composer.render(); } // 6-g01
+  if (CFG.gfx === 'alto') { zSombraQuadro(); gradePass.uniforms.time.value = now % 100; g01Composer(); composer.render(); } // 6-g01
   else { renderer.clear(); renderer.render(scene, camera); renderer.clearDepth(); renderer.render(vmScene, vmCam); akPassada(() => renderer.render(vmScene, vmCam)); if (posLeve()) gradeMedio(); } // Médio no Sanatório: cor da área com cópia; na Vila ela vem no shader dos materiais (O1-B10)
 }
 function tick(dt) {
