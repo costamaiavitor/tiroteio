@@ -37564,7 +37564,7 @@ function vjQuadro() {
     if (k) { im.instanceMatrix.clearUpdateRanges(); im.instanceMatrix.addUpdateRange(0, k * 16); im.instanceMatrix.needsUpdate = true; if (C) { im.instanceColor.clearUpdateRanges(); im.instanceColor.addUpdateRange(0, k * 3); im.instanceColor.needsUpdate = true; } }
   }
 }
-if (DEBUG) queueMicrotask(() => { if (window.__T) Object.assign(window.__T, { VJ, vjQuadro, renderScene, vmScene, pmJunta, rgJunta, playerModel }); }); // testes de desenho (bench do O4; __o4SemJunta: monta o mapa PvP sem a junção, para comparar)
+if (DEBUG) queueMicrotask(() => { if (window.__T) Object.assign(window.__T, { VJ, vjQuadro, renderScene, ZSOMBRA, zSombraQuadro, vmScene, pmJunta, rgJunta, playerModel }); }); // testes de desenho (bench do O4; __o4SemJunta: monta o mapa PvP sem a junção, para comparar)
 // ===== O4-D04 fim =====
 const MF = { t: 0, acc: 0, pedido: false };
 function menuFundo(dt) { // menu: palco 3D do grupo atrás da aba Jogar (msqQuadro); nas outras abas e em partida não desenha
@@ -37573,9 +37573,31 @@ function menuFundo(dt) { // menu: palco 3D do grupo atrás da aba Jogar (msqQuad
   if (mn.classList.contains('mstage') !== ok) mn.classList.toggle('mstage', ok);
   return ok;
 }
+// ===== onda 5: sombra dos zumbis só quando ela pode aparecer na tela (Alto) =====
+// A sombra dos zumbis (malha com ossos) é redesenhada a cada quadro no Alto e o three só recorta pela caixa da luz (160 m em volta do
+// jogador): zumbi atrás do jogador ou dentro da névoa também era desenhado na sombra. Medido (SwiftShader, Sanatório, 24 zumbis em
+// roda de 4 a 29 m do jogador): 24 chamadas e 43 mil triângulos no passe de sombra -> 14 e 24 mil (os 10 de trás saem). Agora cada zumbi lança sombra só se a esfera que cobre ele E a sombra dele no chão (estendida
+// no rumo do luar até 3 m abaixo dos pés) está na câmera e antes do fim da névoa (profundidade, como a névoa do three, + ZSOMBRA.folga).
+// Fora disso a sombra dele não cai em nada que apareça: o quadro sai igual.
+const ZSOMBRA = { on: true, folga: 5, fr: new THREE.Frustum(), pm: new THREE.Matrix4(), s: new THREE.Sphere(), l: new V3(), f: new V3(), n: 0, corte: 0 };
+function zSombraQuadro() {
+  if (!ZC.on || !ZC.zs.size) return; const Z_ = ZSOMBRA, liga = CFG.gfx === 'alto' && sun.castShadow;
+  camera.updateMatrixWorld(); Z_.pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); Z_.fr.setFromProjectionMatrix(Z_.pm);
+  const L = Z_.l.subVectors(sun.position, sun.target.position).normalize(), ly = Math.max(L.y, .05), lh = Math.hypot(L.x, L.z), far = (scene.fog?.far ?? 1e9) + Z_.folga;
+  camera.getWorldDirection(Z_.f); Z_.n = Z_.corte = 0;
+  for (const zc of ZC.zs.values()) {
+    const M_ = zc.model; let ms = zc.shM; if (!ms) { ms = zc.shM = []; M_.traverse(o => { if (o.isMesh && !o.userData.noShadow) ms.push(o); }); }
+    let v = liga;
+    if (v && Z_.on) { const sc = M_.scale.y || 1, H = (zc.dog ? 1.2 : 2.3) * sc + 3, len = H * lh / ly; // altura (com a folga de 3 m abaixo dos pés) e comprimento da sombra
+      const k = lh > 1e-4 ? len * .5 / lh : 0, c = Z_.s.center.set(M_.position.x - L.x * k, M_.position.y + (H - 3) * .5 - 1.5, M_.position.z - L.z * k);
+      Z_.s.radius = Math.hypot(len * .5, H * .5) + .6 * sc;
+      v = Z_.fr.intersectsSphere(Z_.s) && (c.x - camera.position.x) * Z_.f.x + (c.y - camera.position.y) * Z_.f.y + (c.z - camera.position.z) * Z_.f.z - Z_.s.radius < far; }
+    for (const o of ms) o.castShadow = v; Z_.n++; if (liga && !v) Z_.corte++;
+  }
+}
 function renderScene() {
   sky.position.copy(camera.position); if (CULL.length) zCull(); b10Quadro(); vjQuadro(); // O1-B10, O4-D04
-  if (CFG.gfx === 'alto') { gradePass.uniforms.time.value = now % 100; g01Composer(); composer.render(); } // 6-g01
+  if (CFG.gfx === 'alto') { zSombraQuadro(); gradePass.uniforms.time.value = now % 100; g01Composer(); composer.render(); } // 6-g01
   else { renderer.clear(); renderer.render(scene, camera); renderer.clearDepth(); renderer.render(vmScene, vmCam); akPassada(() => renderer.render(vmScene, vmCam)); if (posLeve()) gradeMedio(); } // Médio no Sanatório: cor da área com cópia; na Vila ela vem no shader dos materiais (O1-B10)
 }
 function tick(dt) {
