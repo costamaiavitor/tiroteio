@@ -14,7 +14,7 @@ const V3 = THREE.Vector3;
 const KEY = (i, j, k) => ((i + 4096) * 8192 + (j + 4096)) * 8192 + (k + 4096);
 const VIZ6 = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], V6 = Int8Array.from(VIZ6.flat());
 const V26 = []; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) if (a || b || c) V26.push(a, b, c);
-export const BRACO = { pele: .86, jit: .035, banda: [4, 9], fora: [4, 9], miolo: [3, 2], folga: [2.5, 4], claro: .35, rDedo: .011, rPol: .0145, mao: .95, rBraco: .085, rAnte: .07 }; /* pele: raio da pele do boneco / raio do braço do pacote; banda: camadas em volta do arquivo em que cada cubo leva os pesos do voxel do pacote mais perto; fora: até quantas camadas da casca do pacote a superfície do boneco vai (depois disso é vazio: o braço não incha nem se abre); miolo: margem para dentro do envelope do pacote que é sempre cheia (grossa, fina); folga: além do envelope do pacote (unidades finas); r*: raio máximo em volta do trecho do boneco */
+export const BRACO = { pele: .86, jit: .035, banda: [4, 9], fora: [4, 9], farelo: [400, .05], miolo: [3, 2], folga: [2.5, 4], claro: .35, rDedo: .011, rPol: .0145, mao: .95, rBraco: .085, rAnte: .07 }; /* pele: raio da pele do boneco / raio do braço do pacote; banda: camadas em volta do arquivo em que cada cubo leva os pesos do voxel do pacote mais perto; fora: até quantas camadas da casca do pacote a superfície do boneco vai (depois disso é vazio: o braço não incha nem se abre); farelo: pedaço solto menor que min(n, fração do maior) sai; miolo: margem para dentro do envelope do pacote que é sempre cheia (grossa, fina); folga: além do envelope do pacote (unidades finas); r*: raio máximo em volta do trecho do boneco */
 
 function le(buf) { /* 'VXB2' -> grossa (unidades 2h) e fina (h) */
   const dv = new DataView(buf); if (buf.byteLength < 16 || dv.getUint32(0, true) !== 0x32425856) return null;
@@ -241,6 +241,13 @@ export function gerarBraco(cfg0, pack) {
     while (fila2.length) { const nova = []; for (const x of fila2) { const k = x % 4096, r = (x - k) / 4096, j = r % 4096, i = (r - j) / 4096 - 2048, h0 = acha(i, j - 2048, k - 2048), src = SRC[h0], d = DD[h0] + 1;
       for (let q = 0; q < 78; q += 3) { const a = i + V26[q], b = j - 2048 + V26[q + 1], c = k - 2048 + V26[q + 2], y = PK(a, b, c); if (fora.has(y)) continue; const h = cel(a, b, c, src, d); if (DD[h] > Rf) continue;
         if (sup(a, b, c)) { const s2 = SRC[acha(a, b, c)]; if (quer(s2)) { fora.add(y); saida.push(a, b, c, s2); nova.push(y); } } } } fila2 = nova; }
+    // pedaços soltos (casca fechada pequena, longe do resto: farelo em volta dos dedos) saem inteiros; nenhuma face escondida aponta para
+    // eles (vizinho de face é do mesmo pedaço), então a casca que fica continua fechada
+    { const comp = new Map(), tam = []; for (let x = 0; x < saida.length; x += 4) { const y0 = PK(saida[x], saida[x + 1], saida[x + 2]); if (comp.has(y0)) continue; const c0 = tam.length; let n2 = 0; comp.set(y0, c0); const pil = [y0];
+        while (pil.length) { const y = pil.pop(), [i, j, k] = des(y); n2++; for (let q = 0; q < 78; q += 3) { const z = PK(i + V26[q], j + V26[q + 1], k + V26[q + 2]); if (fora.has(z) && !comp.has(z)) { comp.set(z, c0); pil.push(z); } } } tam.push(n2); }
+      const mx = Math.max(0, ...tam), min = Math.min(BRACO.farelo[0], mx * BRACO.farelo[1]), s2 = [];
+      for (let x = 0; x < saida.length; x += 4) { const y = PK(saida[x], saida[x + 1], saida[x + 2]); if (tam[comp.get(y)] >= min) s2.push(saida[x], saida[x + 1], saida[x + 2], saida[x + 3]); else fora.delete(y); }
+      info['farelo' + st] = (saida.length - s2.length) / 4; saida.length = 0; for (const e of s2) saida.push(e); }
     // faces de cada cubo (bit f = vizinho f vazio no boneco, ou cheio mas da outra grade: a costura braço | mão fica fechada). O arquivo
     // leva as faces prontas ('VXB3'): o lado de dentro da casca nunca é desenhado (sem isso, quase o dobro de triângulos)
     for (let x = 0; x < saida.length; x += 4) { const i = saida[x], j = saida[x + 1], k = saida[x + 2], h0 = acha(i, j, k); let mk = 0;
