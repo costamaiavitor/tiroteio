@@ -33,9 +33,11 @@ test('rede: entrada simultânea, chats, aba escondida, reconexão com o placar e
   await comecar(H.page);
   for (const x of [H, A, B]) await x.page.waitForFunction(() => { const T = window.__T; return T.C.players.size === 3 && document.querySelector('#menu').classList.contains('hidden'); }, null, { timeout: 300000 });
 
-  // 4. chat da partida
+  // 4. chat da partida (os dois vivos: nas Rodadas morto só fala com morto)
+  for (const x of [A, B]) await x.page.waitForFunction(() => window.__T.me.alive, null, { timeout: 120000 });
+  await noJogo(A.page, () => { window.__chatVisto = ''; new MutationObserver(() => { window.__chatVisto += document.querySelector('#chatlog').textContent + '|'; }).observe(document.querySelector('#chatlog'), { childList: true }); }); // a linha some em 9 s
   await noJogo(B.page, T => T.sendToHost({ t: 'chat', txt: 'bora' }));
-  await A.page.waitForFunction(() => /Caio:\s*bora/.test(document.querySelector('#chatlog').textContent), null, { timeout: 30000 });
+  await A.page.waitForFunction(() => /Caio:\s*bora/.test(window.__chatVisto), null, { timeout: 30000 });
 
   // 5. ligação lenta/aba travada: 40 s calado com a ligação WebRTC de pé não derruba (antes caía em 20 s)
   await A.page.waitForFunction(() => window.__T.ligacaoViva(window.__T.NET_().hostConn), null, { timeout: 60000 });

@@ -25727,7 +25727,7 @@ function joinRoom(code, re) { // re: reconexão automática à mesma sala ({ ok(
   const timer = setTimeout(() => fail(
     stage === 'server' ? 'Tempo esgotado: não deu pra falar com o servidor de pareamento. Confere a internet.'
     : stage === 'linking' ? 'Tempo esgotado: a sala existe, mas a rede bloqueou a ligação com o host (firewall, VPN ou Wi-Fi com isolamento).'
-    : 'Tempo esgotado: conectou, mas o host não respondeu. Veja se a sala ainda está aberta.', 'tempo'), re ? 20000 : 30000);
+    : 'Tempo esgotado: conectou, mas o host não respondeu. Veja se a sala ainda está aberta.', 'tempo'), 30000);
   peer.on('open', () => {
     stage = 'linking';
     const conn = peer.connect(PEER_PREFIX + code, { reliable: true, serialization: 'json' });
@@ -25782,10 +25782,10 @@ document.addEventListener('visibilitychange', () => {
 // host saindo de propósito (sair, fechar a aba, recarregar): avisa todos, que voltam ao menu sem tentar reconectar
 function avisaFimSala() { if (!NET.isHost || NET.fimAvisado) return; NET.fimAvisado = true; for (const c of NET.conns.values()) if (c.open) try { c.send({ t: 'fim', txt: 'O host saiu e fechou a sala' }); } catch (e) { } }
 addEventListener('pagehide', avisaFimSala);
-// A ligação com o host caiu (ou ficou calada além do limite): tenta voltar sozinho à mesma sala por até 45 s, com o mesmo token de
+// A ligação com o host caiu (ou ficou calada além do limite): tenta voltar sozinho à mesma sala por até 90 s, com o mesmo token de
 // reentrada (o host devolve pontos, abates, time e dinheiro). Só desiste se o host saiu de verdade (avisou com 'fim', ou a sala sumiu do
 // servidor de pareamento) ou se o tempo acabar.
-const RECON = { prazo: 45000, espera: [500, 2000, 4000, 6000, 8000] };
+const RECON = { prazo: 90000, espera: [500, 2000, 4000, 6000, 8000] }; // prazo: começar uma tentativa nova; a que está no meio vai até o fim (PC lento montando a ligação)
 function lostConnection() {
   if (NET.isHost) return;
   if (NET.hostSaiu) return hostFechou(NET.hostSaiu);
@@ -25801,7 +25801,7 @@ function lostConnection() {
     joinRoom(code, {
       ok: () => { NET.lost = false; NET.reN = 0; if (inGame) centerMsg('Reconectado', 'De volta à partida', 2); else $('#joinStatus').textContent = ''; },
       falhou: (txt, tipo) => {
-        if (!NET.lost) return;
+        if (!NET.lost) return; console.info('reconexão: tentativa ' + NET.reN + ' falhou (' + tipo + '): ' + txt);
         const pn = performance.now(), fim = tipo === 'recusa' || (tipo === 'sumiu' && NET.reN >= 3) || pn - NET.reIni > RECON.prazo; // a sala sumiu do servidor 3 vezes seguidas: o host saiu
         if (fim) return hostFechou(tipo === 'recusa' ? txt : tipo === 'sumiu' ? 'O host saiu e a sala fechou.' : 'A conexão com o host caiu e não voltou.');
         if (inGame) centerMsg('Conexão com o host caiu', `Reconectando... (tentativa ${NET.reN + 1})`, 60);
