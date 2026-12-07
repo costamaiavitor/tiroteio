@@ -21425,6 +21425,7 @@ function vxbMat() { if (!VXB.mat) { VXB.mat = new THREE.MeshStandardMaterial({ v
 // ossos), y = ponta dos dedos (falanges média e distal: a luva de meio dedo deixa a pele), z = sombra (a cor cozida dividida pela média:
 // o relevo e a oclusão do arquivo continuam). O shader troca a cor pela da região (uniforms do material compartilhado): trocar o boneco
 // não remonta nada. Sem avatar (ou malha sem avR): a cor cozida de sempre. A skin da arma continua sem pintar os braços (fpSkin).
+const VXB_PELE = [.12, .16]; /* chk3: joelho e inclinação da luminância (linear) da pele nos braços */
 const VXB_CLARO = .35; /* av2: canal máximo (linear) das cores do boneco nos braços */
 const VXB_PUNHO = { tatica: .14, meio_dedo: .12, couro: .12, latex: .06, inverno: .24 }, VXB_MANGA = { longa: 2.02, arregacada: 1.45, curta: .45, nenhuma: 0 }; /* punho da luva (fração do antebraço a partir do pulso) e até onde a manga cobre (escala do avR.x) */
 function vxbAvMat(m) {
@@ -21444,6 +21445,7 @@ function vxbAvatar() { /* cores do boneco salvo nos uniforms (barato: só refaz 
   VXB.avCod = cod; const sem = b.luva === 'nenhuma' || !b.corLuva;
   U.avPele.value.set(b.pele); U.avLuva.value.set(sem ? b.pele : b.corLuva); U.avPonta.value.set(sem || b.luva === 'meio_dedo' ? b.pele : b.corLuva); U.avManga.value.set(b.corManga || b.pele);
   for (const k of ['avLuva', 'avPonta', 'avManga']) { if (U[k].value.equals(U.avPele.value)) continue; const c = U[k].value, m = .2126 * c.r + .7152 * c.g + .0722 * c.b; if (m > VXB_CLARO) c.multiplyScalar(VXB_CLARO / m); } /* av3: limita a luminância (só o tecido muito claro escurece; vermelho e azul vivos ficam como estão) */ /* av2: tecido branco ou muito claro fica abaixo do branco puro (com a luz do mapa e o relevo multiplicado ele estourava em branco chapado, sem sombra) */
+  { const P = U.avPele.value, L = .2126 * P.r + .7152 * P.g + .0722 * P.b, [k, s] = VXB_PELE; if (L > k) { const f = (k + (L - k) * s) / L; for (const q of ['avLuva', 'avPonta', 'avManga']) if (U[q].value.equals(P)) U[q].value.multiplyScalar(f); P.multiplyScalar(f); } } /* chk3: pele clara comprimida (joelho k, inclinação s): com a luz do mapa a porcelana, a clara e a bege saíam brancas, como luva branca (a ordem dos tons continua) */
   U.avSL.value = sem ? 9 : 2 - (VXB_PUNHO[b.luva] || .12); U.avSM.value = b.corManga ? VXB_MANGA[b.manga] ?? 2.02 : 0; U.avOn.value = 1;
 }
 function vxbRegiao(geo, o, h) { /* avR de cada face (4 vértices seguidos = uma face de um voxel): região pelo centro do voxel, pesos pela média dos cantos */
