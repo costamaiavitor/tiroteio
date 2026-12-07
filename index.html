@@ -18259,7 +18259,7 @@ function rayBox(o, d, b, maxT) {
 // índices das caixas cujo retângulo XZ pode encostar no segmento o -> o + d*maxD: colunas da grade (colGrid) ao longo dele,
 // cada uma só nas linhas que o segmento cruza ali, com 5 cm de folga (o ponto de acerto fica sempre no segmento e na caixa).
 // Fora de ordem: quem usa desempata pelo índice, o mesmo resultado do laço pelo COL inteiro. null (raio não finito): use o COL inteiro
-const _RQ = [];
+const _RQ = [], _RB0 = { t: 0, ax: 0, s: 0 };
 function rayCands(o, d, maxD) {
   const ex = o.x + d.x * maxD, ez = o.z + d.z * maxD; if (!Number.isFinite(ex) || !Number.isFinite(ez) || !Number.isFinite(o.x) || !Number.isFinite(o.z)) return null;
   const G = colGrid(), out = _RQ, M = .05, sx0 = Math.min(o.x, ex), sx1 = Math.max(o.x, ex), sz0 = Math.min(o.z, ez) - M, sz1 = Math.max(o.z, ez) + M; out.length = 0;
@@ -18308,7 +18308,8 @@ function trace(o, d, maxD, cands) {
   if (cands) for (const c of cands) {
     if (Math.abs(c.pos.x - o.x) > res.t + 1 && Math.abs(c.pos.z - o.z) > res.t + 1) continue;
     let B = c.boxes; if (!B) { const s = c.crouch ? .69 : 1, x = c.pos.x, y = c.pos.y, z = c.pos.z; B = _HB; _hbSet(B[0][1], x, y, z, .19, 1.44, 1.84, s); _hbSet(B[1][1], x, y, z, .32, .85, 1.44, s); _hbSet(B[2][1], x, y, z, .27, 0, .85, s); } // = hitboxes()
-    for (const zb of B) { const h = rayBox(o, d, zb[1], res.t); if (h && h.t < res.t) { res.t = h.t; res.id = c.id; res.zone = zb[0]; res.n = null; } }
+    for (const zb of B) { const b = zb[1], h = rayBox(o, d, b, res.t) || (o.x > b.minX && o.x < b.maxX && o.y > b.minY && o.y < b.maxY && o.z > b.minZ && o.z < b.maxZ ? _RB0 : null); // olho dentro da caixa (zumbi colado/em cima de quem atira): acerta à queima-roupa (o rayBox só pega a face de entrada e o tiro atravessava)
+      if (h && h.t < res.t) { res.t = h.t; res.id = c.id; res.zone = zb[0]; res.n = null; } }
   }
   res.p = o.clone().addScaledVector(d, res.t);
   return res;
@@ -29212,6 +29213,12 @@ function zTickZombies(dt) {
       if (!blockedAt(pb.x + nx, pb.y + .01, pb.z + nz, 1.7)) { pb.x += nx; pb.z += nz; }
     } else { pa.x -= nx; pa.z -= nz; pb.x += nx; pb.z += nz; }
   }
+  for (let zi = 0; zi < arr.length; zi++) { const z = arr[zi]; if (z.st !== 'in') continue; // não entra no jogador: a separação entre zumbis empurrava o de dentro da roda para cima de quem estava encurralado (o zPush
+    const P = z.body.pos, rr = z.rad + .32; // do cliente não tira o jogador encostado na parede) e o tiro com o olho dentro da caixa dele não acertava: o jogador ficava preso no meio da horda
+    for (const q of S.players.values()) { if (!q.alive || Math.abs(q.pos[1] - P.y) > 1.5) continue; const dx = P.x - q.pos[0], dz = P.z - q.pos[2]; if (dx >= rr || dx <= -rr || dz >= rr || dz <= -rr) continue;
+      let d = hyp(dx, dz), nx, nz; if (d < 1e-3) { nx = Math.sin(z.yaw || 0); nz = Math.cos(z.yaw || 0); d = 0; } else { nx = dx / d; nz = dz / d; } if (d >= rr) continue;
+      const k = rr - d; if (!blockedAt(P.x + nx * k, P.y + .01, P.z + nz * k, 1.7)) { P.x += nx * k; P.z += nz * k; } }
+  }
   for (let zi = 0; zi < arr.length; zi++) { const z = arr[zi]; if (z.st !== 'out' && z.st !== 'tear') continue; // quem está fora nunca atravessa a parede
     const w = ZD.windows[z.win], P = z.body.pos, s = (P.x - w.x) * w.n[0] + (P.z - w.z) * w.n[1];
     const lim = Math.min(.75, .35 + z.rad + ZBAL.janela.encosto); if (s < lim) { P.x += w.n[0] * (lim - s); P.z += w.n[1] * (lim - s); } // zv2-R1: limite = encosto (antes 0,75 fixo: o ponto do encosto ficava atrás do limite)
@@ -31001,7 +31008,7 @@ function campCurva(r) { // host: vidaK, qtdK e chefe da rodada r do mapa (CAMP_C
 }
 // NPC de escolta (§4.3, II.3): números do projeto; o D10 põe a rota no objetivo, o visual (monta/quadro) e a pistola.
 const CAMP_NPC = {
-  cabo: { nome: 'Cabo Nogueira', skin: '#56603e', vel: 2.6, perto: 6, hp: 600, hpPorJog: .5, regen: 6, regenS: 5, feridoPct: .3, paraR: 2, tiroR: 9, tiroCd: 1.2, tiroDano: 60, atrai: .5, atraiR: 15, r: .4,
+  cabo: { nome: 'Cabo Nogueira', skin: '#56603e', vel: 2.6, perto: 6, hp: 1200, maxZ: 2 /* QA onda 5: com 600 de vida e a horda inteira nele (rodada 9, Normal) ele caía em 3 s sem dar tempo de defender; agora no máximo maxZ zumbis vão nele de cada vez (+1 por jogador) e a vida dobra */, hpPorJog: .5, regen: 6, regenS: 5, feridoPct: .3, paraR: 2, tiroR: 9, tiroCd: 1.2, tiroDano: 60, atrai: .5, atraiR: 15, r: .4,
     falas: { anda: 'cabo-anda', para: 'cabo-para', cercado: 'cabo-cercado', chegou: 'cabo-chegou' }, radioFerido: 'r2-escolta-ferido' },
 };
 const CAMP_TRAVAS = { vila: {}, sanatorio: {} }; // mapa -> { idPorta: 'camp:<chave>' } (D12: porta D do Laboratório)
@@ -31238,8 +31245,9 @@ function campAlvoZ(z, P) { // gancho na escolha de alvo do zTickZombies (por zum
   if (!CAMP.alvos.length) return;
   if (z.campS === undefined) z.campS = Math.random(); // cada zumbi sorteia uma vez
   let best = null, bd = 1e9;
-  for (const a of CAMP.alvos) { if (!a.alive || z.campS >= a.atrai) continue; const d = hyp(a.pos[0] - P.x, a.pos[2] - P.z); if (d < a.atraiR && d < bd) { bd = d; best = a; } }
-  if (best) z.tgt = best;
+  for (const a of CAMP.alvos) { if (!a.alive || z.campS >= a.atrai || (a.max > 0 && a.nT === now && a.n >= a.max && z.tgt !== a)) continue; const d = hyp(a.pos[0] - P.x, a.pos[2] - P.z); if (d < a.atraiR && d < bd) { bd = d; best = a; } }
+  if (best?.max > 0) { if (best.nT !== now) { best.nT = now; best.n = 0; } if (best.n >= best.max) best = null; else best.n++; } // alvo com teto (NPC da escolta): os de fora da conta seguem os jogadores
+  if (best) z.tgt = best; else if (z.tgt?.campAlvo && z.tgt.max > 0) { z.tgt = null; z.tgtT = 0; }
 }
 function campFontes(srcs) { // gancho no zFlowStart: alvos falsos como fonte do campo de fluxo (o macaco/sino vence)
   if (Z.lure || !CAMP.alvos.length) return;
@@ -31250,7 +31258,7 @@ const _campV = new V3(), _campW = new V3(), _campDn = new V3(0, -1, 0);
 function campNpcNovo(id, D, O) {
   const N = CAMP_NPC[D.npc] || CAMP_NPC.cabo, R = D.rota || [], np = Math.max(1, S.players.size); if (R.length < 2) return;
   const hp = Math.round((D.hp ?? N.hp) * (1 + (D.hpPorJog ?? N.hpPorJog) * (np - 1)));
-  const a = campAlvoNovo(id, R[0][0], 0, R[0][1], hp, D.atrai ?? N.atrai, D.atraiR ?? N.atraiR, N.r);
+  const a = campAlvoNovo(id, R[0][0], 0, R[0][1], hp, D.atrai ?? N.atrai, D.atraiR ?? N.atraiR, N.r); a.max = (D.maxZ ?? N.maxZ ?? 0) + (np - 1); // no máximo N zumbis atrás dele de cada vez (mais 1 por jogador)
   let tot = 0; for (let k = 1; k < R.length; k++) tot += Math.hypot(R[k][0] - R[k - 1][0], R[k][1] - R[k - 1][1]);
   O.alvo = a; O.npc = CAMP.npc = { tipo: D.npc || 'cabo', a, i: 1, feito: 0, tot, yaw: 0, tiroT: 0, ferido: false, andando: false, envT: 0 };
 }
@@ -34793,7 +34801,7 @@ function onMsgInner(m) {
     case 'zscr': { const zc = ZC.zs.get(m.id); if (zc && !zc.dead) { const p = zc.pos.clone(); p.y += 1.9; play('scream', p); puff(p, 0xd8f0ff, 3, .5, 0); zc.spK = 1; zc.sp0 = now; p.y = zc.pos.y + .1; zShockRing(p, 0xbfe8ff, 9, .6); p.y += 1.8; zShockRing(p, 0xd8f0ff, 4, .4); } break; } // grito: cabeça para trás e onda de choque
     case 'zrend': if (me.alive && !me.downed) grantXP(25); ZC.phase = 'break'; play('zend'); centerMsg('Rodada ' + m.r + ' concluída', 'Próxima rodada em 10 segundos', 4); zFogDog(false); break;
     case 'zdoor': if (zDoorOpen(m.id)) { const d = ZD.doors.find(x => x.id === m.id); play(ZINT_PORTA[d?.kind]?.som || 'door', d ? new V3(d.x, 1.5, d.z) : null); } break; // O2-C08: som da cerca
-    case 'zbuilt': if (m.k === 'power' || m.k === 'pap') { (ZC.built ||= {})[m.k] = true; play('power'); centerMsg(m.k === 'pap' ? 'PACK-A-PUNCH MONTADO' : 'GERADOR MONTADO', m.k === 'pap' ? 'Ligue a energia para usar' : 'Agora dá para ligar a energia', 3); } break; // zumbi-v2 (Etapa 8)
+    case 'zbuilt': if (m.k === 'power' || m.k === 'pap') { (ZC.built ||= {})[m.k] = true; play('power'); centerMsg(m.k === 'pap' ? 'PACK-A-PUNCH MONTADO' : 'GERADOR MONTADO', m.k === 'pap' ? (ZC.power ? 'Pronto para usar' : 'Ligue a energia para usar') : 'Agora dá para ligar a energia', 3); } break; // zumbi-v2 (Etapa 8); com a energia já ligada (gerador da Pedreira antes das peças) não manda ligar de novo
     case 'zpower': zPowerOn(); play('power'); centerMsg('ENERGIA LIGADA', 'Bebidas e Pack-a-Punch funcionando', 3); break;
     case 'zperk':
       if (m.id === C.myId && typeof m.k === 'string' && Object.hasOwn(ZPERKS, m.k)) { if (!ZC.perks.includes(m.k)) ZC.perks.push(m.k); if (m.k === 'widow') ZC.widow = ZPK.widowN; play('perk'); centerMsg(ZPERKS[m.k].name, ZPERKS[m.k].desc, 2.5); }

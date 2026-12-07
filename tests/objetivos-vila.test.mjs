@@ -135,7 +135,7 @@ test('II: lista, Estação, escolta (para sem ninguém, cai e volta, pistola, So
   assert.deepEqual(r.ii1, ['feito', 'ativo', true], 'II.1 lido: II.2 ativo e F↔G aberta');
   assert.deepEqual(r.npc0, [64.8, 42.5, true], 'Nogueira desenhado na Estação');
   assert.equal(r.longe, 'ativo'); assert.deepEqual(r.ii2, ['feito', 'ativo']);
-  assert.equal(r.hpN, 600, 'HP do Nogueira (1 jogador)'); assert.equal(r.parado, 0, 'sem ninguém perto o Nogueira não anda');
+  assert.equal(r.hpN, 1200, 'HP do Nogueira (1 jogador; dobrou na onda 5)'); assert.equal(r.parado, 0, 'sem ninguém perto o Nogueira não anda');
   assert.ok(r.andou > 8, `andou ${r.andou} m em 4 s com alguém do lado`);
   assert.deepEqual(r.caiu, ['falhou', 0], 'caiu: falhou e soltou o alvo falso'); assert.equal(r.some, true, 'caído, some do mapa (o cliente esconde)');
   assert.deepEqual(r.volta, ['ativo', r.R0[0], r.R0[1], 1], 'caiu: volta ao começo da rota no intervalo, na mesma etapa');
