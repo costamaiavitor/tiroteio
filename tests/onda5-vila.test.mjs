@@ -72,6 +72,23 @@ test('escolta: no máximo maxZ zumbis vão no Nogueira de cada vez; os outros se
   assert.deepEqual(J.erros, []);
 });
 
+test('escolta: zumbi que vai no jogador do lado não faz o Nogueira parar; o que vai nele, sim', { timeout: 120000 }, async () => {
+  const r = await rodar((T, { p, poe, segura, zumbi }) => {
+    if (T.Z.phase !== 'round') { T.Z.phaseEnd = window.__simNow; T.sim(.05); } segura();
+    T.CAMP.modo = 'campanha'; T.campEtapaPrepara(T.CAMP_ATOS.findIndex(a => a.id === 'II')); T.campForca('II.1'); T.campForca('II.2'); T.sim(.1);
+    const n = T.CAMP.npc, a = n?.a; if (!a) return { sem: 1 }; for (const d of ['FG', 'IF']) T.zAbrePorta(d, null); // portas do caminho (o time compra)
+    poe(a.pos[0] + 1.5, a.pos[2]); const z = zumbi(a.pos[0] - 1, a.pos[2]); z.campS = .99; z.speed = 0; z.hp = z.maxHp = 1e6; // não sorteia o Nogueira: vai no jogador
+    const x0 = a.pos[0], z0 = a.pos[2]; for (let k = 0; k < 10; k++) { poe(a.pos[0] + 1.5, a.pos[2]); z.body.pos.set(a.pos[0] - 1, 0, a.pos[2]); T.sim(.1); }
+    const anda = Math.hypot(a.pos[0] - x0, a.pos[2] - z0);
+    z.campS = 0; let parou = 0; for (let k = 0; k < 10; k++) { poe(a.pos[0] + 1.5, a.pos[2]); z.body.pos.set(a.pos[0] - 1, 0, a.pos[2]); const x1 = a.pos[0], z1 = a.pos[2]; T.sim(.1); if (Math.hypot(a.pos[0] - x1, a.pos[2] - z1) < .01) parou++; }
+    segura(); return { anda: +anda.toFixed(2), parou };
+  });
+  assert.ok(!r.sem, 'NPC da escolta criado');
+  assert.ok(r.anda > 1.5, 'com um zumbi do jogador a 1 m ele segue a rota: andou ' + r.anda);
+  assert.ok(r.parou >= 8, 'com um zumbi nele a 1 m ele para: ' + r.parou + '/10');
+  assert.deepEqual(J.erros, []);
+});
+
 test('PACK-A-PUNCH MONTADO com a energia ligada: "Pronto para usar" (sem energia: "Ligue a energia")', { timeout: 60000 }, async () => {
   const r = await noJogo(J.page, T => {
     const c = () => document.querySelector('#center')?.innerText.replace(/\n/g, ' / ') || '';

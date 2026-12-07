@@ -31268,8 +31268,9 @@ function campNpcTick(id, D, O, dt) {
   if (a.hp <= 0) { campObjFalha(id); return; }
   if (now - a.lastHit > (D.regenS ?? N.regenS)) a.hp = Math.min(a.maxHp, a.hp + (D.regen ?? N.regen) * dt);
   if (!n.ferido && a.hp < a.maxHp * N.feridoPct) { n.ferido = true; if (N.radioFerido) campRadio(N.radioFerido); }
-  let perto = null, pd = 1e9; for (const z of Z.zs.values()) { if (z.st !== 'in') continue; const d = hyp(z.body.pos.x - a.pos[0], z.body.pos.z - a.pos[2]); if (d < pd) { pd = d; perto = z; } }
-  const cercado = pd < N.paraR, alguem = campVivos().some(q => Math.hypot(q.pos[0] - a.pos[0], q.pos[2] - a.pos[2]) < (D.perto ?? N.perto));
+  let perto = null, pd = 1e9, cercado = false; for (const z of Z.zs.values()) { if (z.st !== 'in') continue; const d = hyp(z.body.pos.x - a.pos[0], z.body.pos.z - a.pos[2]); if (d < pd) { pd = d; perto = z; } if (d < N.paraR && z.tgt === a) cercado = true; }
+  // cercado: só por quem vai nele (QA onda 5: os zumbis atrás do jogador que anda do lado passavam a menos de 2 m e ele parava de vez no meio da horda)
+  const alguem = campVivos().some(q => Math.hypot(q.pos[0] - a.pos[0], q.pos[2] - a.pos[2]) < (D.perto ?? N.perto));
   if (perto && pd < N.tiroR && now >= n.tiroT) { // pistola: o zumbi mais perto, com linha livre, sem pontos
     _campV.set(a.pos[0], a.pos[1] + 1.4, a.pos[2]); _campW.set(perto.body.pos.x, perto.body.pos.y + 1.1, perto.body.pos.z);
     if (cercado || pd < N.tiroR * .6) { n.tiroT = now + N.tiroCd; if (losClear(_campV, _campW)) {
