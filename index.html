@@ -342,7 +342,7 @@ summary{cursor:pointer;color:#fff;font-weight:700}
 .bmc.own{border-color:var(--acc);background:linear-gradient(180deg,rgba(255,176,32,.18),rgba(255,176,32,.04))}
 .bmc.no{opacity:.35;cursor:not-allowed}.bmc.no:hover{transform:none}
 .bmgear{display:grid;grid-template-columns:repeat(8,1fr);gap:8px}
-#buy .bmc{height:64px}#buy .bmc.gear b{font-size:11px;left:auto;right:8px;max-width:58%;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#buy .bmc img{top:8px;height:36px}#buy .bmc b{font-size:12px;bottom:4px}
+#buy .bmc{height:64px}#buy .bmc.gear b{font-size:11px;line-height:1.15;left:auto;right:8px;max-width:58%;text-align:right;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical} /* "Colete + Capacete" cortava em 1366 ("COLETE + CA..."): quebra em duas linhas */#buy .bmc img{top:8px;height:36px}#buy .bmc b{font-size:12px;bottom:4px}
 .bmc.gear{height:74px}.bmico{position:absolute;left:14px;top:16px;width:40px;height:40px;color:#cfd6e0}.bmico svg{width:100%;height:100%}
 .bmc.gear b{left:66px;bottom:auto;top:30px}
 @media(max-width:760px){.bmgrid,.bmgear{grid-template-columns:repeat(2,1fr)}}
@@ -14628,6 +14628,7 @@ renderer.shadowMap.render = function (lights, sc, cam) {
     } finally { renderer.clear = cl; }
   } finally { for (const o of B05.peq) o.castShadow = true; B05.peq.length = 0; raiz.length = 0; }
 };
+if (DEBUG) { const ganchos = () => window.__T ? Object.assign(window.__T, { B05 }) : setTimeout(ganchos, 50); setTimeout(ganchos, 0); } // testes e medidas
 // ===== O1-B05 fim =====
 function visApply() { // brilho (configuração) e luzes extras; roda ao montar o mapa e ao mudar as configurações
   const M = curMap; if (!M) return;
@@ -18029,6 +18030,7 @@ function warmUp(M) {
   b04Aquecer(); // O1-B04: glTF já baixados compilam junto, sem segurar o fim do aquecimento
   W.end = () => {
     clearTimeout(W.tm); scene.remove(warm); vmScene.remove(vmWarm); if (WARM === W) WARM = null; warmMsg();
+    queueMicrotask(() => { if (!WARM) cargaPronta(); }); // QA onda 4: o cliente avisa o host quando termina de aquecer (não trocado por outro aquecimento)
     for (const px of espelhos) warm.remove(px); // O1-A34
     vmWarm.traverse(o => o.geometry?.dispose()); for (const d of sombraMats) d.dispose(); // 6-g06
     warm.traverse(o => { o.skeleton?.dispose(); if (!o.geometry?.userData.keep) o.geometry?.dispose(); if (o.material?.map && o.material.map !== SOFT && !Object.values(GTX || {}).includes(o.material.map)) o.material.map.dispose(); });
@@ -25508,7 +25510,7 @@ function sendToHostFast(m) {
 const NCLK = new Map(), NRING = 64, _nsrt = new Float32Array(NRING);
 function netTime(src, ts) {
   if (!(ts > 0)) return now;
-  const arr = DEBUG && window.__simLock ? now : performance.now() / 1000; // hora em que chegou de fato (now é a do último quadro: +0–33 ms de tremida falsa)
+  const arr = DEBUG && window.__simLock ? now : performance.now() / 1000 - PSOLO.acc; // hora em que chegou de fato (now é a do último quadro: +0–33 ms de tremida falsa); PSOLO.acc: o now desconta a pausa solo dos Zumbis
   const o = arr - ts; let c = NCLK.get(src);
   if (!c || Math.abs(o - c.off) > 5) { c = { off: o, lastTs: 0, os: new Float32Array(NRING), gs: new Float32Array(NRING), oi: 0, on: 0, gi: 0, gn: 0, d: 0, tgt: .12, at: 0, calcT: 0 }; NCLK.set(src, c); }
   if (o < c.off) c.off = o; else c.off += (o - c.off) * .002;
@@ -25552,6 +25554,9 @@ function netFix(o, buf, xmax, vmax) {
 }
 function netEo(e, dt) { const k = Math.exp(-dt * 10); e.x *= k; e.z *= k; if (Math.abs(e.x) + Math.abs(e.z) < 1e-3) e.x = e.z = 0; }
 const genCode = (n = 5) => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b & 31]).join(''); // aleatório de verdade (Math.random é previsível)
+// QA onda 4: 'carregou' = terminou de montar E aquecer o mapa (o host segura o começo até lá: srvSeguraCarga); no meio do aquecimento
+// quem chama não manda (o fim do warmUp manda)
+function cargaPronta() { if (!NET.isHost && inGame && !WARM) sendToHost({ t: 'carregou' }); }
 function sendToHost(m) {
   if (NET.isHost) srvHandle(C.myId, m);
   else if (NET.hostConn?.open) { try { NET.hostConn.send(m); } catch (e) { } }
@@ -26223,7 +26228,8 @@ function syncBots() {
   for (let i = want; i < bots.length; i++) { S.players.delete(bots[i].id); broadcast({ t: 'bye', id: bots[i].id }); }
 }
 function srvStartMatch() {
-  if (S.st.mode === 'zombies') { S.st.bots = 0; syncBots(); zStartGame(); return; }
+  S.cargaT0 = performance.now(); // QA onda 4: o começo espera quem monta o mapa (srvSeguraCarga)
+  if (S.st.mode === 'zombies') { S.st.bots = 0; syncBots(); for (const c of NET.conns.values()) if (c.pid) c.carga = performance.now(); zStartGame(); return; } // QA onda 4: no recomeço todos remontam o mapa (zreset) e avisam com o 'carregou'
   Z.on = false;
   syncBots();
   S.round = 0; S.winner = null; S.tdmLeft = { t: 0, ct: 0 }; S.pre = 0; S.half = false; S.ot = 0; S.touts = {}; S.pauseNext = 0; S.hist = []; S.score = { t: 0, ct: 0 }; S.loss = { t: 0, ct: 0 }; S.bomb = null;
@@ -26501,8 +26507,27 @@ function srvCheckTimeouts() {
   if (pn < dropCheckT) return; dropCheckT = pn + 1000;
   for (const conn of [...NET.conns.values()]) if (conn.lastSeen && pn - conn.lastSeen > 20000 && pn > (conn.grace || 0) && !(conn.carga && pn - conn.carga < CARGA_MAX)) { try { conn.close(); } catch (e) { } srvDrop(conn); }
 }
+// QA onda 4: o relógio do começo da partida espera quem ainda monta o mapa. O 'start' começava a 1ª rodada na hora: o congelamento (15 s)
+// e boa parte da rodada corriam atrás da tela de carga do host (WARM) e dos clientes (num PC lento os bots jogavam a rodada inteira e
+// matavam quem ainda carregava). Enquanto alguém carrega (o host no aquecimento, o cliente até o 'carregou'), no máximo CARGA_SEGURA
+// depois do começo: o congelamento das Rodadas e o 'pre' dos Zumbis não andam; no Mata-mata o relógio espera e quem carrega fica protegido.
+const CARGA_SEGURA = 90000; // um PC lento leva 30-60 s no Sanatório; mais que isso, a sala não fica presa a um PC travado
+function srvCarregando() { // ids dos jogadores que ainda montam o mapa (vazio = todos prontos ou passou do prazo)
+  const pn = performance.now(); if (!S.cargaT0 || pn - S.cargaT0 > CARGA_SEGURA) return null;
+  const ids = []; if (WARM && S.players.has(C.myId) && !(DEBUG && window.__simLock)) ids.push(C.myId); // testes com o relógio travado (T.sim): o aquecimento corre no relógio de verdade e não segura o simulado
+  for (const c of NET.conns.values()) if (c.carga && c.carga >= S.cargaT0 - 1000 && c.pid && S.players.has(c.pid)) ids.push(c.pid);
+  if (!ids.length) S.cargaT0 = 0; // todo mundo pronto: não volta a segurar (quem entra no meio não para a partida)
+  return ids.length ? ids : null;
+}
+function srvSeguraCarga(dt) {
+  const ids = srvCarregando(); if (!ids) return;
+  if (S.st.mode === 'zombies') { if (Z.on && Z.phase === 'pre') Z.phaseEnd += dt; return; }
+  if (S.st.mode === 'dm') { if (S.phase === 'live') { S.phaseEnd += dt; for (const id of ids) { const p = S.players.get(id); if (p?.alive) p.prot = Math.max(p.prot || 0, now + 2); } } return; }
+  if (S.phase === 'freeze') S.phaseEnd += dt;
+}
 function srvTick(dt) {
   srvCheckTimeouts();
+  srvSeguraCarga(dt);
   if (S.st.mode === 'zombies') { zTick(dt); S.stateT -= dt; if (S.stateT <= 0) { S.stateT = .25; srvState(); } return; }
   S.botT = (S.botT || 0) - dt; S.botEnv = S.botT <= 0; if (S.botEnv) S.botT = Math.max(0, S.botT + 1 / 20); // R1: um relógio só de 20 Hz para os bots (as posições de todos saem no mesmo pacote)
   for (const p of S.players.values()) if (p.isBot) botThink(p, dt);
@@ -34575,7 +34600,7 @@ function onMsgInner(m) {
   switch (m.t) {
     case 'welcome': { C.myId = String(m.you); C.st = saneSt(m.st); NET.code = String(m.code || '').slice(0, 10); /* sala só com convite: código de 10 (com 8 o código e o link copiados no lobby não serviam) */ NET.hostKey = typeof m.hk === 'string' ? m.hk.slice(0, 16) : null;
       if (m.lobby) { LB.on = true; lobbyUI(); break; }
-      NET.lastHost = performance.now() + GRACE_MAPA; ZC.snapTs = 0; buildMap(C.st.map); enterGame(); sendToHost({ t: 'carregou' }); break; } // V3: quem entra no meio monta o mapa com a mesma folga do 'start' (o 1.º sinal de vida do tick só vem depois de montar)
+      NET.lastHost = performance.now() + GRACE_MAPA; ZC.snapTs = 0; buildMap(C.st.map); enterGame(); cargaPronta(); break; } // V3: quem entra no meio monta o mapa com a mesma folga do 'start' (o 1.º sinal de vida do tick só vem depois de montar)
     case 'room': if (typeof m.code === 'string' && /^([A-Z0-9]{5}|[A-Z0-9]{10})$/.test(m.code)) { NET.code = m.code; NET.hostKey = typeof m.hk === 'string' ? m.hk.slice(0, 16) : NET.hostKey; updateRoomInfo(); toast('A sala tem um código novo: ' + m.code, 5); } break;
     case 'match':
       dsIntroEnd(); dsMatchSnap(); $('#hud').classList.remove('ending'); /* QA: partida nova pela pausa: XP da tela de fim conta daqui e a abertura roda de novo */
@@ -34624,6 +34649,7 @@ function onMsgInner(m) {
     case 'zreset':
       if (ZC.over) { dsMatchSnap(); $('#hud').classList.remove('ending'); } /* QA: recomeço depois do fim de jogo: XP da próxima tela de fim conta daqui */
       if (curMapId && MAPA_FRESCO !== curMapId && !(MAPA_CLI === curMapId && !me.alive)) buildMap(curMapId); // 6-g06: o mapa que acabou de ser montado nesta mesma tarefa já está no estado inicial
+      cargaPronta(); // QA onda 4: o recomeço dos Zumbis espera quem remonta o mapa (srvSeguraCarga); sem remontar, avisa na hora
       MAPA_CLI = null; // 6-g07
       me.alive = false; me.downed = false; C.spec = null;
       for (const rp of R.values()) { rp.alive = rp.dead = rp.downed = false; rp.buf = []; }
@@ -34741,7 +34767,7 @@ function onMsgInner(m) {
     }
     case 'lobby': m.st = saneSt(m.st); if (!Array.isArray(m.pl)) m.pl = []; for (const q of m.pl) { if (q && typeof q === 'object') { q.id = String(q.id); q.n = String(q.n ?? '').slice(0, 20); q.c = /^#[0-9a-f]{3,8}$/i.test(q.c) ? q.c : '#cccccc'; q.tm = q.tm === 't' || q.tm === 'ct' ? q.tm : ''; q.av = avtLimpa(q.av) || ''; q.rd = q.rd ? 1 : 0; } } LB.data = m; C.st = m.st; lobbyUI(); break;
     case 'tolobby': LB.on = true; LB.ready = false; toMenu(); lobbyUI(); break;
-    case 'start': NET.lastHost = performance.now() + GRACE_MAPA; NET.esperaHost = performance.now(); LB.on = false; C.st = saneSt(m.st); ZC.snapTs = 0; buildMap(C.st.map); MAPA_CLI = curMapId; enterGame(); lobbyUI(); sendToHost({ t: 'carregou' }); break; // 6-g07: MAPA_CLI
+    case 'start': NET.lastHost = performance.now() + GRACE_MAPA; NET.esperaHost = performance.now(); LB.on = false; C.st = saneSt(m.st); ZC.snapTs = 0; buildMap(C.st.map); MAPA_CLI = curMapId; enterGame(); lobbyUI(); cargaPronta(); break; // 6-g07: MAPA_CLI
     case 'deny': toast(m.txt, 4); LB.on = false; lobbyUI(); $('#joinStatus').textContent = m.txt; setTimeout(() => leaveGame(String(m.txt || '')), 2500); break;
     case 'bboom': { const p = new V3(m.p[0], m.p[1] + .6, m.p[2]); boomFx(p); play('c4', p); for (let i = 0; i < 6; i++) puff(p.clone().add(new V3(rand(-3, 3), rand(0, 3), rand(-3, 3))), 0x555555, 4, 3); break; }
     case 'nade': { spawnNade(m.id, m.k, m.p, m.v); const rp = R.get(m.id); if (rp && isW(m.k)) { setRemoteGun(rp, m.k); rp.thT = now; } break; } // arremesso em 3ª pessoa
@@ -35430,8 +35456,8 @@ function renderBuy() {
   setHTML('buy', `<div class="bmwrap"><div class="bmtop"><div><div class="bmt">LOJA</div><div class="bmh">Clique para comprar · <b>${esc(kN('buy'))}</b> ou <b>Esc</b> fecha</div></div><div class="bmcred"><span>DINHEIRO</span>${free ? 'GRÁTIS' : '$' + money}</div></div>
     <div class="bmgrid">${cols}</div><div class="bmcat">Equipamento</div><div class="bmgear">${BUY_GEAR.filter(id => (id !== 'kit' || (C.st?.mode === 'rounds' && C.players.get(C.myId)?.tm === 'ct')) && !(C.st?.mode === 'rounds' && TEAMW[id] && TEAMW[id] !== C.players.get(C.myId)?.tm)).map(id => card(id, true)).join('')}</div></div>`);
 }
-function openBuy() { if (!me.alive || ZC.on) return; C.buyOpen = true; hudCache.buy = null; renderBuy(); document.exitPointerLock?.(); }
-function closeBuy() { C.buyOpen = false; renderBuy(); requestLock(); }
+function openBuy() { if (!me.alive || ZC.on) return; C.buyOpen = true; hudCache.buy = null; renderBuy(); $('#click').classList.add('hidden'); document.exitPointerLock?.(); } /* a loja aberta antes de travar o mouse ficava embaixo do "Clique para jogar" (o clique no meio da loja travava o mouse em vez de comprar) */
+function closeBuy() { C.buyOpen = false; renderBuy(); if (inGame && !locked()) $('#click').classList.remove('hidden'); requestLock(); } /* sem a trava (pedido recusado) o aviso volta; com ela o pointerlockchange tira */
 $('#buy').addEventListener('click', e => {
   const c = e.target.closest('[data-buy]'); if (!c) return;
   if (c.classList.contains('no')) { play('empty'); return; }
@@ -37339,7 +37365,7 @@ function showPause() {
   $('#pHostBox').style.display = host ? '' : 'none'; $('#pGuestBox').style.display = host ? 'none' : ''; teamBtn();
   if (host) { getPauseForm = matchForm($('#pauseForm'), S.st); renderKick(); }
   else { $('#pGuestBox').innerHTML = `<div class="pzH"><h3>Partida</h3><span class="pzTag">Só o host muda</span></div><div class="mcard ro">${mxCard(C.st, { tag: 'Escolhido pelo host' })}</div><div class="hint">O host troca o modo, o mapa e as opções no menu de pausa dele; a partida recomeça para todos.</div>`; mxPlantas($('#pGuestBox')); $('#pKick').innerHTML = ''; }
-  $('#pzSub').textContent = r.nome + ' · ' + r.mapa; $('#pzMatchTag').textContent = host ? 'host' : '';
+  $('#pzSub').textContent = r.nome + ' · ' + r.mapa + (pausaSolo() ? ' · jogo parado' : ''); $('#pzMatchTag').textContent = host ? 'host' : '';
   $('#btnSairCampo').classList.toggle('hidden', !(typeof window.emCampoTiro === 'function' && window.emCampoTiro())); /* Campo de Tiro (outro módulo): sair do campo */
   updateRoomInfo(); pzTab(PZ.tab); ctPausa(); /* campo de tiro */
 }
@@ -37360,6 +37386,7 @@ function srvKick(pid) { // tira da sala e não deixa voltar (pelo nome + token d
 function enterGame() {
   dsMatchSnap(); /* DS: XP do começo (tela de fim) e abertura */
   inGame = true; C.ms = { s: 0, h: 0, k: 0, hk: 0, d: 0, dmg: 0, byW: {} }; // estatísticas da partida (resumo no fim e treino)
+  if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur?.(); // QA onda 4: o botão/campo do menu clicado por último (Entrar, código, Iniciar) não fica com o foco na partida (Espaço/Enter fora da trava o acionavam)
   $('#menu').classList.add('hidden'); $('#hud').classList.remove('hidden'); $('#click').classList.remove('hidden');
   vmSetWeapon('knife'); updateRoomInfo();
   window.onbeforeunload = e => { releaseInput(); document.exitPointerLock?.(); e.preventDefault(); return ''; }; // se a pessoa cancelar, volta parada e na pausa
@@ -37388,12 +37415,22 @@ const clock = new THREE.Clock();
 // Aba minimizada/escondida para de desenhar (requestAnimationFrame pausa). Um worker mantém
 // a simulação rodando, senão o host congelaria a partida de todo mundo.
 let bgLast = 0, lastFrameAt = 0;
+// QA onda 4: Zumbis sozinho (host sem ninguém ligado) com a pausa aberta para o jogo, como no CoD: antes a pausa só soltava o mouse e os
+// zumbis derrubavam quem tinha aberto o menu (ou trocado de janela). O relógio do jogo (now) desconta o tempo parado, então rodada,
+// bebidas, poderes e caixa continuam de onde estavam. Com alguém na sala (ou fora dos Zumbis) segue como antes.
+const PSOLO = { t0: 0, acc: 0 };
+const pausaSolo = () => inGame && NET.isHost && !NET.conns.size && S.st?.mode === 'zombies' && Z.on && !$('#pause').classList.contains('hidden');
+function relogio(pn) { // pn em segundos (performance.now); devolve true quando o jogo está parado na pausa solo
+  const ps = pausaSolo();
+  if (ps && !PSOLO.t0) PSOLO.t0 = pn; else if (!ps && PSOLO.t0) { PSOLO.acc += pn - PSOLO.t0; PSOLO.t0 = 0; }
+  now = (PSOLO.t0 || pn) - PSOLO.acc; return ps;
+}
 try {
   const tw = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),33)'], { type: 'text/javascript' })));
   tw.onmessage = () => {
     if (!inGame || performance.now() - lastFrameAt < 200 || (DEBUG && window.__simLock)) { bgLast = 0; return; }
     const t = performance.now() / 1000, dt = bgLast ? Math.min(t - bgLast, .1) : 1 / 30;
-    bgLast = t; now = t; tick(dt);
+    bgLast = t; if (!relogio(t)) tick(dt);
   };
 } catch (e) { }
 // ===== O1-A15: transparente de dois lados sem reavaliar o programa a cada quadro =====
@@ -37442,10 +37479,10 @@ function a15Passe() { // varre a cena a cada ~1 s (o atmos monta objetos depois 
 function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(clock.getDelta(), .05);
-  now = performance.now() / 1000; lastFrameAt = performance.now();
+  const parado = relogio(performance.now() / 1000); lastFrameAt = performance.now();
   if (!inGame) { if (menuFundo(dt)) return; if (B11M.sujo) { B11M.sujo = false; renderer.clear(); } return; } // O1-B11: no menu não desenha nada (o clear de todo quadro esperava a GPU ocupada)
   B11M.sujo = true; // O1-B11
-  if (DEBUG && window.__simLock) now = window.__simNow ?? now; else tick(dt); // testes automáticos controlam o tempo (só em desenvolvimento)
+  if (DEBUG && window.__simLock) now = window.__simNow ?? now; else if (!parado) tick(dt); // testes automáticos controlam o tempo (só em desenvolvimento); pausa solo dos Zumbis: parado
   if (WARM) renderer.clear(); else renderScene(); // aquecendo os shaders do mapa: não desenha (o desenho compilaria tudo de uma vez)
 }
 // ===== O4-D04: vegetação em pedaços desenhada numa chamada por família =====
