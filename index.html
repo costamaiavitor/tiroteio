@@ -37783,7 +37783,8 @@ $('#btnApply').onclick = () => {
 // menu de pausa: navegação à esquerda (Continuar, Partida, Configurações, Sala, Sair) e o conteúdo da aba à direita
 const PZ = { tab: load('pzTab', 'cfg') };
 function pzTab(t) {
-  if (!['match', 'cfg', 'room'].includes(t)) t = 'cfg'; PZ.tab = t; save('pzTab', t);
+  if (!['match', 'cfg', 'room'].includes(t)) t = 'cfg';
+  if (CAMPO.on && t !== 'cfg') t = 'cfg'; else { PZ.tab = t; save('pzTab', t); } // Campo de Tiro: só Configurações (sem partida nem sala); a aba escolhida nas partidas fica guardada
   document.querySelectorAll('#pause [data-pz]').forEach(b => { b.classList.toggle('on', b.dataset.pz === t); b.setAttribute('aria-selected', b.dataset.pz === t); });
   document.querySelectorAll('#pause [data-pzp]').forEach(p => p.classList.toggle('on', p.dataset.pzp === t));
 }
@@ -37796,6 +37797,7 @@ function showPause() {
   else { $('#pGuestBox').innerHTML = `<div class="pzH"><h3>Partida</h3><span class="pzTag">Só o host muda</span></div><div class="mcard ro">${mxCard(C.st, { tag: 'Escolhido pelo host' })}</div><div class="hint">O host troca o modo, o mapa e as opções no menu de pausa dele; a partida recomeça para todos.</div>`; mxPlantas($('#pGuestBox')); $('#pKick').innerHTML = ''; }
   $('#pzSub').textContent = r.nome + ' · ' + r.mapa + (pausaSolo() ? ' · jogo parado' : ''); $('#pzMatchTag').textContent = host ? 'host' : '';
   $('#btnSairCampo').classList.toggle('hidden', !(typeof window.emCampoTiro === 'function' && window.emCampoTiro())); /* Campo de Tiro (outro módulo): sair do campo */
+  document.querySelectorAll('#pause [data-pz="match"], #pause [data-pz="room"]').forEach(b => b.classList.toggle('hidden', !!CAMPO.on)); /* Campo de Tiro: treino sozinho, sem host nem sala */
   updateRoomInfo(); pzTab(PZ.tab); ctPausa(); /* campo de tiro */
 }
 $('#pause .pzTabs').onclick = e => { const b = e.target.closest('[data-pz]'); if (b) pzTab(b.dataset.pz); };
