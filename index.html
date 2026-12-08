@@ -35618,8 +35618,11 @@ function bombHud(dt) {
 }
 // ---------- radar do modo Rodadas (como o do CS2): redondo, centrado em você e girando com a visão; M abre o mapa inteiro ----------
 const RMM = { key: null, bg: null, S: 4, t: 0, tb: 0, big: false };
+// TP: os canvas do minimapa (fundo, névoa e o da tela) são de CPU (ctxLeitura: willReadFrequently). Na placa (canvas 2D acelerado) o
+// fundo de milhares de retângulos e a névoa só eram pintados de verdade no 1º drawImage do minimapa, já na partida: medido no
+// SwiftShader (Sanatório), a aba parava 30-50 s meio segundo depois do "jogável" (GPU backpressure do canvas 2D). Na CPU custa ~1 ms.
 function rmmBuild(M) { // fundo: chão, paredes, coberturas, passagens cobertas, bombs e bases (4 px por metro; 2 nos mapas zumbis, enormes), pintado uma vez por mapa
-  const S = RMM.S = ZC.on ? 2 : 4, W2 = M.w / 2, D2 = M.d / 2, b = document.createElement('canvas'); b.width = M.w * S; b.height = M.d * S; const g = b.getContext('2d');
+  const S = RMM.S = ZC.on ? 2 : 4, W2 = M.w / 2, D2 = M.d / 2, b = document.createElement('canvas'); b.width = M.w * S; b.height = M.d * S; const g = ctxLeitura(b);
   const Rc = (x0, z0, x1, z1, col) => { g.fillStyle = col; g.fillRect((x0 + W2) * S, (z0 + D2) * S, (x1 - x0) * S, (z1 - z0) * S); };
   const zf = ZC.on; Rc(-W2, -D2, W2, D2, zf ? '#2c3a33' : '#5c636c'); // Zumbi: chão explorado esverdeado escuro (o não explorado é cinza claro)
   for (const r of Object.values(M.sites || {})) Rc(r[0], r[2], r[1], r[3], '#7d4c47');
@@ -35631,7 +35634,7 @@ function rmmBuild(M) { // fundo: chão, paredes, coberturas, passagens cobertas,
   }
   RMM.bg = b; RMM.key = curMapId;
   if (ZC.on) { // névoa do modo Zumbi: tudo cinza até alguém do time passar perto (zmmRevela)
-    const f = RMM.fog = document.createElement('canvas'); f.width = b.width; f.height = b.height; const fg = f.getContext('2d');
+    const f = RMM.fog = document.createElement('canvas'); f.width = b.width; f.height = b.height; const fg = ctxLeitura(f);
     fg.fillStyle = '#8d9198'; fg.fillRect(0, 0, f.width, f.height); fg.fillStyle = 'rgba(0,0,0,.06)';
     for (let y = 0; y < f.height; y += 6) fg.fillRect(0, y, f.width, 1); // riscas leves: lê como "não explorado", não como parede
     RMM.vis = [];
@@ -35708,7 +35711,7 @@ function drawMinimap(dt) {
   if (zm) zmmRevela(dt);
   if ((RMM.t -= dt) > 0) return; RMM.t = 1 / 20;
   const S = RMM.S, W2 = M.w / 2, D2 = M.d / 2, mx = camera.position.x, mz = camera.position.z, th = camera.rotation.y; // segue a câmera (morto: quem você assiste)
-  const N = cv.width, c = N / 2, Rm = zm ? 40 : 34, k = c / Rm, cs = Math.cos(th), sn = Math.sin(th), g = cv.getContext('2d');
+  const N = cv.width, c = N / 2, Rm = zm ? 40 : 34, k = c / Rm, cs = Math.cos(th), sn = Math.sin(th), g = ctxLeitura(cv);
   const toS = (x, z) => { const dx = (x - mx) * k, dz = (z - mz) * k, X = dx * cs - dz * sn, Y = dx * sn + dz * cs; return [c + X, c + Y, X * X + Y * Y < (c - 18) ** 2]; };
   const edge = (p, draw) => { if (p[2]) return draw(p[0], p[1], 1); const dx = p[0] - c, dy = p[1] - c, d = Math.hypot(dx, dy) || 1, r = c - 26; draw(c + dx / d * r, c + dy / d * r, .7); };
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, N, N);
@@ -38723,6 +38726,7 @@ if (DEBUG) Object.assign(window.__T, { c4Maos, maoBuild, vmScene, MAO, fpIK }); 
 if (DEBUG) Object.assign(window.__T, { vxbAvatar, vxbRegiao, VXB, AVB, VXBL, avbTodos, skinsChanged }); /* L1: braços com a luva e a manga do boneco */
 if (DEBUG) Object.assign(window.__T, { VX2, vxObj, vx3, vxAquecer, knBuild, vxDrena: () => { const t = performance.now(); while (VX2.fila.length) vxPasso(null, 1e9); return performance.now() - t; }, RGUN, remoteGunTpl, setRemoteGun, c4Maos, cloneShared, DROPM, vxBHAND: () => BHAND, vxWarm: () => !!WARM }); // vx2: medição
 if (DEBUG) Object.assign(window.__T, { R1, R1enc, R1dec, r1PosH, r1PosC, r1FastDec }); // R1: ganchos de teste do formato de fio
+if (DEBUG) Object.assign(window.__T, { RMM, drawMinimap }); // TP: testes da 1ª partida (minimapa em canvas de CPU)
 // ===== O2-C01: ganchos de teste para a auditoria de itens (tools/itens/auditoria.mjs); só leitura e as funções do próprio jogo, nada de gameplay =====
 if (DEBUG) Object.assign(window.__T, { zBuildWalk, footFreeR, segClearR, zRoomAt, zActive, zDoorOpen, zBoxPlace, zHigh, colQuery, ffCell, ZPERKS, ZTRAP, ZMAXPERKS, ZWEAP, PR, STEP, ZVAULT, ZTOP });
 // ===== FIM O2-C01 =====
