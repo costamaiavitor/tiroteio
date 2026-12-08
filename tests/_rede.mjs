@@ -7,13 +7,25 @@ import { ligarPeerStub } from './peer-stub.mjs';
 
 export const espera = ms => new Promise(r => setTimeout(r, ms));
 
+// O Chromium headless não trava o mouse (requestPointerLock não faz nada): com aba(nome, { trava: true }) o clique no jogo "trava" de
+// mentira (pointerLockElement, pointerlockchange e exitPointerLock como no navegador), e teclas, cliques e mouse.move do Playwright
+// chegam ao jogo como os de uma pessoa (o movementX vem do próprio Chromium). Esc solta a trava, como no navegador.
+function travaMouse() {
+  let el = null; const muda = () => setTimeout(() => document.dispatchEvent(new Event('pointerlockchange')), 0);
+  Object.defineProperty(Document.prototype, 'pointerLockElement', { configurable: true, get() { return el; } });
+  Element.prototype.requestPointerLock = function () { if (el !== this) { el = this; muda(); } return Promise.resolve(); };
+  Document.prototype.exitPointerLock = function () { if (el) { el = null; muda(); } };
+  addEventListener('keydown', e => { if (e.code === 'Escape' && el) { el = null; muda(); } }, true);
+}
+
 export async function abrirRede({ log = false } = {}) {
   const { srv, url, porta } = await iniciarServidor(0);
   const stub = ligarPeerStub(srv);
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
   const abas = [];
-  async function aba(nome) {
+  async function aba(nome, { trava = false } = {}) {
     const ctx = await browser.newContext({ viewport: { width: 960, height: 540 } });
+    if (trava) await ctx.addInitScript(travaMouse);
     await ctx.addInitScript(([porta, nome]) => {
       window.__peerSrv = { host: '127.0.0.1', port: porta, path: '/', secure: false, config: { iceServers: [] } };
       window.__semSorteio = true; window.__semObjetivos = true; window.__semFundo3d = true; // sem o palco 3D do menu: três abas na mesma máquina
