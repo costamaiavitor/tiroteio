@@ -17897,6 +17897,17 @@ function warmBracos(items, seen) {
     if (!seen.has(k)) { seen.add(k); items.push([o, vmCam, vmScene]); }
   });
 }
+// TP3: os braços do boneco (AVB, material avbMat) chegam do Worker segundos depois de a arma ir para a mão (na 1ª vez, sem o cache do
+// IndexedDB, numa placa rápida já na partida): o programa deles compilava no 1º desenho (medido: ~4 s no SwiftShader, na 1ª mira/
+// recarga). Entra no aquecimento uma malhinha com ossos (o programa não depende de quantos: vêm numa textura), o material dos braços
+// do boneco e o formato da malha deles (o quadro final do TP1 monta o pipeline). Os braços da arma na mão ainda não existem aqui.
+function tp3Pele(items, vmWarm) {
+  if (!avbOn()) return;
+  const g = new THREE.BufferGeometry(), A = (T, n, v, nz) => new THREE.BufferAttribute(new T(n * 3).fill(v), n, nz);
+  g.setAttribute('position', new THREE.BufferAttribute(new Int16Array([0, 0, 0, 1, 0, 0, 0, 1, 0]), 3)); g.setAttribute('normal', A(Int8Array, 3, 127, true)); g.setAttribute('color', A(Uint16Array, 3, 65535, true));
+  g.setAttribute('skinIndex', A(Uint8Array, 4, 0, false)); g.setAttribute('skinWeight', new THREE.BufferAttribute(new Uint8Array([255, 0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0]), 4, true)); g.setIndex(new THREE.BufferAttribute(new Uint32Array([0, 1, 2]), 1));
+  const b = new THREE.Bone(), sk = new THREE.SkinnedMesh(g, avbMat()); sk.add(b); sk.bind(new THREE.Skeleton([b])); sk.frustumCulled = false; sk.userData.tp3 = 1; vmWarm.add(sk); items.push([sk, vmCam, vmScene]);
+}
 function warmGrade(W) {
   const q = posLeve() && gradePass.fsQuad?._mesh; if (!q) return;
   renderer.setRenderTarget(null); // gradeMedio desenha na tela
@@ -18085,7 +18096,7 @@ function warmUp(M) {
     const k = [o.material].flat().map(m => m.uuid).join() + o.type + !!o.isInstancedMesh + !!o.instanceColor + !!ga.color + !!ga.tangent + !!o.morphTargetInfluences; // 6-g07: isInstancedMesh
     if (!seen.has(k)) { seen.add(k); items.push([o, cam, g]); }
   });
-  warmBracos(items, seen); // 6-g07
+  warmBracos(items, seen); tp3Pele(items, vmWarm); // 6-g07; TP3
   b08Aquecer(M); // O1-B08: pede as armas baixadas da partida (bots e inventário)
   const sombraMats = warmSombras(items, warm); // 6-g06
   const tex = new Set(); for (const [o] of items) for (const m of [o.material].flat()) for (const v of Object.values(m)) if (v?.isTexture && !v.isRenderTargetTexture && v.image) tex.add(v);
@@ -18096,7 +18107,7 @@ function warmUp(M) {
     clearTimeout(W.tm); scene.remove(warm); vmScene.remove(vmWarm); if (WARM === W) WARM = null; warmMsg();
     queueMicrotask(() => { if (!WARM) cargaPronta(); }); // QA onda 4: o cliente avisa o host quando termina de aquecer (não trocado por outro aquecimento)
     for (const px of espelhos) warm.remove(px); // O1-A34
-    vmWarm.traverse(o => o.geometry?.dispose()); for (const d of sombraMats) d.dispose(); // 6-g06
+    vmWarm.traverse(o => { o.geometry?.dispose(); if (o.userData.tp3) o.skeleton.dispose(); }); for (const d of sombraMats) d.dispose(); // 6-g06; TP3: o esqueleto da malhinha
     warm.traverse(o => { o.skeleton?.dispose(); if (!o.geometry?.userData.keep) o.geometry?.dispose(); if (o.material?.map && o.material.map !== SOFT && !Object.values(GTX || {}).includes(o.material.map)) o.material.map.dispose(); });
   };
   const step = () => {
