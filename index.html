@@ -617,7 +617,7 @@ summary{cursor:pointer;color:#fff;font-weight:700}
 #bombui .bar.df i{background:linear-gradient(90deg,#2a6fd0,var(--ds-ct))}
 /* ---------- clique para jogar ---------- */
 #click{background:radial-gradient(ellipse at center,rgba(4,5,7,.2),rgba(4,5,7,.6));font-family:var(--ds-f-display);font-weight:500;font-size:calc(var(--hu)*2.2);letter-spacing:.12em;text-transform:uppercase;text-shadow:0 2px 12px #000;flex-direction:column;gap:6px}
-#click::after{content:'Mouse livre · clique na tela';font-family:var(--ds-f-ui);font-weight:700;font-size:calc(var(--hu)*.8);letter-spacing:var(--ds-ls-wide);color:var(--ds-tx2)}
+#click::after{order:1;content:'Mouse livre · clique na tela';font-family:var(--ds-f-ui);font-weight:700;font-size:calc(var(--hu)*.8);letter-spacing:var(--ds-ls-wide);color:var(--ds-tx2)}
 #click::before{content:'';width:calc(var(--hu)*3.4);height:calc(var(--hu)*3.4);background:url(assets/brand/emblema.svg) center/contain no-repeat;margin-bottom:6px;filter:drop-shadow(0 4px 14px rgba(0,0,0,.6))}
 /* ---------- placar (Tab) ---------- */
 #board{min-width:min(calc(var(--u)*52),94vw);max-height:84vh;overflow:auto;padding:0;background:var(--ds-glass-hi);border:0;border-radius:0;box-shadow:0 30px 80px rgba(0,0,0,.6),inset 0 2px 0 var(--ds-acc);backdrop-filter:blur(10px);font-size:var(--u)}
@@ -739,6 +739,10 @@ button:active:not(:disabled){transform:translateY(1px)}
 #hud.intro>*:not(#dsIntro):not(#center):not(#scope){opacity:0!important}
 body.dsintro #click{background:none;justify-content:flex-end;padding-bottom:11vh;font-size:calc(var(--hu)*1.1);z-index:16}
 body.dsintro #click::before{display:none}
+/* teclas básicas do modo no "Clique para jogar" (ckDicas): quem nunca jogou vê o que fazer antes de entrar */
+#click .ckK{order:2;display:flex;flex-wrap:wrap;justify-content:center;gap:8px 18px;max-width:min(820px,92vw);margin-top:calc(var(--hu)*1.2);font:600 calc(var(--hu)*.8)/1.3 var(--ds-f-ui);letter-spacing:.03em;text-transform:none;color:var(--ds-tx2);text-shadow:0 1px 3px #000}
+#click .ckK span{white-space:nowrap}
+#click .ckK kbd{margin-right:7px;min-width:calc(var(--hu)*1.5);font:700 calc(var(--hu)*.72)/1.4 var(--ds-f-ui);color:var(--ds-acc);border-color:rgba(255,176,32,.45);background:rgba(0,0,0,.45)}
 #dsIntro{position:absolute;inset:0;pointer-events:none;--hu2:var(--hu);font-family:var(--ds-f-ui)}
 #dsIntro .lb{position:absolute;left:0;right:0;height:11vh;background:#000;transform:scaleY(0);transition:transform .6s var(--ds-ease-out)}
 #dsIntro .lb.t{top:0;transform-origin:50% 0}#dsIntro .lb.b{bottom:0;transform-origin:50% 100%}
@@ -1800,6 +1804,11 @@ let now = performance.now() / 1000;
 // (window.__T, relógio travável). No site publicado eles não existem: davam a qualquer um, no console, atalhos prontos para trapacear.
 const DEBUG = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 const PROTO = 9; /* 15/10 (9): formato de fio R1 ('state' em diferença por conexão, 'pos' em lista e as do mesmo quadro juntas; ver R1enc); antes (8), 14/10: etapas novas (VA, VB, VC, SA, SB e pausas P0-P4) e cp.px (rodada do próximo objetivo); antes (7): objetivos do mapa (13/10): sem troca de mapa, cena, créditos, salvo nem checkpoint ({ t: 'camp', k: 'trans' | 'pronto' | 'cena' | 'salva' | 'over' | 'fim' | 'creditos' | 'final' | 'fuga' } e o cp tr/ov/fg saíram), arenas forte/forno/galeria7 fora; antes (6): escalada do infinito; zumbi-v2: peças e montagem (zbuild/zbuilt), armas mudadas; overhaul Ondas 2-3: interativos (zint/zi), campanha (camp/cp), tipo de zumbi com 5 bits, mapas forte/forno/galeria7 */ // versão do protocolo de rede: subir quando mensagens, armas (W) ou mapas mudarem; host e cliente precisam ser iguais
+// Primeira vez neste navegador (nada do jogo no localStorage): sensibilidade de quem chega. A de sempre (1 = 0,126° por contagem do
+// mouse, ~9 cm por volta a 800 DPI) é mais que o dobro da padrão do CS (2,5 = 0,055°); 0,5 fica perto dela. Quem já jogava continua
+// com a que tinha (salva ou a de sempre).
+const NOVATO = (() => { try { return !Object.keys(localStorage).some(k => k.startsWith('tiroteio.')); } catch (e) { return false; } })();
+if (NOVATO) save('sens', .5);
 const CFG = {
   name: String(load('name', 'Jogador' + Math.floor(rand(100, 999)))).replace(/[<>]/g, '').slice(0, 16) || 'Jogador', // mesmo filtro do campo (o localStorage é editável)
   sens: load('sens', 1), fov: load('fov', 85), vol: load('vol', 0.6), shadows: load('shadows', true), gfx: load('gfx', null),
@@ -25821,7 +25830,7 @@ function startHost(st) {
 function hostOpenPeer(len) { // abre a sala no servidor de pareamento (len: 5 letras na pública, 10 na só com convite)
   NET.hostKey ||= genCode() + genCode(); // segredo do host (vai no link de convite e volta no 'welcome'): também para salas abertas pelo lobby
   if (b11Peer(() => hostOpenPeer(len))) return; // O1-B11: PeerJS sob demanda
-  if (!peerAvailable()) { toast('Sem internet/PeerJS: jogando offline (só bots)', 5); if (LB.on) { LB.erro = 'Sem conexão com o servidor de pareamento: ninguém consegue entrar, mas dá para jogar contra bots.'; lobbyUI(); } return; }
+  if (!peerAvailable()) { toast('Sem internet: jogando offline, só contra bots', 5); if (LB.on) { LB.erro = 'Sem conexão com o servidor de pareamento: ninguém consegue entrar, mas dá para jogar contra bots.'; lobbyUI(); } return; }
   const tryOpen = attempt => {
     const code = genCode(len);
     const peer = new Peer(PEER_PREFIX + code, peerOpt());
@@ -35336,7 +35345,7 @@ function updateHud(dt) {
     const side = tm => ps.filter(p => p.tm === tm).sort((a, b) => b.al - a.al || (a.n < b.n ? -1 : 1)).map(face).join('');
     const planted = C.phase === 'live' && B?.s === 'planted', tt = C.phase === 'warmup' ? (C.pre ? '...' : 'AQUEC.') : planted ? 'C4' : C.phase === 'over' ? 'FIM' : fmtT(C.timeLeft);
     setHTML('score', `<div class="cst"><div class="cside l">${side('ct')}</div><div class="csc ct">${sc.ct}</div><div class="cstime${planted ? ' c4' : C.phase === 'live' && C.timeLeft < 15 ? ' low' : ''}">${tt}</div><div class="csc t">${sc.t}</div><div class="cside">${side('t')}</div></div>`
-      + `<div class="cssub">${C.phase === 'freeze' ? 'COMPRA · ' : ''}${C.ot ? 'PRORROGAÇÃO ' + C.ot + ' · ' : ''}Rodada ${C.round}${my ? ` · <b style="color:${TEAMC[my]}">${my === 't' ? 'você ataca' : 'você defende'}</b>` : ''}</div>`);
+      + `<div class="cssub">${C.phase === 'freeze' ? 'COMPRA · ' : ''}${C.ot ? 'PRORROGAÇÃO ' + C.ot + ' · ' : ''}${C.phase === 'warmup' && !C.pre ? 'Esperando outro jogador' : 'Rodada ' + C.round}${my ? ` · <b style="color:${TEAMC[my]}">${my === 't' ? 'você ataca' : 'você defende'}</b>` : ''}</div>`);
   }
   te.classList.toggle('low', C.phase === 'live' && (C.timeLeft < 15 || C.bomb?.s === 'planted'));
   bombHud(dt);
@@ -35927,6 +35936,7 @@ function mxPlantas(el) { el.querySelectorAll('canvas[data-pl]').forEach(c => { i
 function matchForm(el, st0, onChange) {
   // modo em abas, mapas em miniaturas e opções em linhas (botões segmentados); o modo Zumbis lembra o próprio mapa
   const st = { map: 'arena', zmap: 'vila', mode: 'rounds', rounds: 13, ff: 1, frags: 20, dmv: 0, wing: 0, bots: 0, diff: 1, zdiff: 1, ...st0 };
+  if (st.mode === 'zombies' && st0?.pbots != null) st.bots = st0.pbots; // os bots do Mata-mata/Rodadas guardados enquanto o Zumbis (sem bots) está escolhido
   if (st.mode === 'zombies' && MAPS[st.map]?.zonly) st.zmap = st.map;
   st.map = st0.cmap ?? st.map;
   if (!MAPS[st.map] || MAPS[st.map].zonly) st.map = 'arena';
@@ -35960,7 +35970,7 @@ function matchForm(el, st0, onChange) {
   };
   const get = () => {
     const z = st.mode === 'zombies';
-    return { map: z ? st.zmap : st.map, cmap: st.map, zmap: st.zmap, mode: st.mode, rounds: st.rounds, ff: st.ff ?? 1, frags: st.frags, dmv: st.dmv | 0, wing: st.wing ? 1 : 0, bots: z ? 0 : st.bots, diff: st.diff, zdiff: st.zdiff, ...campFormOut(st) }; // O3-D02: zmode
+    return { map: z ? st.zmap : st.map, cmap: st.map, zmap: st.zmap, mode: st.mode, rounds: st.rounds, ff: st.ff ?? 1, frags: st.frags, dmv: st.dmv | 0, wing: st.wing ? 1 : 0, bots: z ? 0 : st.bots, ...(z ? { pbots: st.bots } : {}), diff: st.diff, zdiff: st.zdiff, ...campFormOut(st) }; // O3-D02: zmode
   };
   el.onclick = e => {
     const b = e.target.closest('button'); if (!b || !el.contains(b)) return;
@@ -36571,7 +36581,8 @@ function lobbyUI() {
   setHTMLm('lbHint', rounds && (st.bots | 0) ? 'Rodadas: os bots entram no time com menos gente quando a partida começa.' : '');
   setHTMLm('lbMusNow', MUS.url ? (MUS.paused ? 'pausada' : 'tocando') : '');
   if (host) {
-    const sub = pr.length ? `${prontos}/${pr.length} ${pr.length === 1 ? 'pronto' : 'prontos'}` : (st.mode !== 'zombies' && (st.bots | 0)) ? 'você e os bots' : 'só você';
+    const sub = pr.length ? `${prontos}/${pr.length} ${pr.length === 1 ? 'pronto' : 'prontos'}` : (st.mode !== 'zombies' && (st.bots | 0)) ? 'você e os bots'
+      : st.mode !== 'zombies' ? 'sem adversários · ponha bots em Trocar' : 'só você'; /* sozinho e sem bots: as Rodadas não começam (aquecimento esperando outro jogador) */
     const gh = `<span>Iniciar partida</span><small>${sub}</small>`; if ($('#lbGo').innerHTML !== gh) $('#lbGo').innerHTML = gh;
     const ok = [...FR.list.entries()].filter(([, f]) => f.st === 'ok').sort(([, a], [, b]) => frOnline(frOther(b).name) - frOnline(frOther(a).name));
     setHTMLm('lbFr', !PROF.user ? `<div class="hint">${frSemConta() || (PROF.uid ? 'Escolha seu usuário na aba Amigos para convidar amigos.' : 'Entre na conta (aba Caixas) para convidar amigos.')}${code ? ' Mande o código acima.' : ''}</div>`
@@ -37413,7 +37424,9 @@ function applySettings() {
   musicVol();
   applyQuality(); visApply();
 }
-const lastSt = load('lastSt', { map: 'arena', mode: 'rounds', rounds: 13, frags: 20, bots: 0, diff: 1, zmap: 'vila', zdiff: 1 });
+// sem partida salva (quem abre pela primeira vez): Mata-mata na Arena contra 4 bots fáceis. Antes eram Rodadas sem bots: o "Jogar" de
+// quem chegava agora caía num aquecimento sem fim (as Rodadas esperam outro jogador) e sozinho no mapa
+const lastSt = load('lastSt', { map: 'arena', mode: 'dm', rounds: 13, frags: 20, bots: 4, diff: 0, zmap: 'vila', zdiff: 1 });
 skinsInit(); pgAcoes(); ctlAcoes(); (window.requestIdleCallback || setTimeout)(() => avtMod(), { timeout: 4000 });
 document.querySelectorAll('#menu .tabs button').forEach(b => b.onclick = () => {
   if ($('#menu').dataset.tab === 'char' && b.dataset.tab !== 'char' && pgSujo()) { /* saindo do Personagem com alterações: salvar, descartar ou continuar editando */
@@ -37581,8 +37594,23 @@ function srvKick(pid) { // tira da sala e não deixa voltar (pelo nome + token d
   try { c.send({ t: 'deny', txt: 'Você foi removido da sala pelo host' }); } catch (e) { } // 'deny': o cliente sai sem tentar reconectar
   srvDrop(c); toast(p.name + ' foi removido da sala', 3);
 }
+// "Clique para jogar" com as teclas básicas do modo (as dos Controles): andar, atirar, recarregar e o que cada modo pede (loja nos modos
+// do CS, plantar/desarmar nas Rodadas, F para comprar e abrir portas nos Zumbis, a estação no Campo de Tiro). Antes não havia dica de
+// controle nenhuma: só a do aquecimento das Rodadas ("Compre com B") e a do começo dos Zumbis.
+function ckDicas() {
+  const el = $('#click'); if (!el) return;
+  const md = CAMPO.on ? 'campo' : C.st?.mode || 'dm', k = a => kN(a);
+  const L = [[['fwd', 'left', 'back', 'right'].map(k).join(' '), 'andar'], [k('jump'), 'pular'], [k('crouch'), 'agachar'], [k('fire'), 'atirar'], [k('aim'), 'mirar'], [k('reload'), 'recarregar']];
+  if (md === 'zombies') L.push([k('use'), 'comprar armas e abrir portas'], [k('sprint'), 'correr'], [k('melee'), 'facada'], [k('flashlight'), 'lanterna']);
+  else if (md === 'rounds') L.push([k('buy'), 'loja'], [k('pick'), 'segure no bomb: plantar / desarmar']);
+  else if (md === 'campo') L.push([k('pick'), 'estação de armas']);
+  else L.push([k('buy'), 'loja']);
+  L.push([k('board'), 'placar'], ['Esc', 'pausa']);
+  el.innerHTML = 'Clique para jogar<div class="ckK">' + L.map(([t, d]) => `<span><kbd>${esc(t)}</kbd>${esc(d)}</span>`).join('') + '</div>';
+}
 function enterGame() {
   dsMatchSnap(); /* DS: XP do começo (tela de fim) e abertura */
+  ckDicas();
   inGame = true; C.ms = { s: 0, h: 0, k: 0, hk: 0, d: 0, dmg: 0, byW: {} }; // estatísticas da partida (resumo no fim e treino)
   if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur?.(); // QA onda 4: o botão/campo do menu clicado por último (Entrar, código, Iniciar) não fica com o foco na partida (Espaço/Enter fora da trava o acionavam)
   $('#menu').classList.add('hidden'); $('#hud').classList.remove('hidden'); $('#click').classList.remove('hidden');
