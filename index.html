@@ -26396,7 +26396,7 @@ function srvStartMatch() {
   if (S.st.mode === 'zombies') { S.st.bots = 0; syncBots(); for (const c of NET.conns.values()) if (c.pid) c.carga = performance.now(); zStartGame(); return; } // QA onda 4: no recomeço todos remontam o mapa (zreset) e avisam com o 'carregou'
   Z.on = false;
   syncBots();
-  S.round = 0; S.winner = null; S.left = new Map(); /* partida nova: quem voltar não traz os pontos da anterior */ S.tdmLeft = { t: 0, ct: 0 }; S.pre = 0; S.half = false; S.ot = 0; S.touts = {}; S.pauseNext = 0; S.hist = []; S.score = { t: 0, ct: 0 }; S.loss = { t: 0, ct: 0 }; S.bomb = null;
+  S.round = 0; S.winner = null; S.morteSubita = 0; S.left = new Map(); /* partida nova: quem voltar não traz os pontos da anterior */ S.tdmLeft = { t: 0, ct: 0 }; S.pre = 0; S.half = false; S.ot = 0; S.touts = {}; S.pauseNext = 0; S.hist = []; S.score = { t: 0, ct: 0 }; S.loss = { t: 0, ct: 0 }; S.bomb = null;
   if (teamMode()) for (const p of [...S.players.values()].sort((a, b) => a.isBot - b.isBot)) setTeam(p, p.team === 't' || p.team === 'ct' ? p.team : teamPick()); // mantém os times do lobby
   else for (const p of S.players.values()) if (p.team) { p.team = undefined; p.color = COLORS[S.colorI++ % COLORS.length]; }
   for (const p of S.players.values()) p.gg = 0;
@@ -26713,6 +26713,12 @@ function srvTick(dt) {
         lead = null; }
       if (dmv() === 2) { lead = null; for (const p of S.players.values()) if (!lead || (p.gg | 0) > (lead.gg | 0)) lead = p; if (lead && (lead.gg | 0) < GG.length && now < S.phaseEnd) lead = null; }
       if (dmv() === 4) { lead = null; S.phaseEnd = now + 600; } // treino não acaba
+      // onda 6: o tempo acabou empatado (dois no topo, ou os times iguais): antes o primeiro da lista ganhava (no Mata-mata/Corrida) ou o
+      // relógio ficava parado em 0:00 sem explicação (Times); agora é morte súbita, com aviso, e o próximo abate (ou nível) decide
+      if (now >= S.phaseEnd && dmv() !== 4) {
+        const val = p => dmv() === 2 ? p.gg | 0 : p.kills, emp = isTDM() ? S.phase === 'live' && S.score.t === S.score.ct : !!lead && [...S.players.values()].some(q => q !== lead && val(q) === val(lead));
+        if (emp) { lead = null; if (!S.morteSubita) { S.morteSubita = 1; broadcast({ t: 'msg', txt: 'MORTE SÚBITA', sub: dmv() === 2 ? 'Empate no tempo · o próximo nível decide' : 'Empate no tempo · o próximo abate decide', dur: 4 }); } }
+      }
       if (lead && (dmv() === 2 || lead.kills >= st.frags || now >= S.phaseEnd)) { S.phase = 'over'; S.phaseEnd = now + 10; S.winner = lead.id; srvState(); broadcast({ t: 'mend', w: lead.id }); broadcast({ t: 'msg', txt: lead.name + ' VENCEU!', sub: (dmv() === 2 ? ((lead.gg | 0) >= GG.length ? 'Completou a corrida armada' : `Acabou o tempo · mais longe na corrida (nível ${Math.min(GG.length, (lead.gg | 0) + 1)}/${GG.length})`) : `${lead.kills} abates`) + (S.fromLobby ? ' — volta ao lobby em 10s' : ' — nova partida em 10s'), dur: 9, snd: 'win' }); srvState(); }
     } else if (S.phase === 'over' && now >= S.phaseEnd) srvAfterMatch();
   } else {
