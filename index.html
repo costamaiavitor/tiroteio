@@ -20092,8 +20092,14 @@ const TP_POSE = {
   knife: { sh: [[.25, 0, 0], [-.25, 0, 0]], idle: { T: [.2, -.26, -.24], p: -.15, y: 0 }, aim: { T: [.17, -.12, -.36], p: .1, y: 0 }, run: { T: [.26, -.4, -.1], p: -.6, y: 0 }, two: [0, 0, 0] },
   nade: { sh: [[.25, 0, 0], [-.25, 0, 0]], idle: { T: [.2, -.18, -.25], p: 0, y: 0 }, aim: { T: [.24, .02, -.12], p: 0, y: 0 }, run: { T: [.26, -.38, -.1], p: 0, y: 0 }, two: [0, 0, 0] },
   L: [-.22, -.46, -.08], reach: [.3, .34], aimT: .7, swapT: .4, // mão esquerda solta; braço e antebraço (m); quanto tempo fica mirando depois do tiro; saque (s)
+  // recarga (k.rl 0..1, vinda do 'rl'): a arma sai um pouco do ombro, levanta o cano e gira o encaixe do carregador para a mão esquerda,
+  // que vai do guarda-mão ao encaixe (tira o carregador), desce à cintura (pega outro), volta, bate por baixo e retorna ao guarda-mão.
+  // T/p/r: deslocamento da âncora (m), inclinação e giro (rad) no meio da recarga; mw: encaixe no espaço da arma em relação à mão do gatilho
+  // (pistola: o pé do punho); cin: a cintura no espaço dos braços (sem a inclinação do olhar); escopeta: a mão vai e volta da cintura à janela
+  rl: { rifle: { T: [-.05, -.07, .05], p: .25, r: .5, mw: [0, -.03, -.1] }, pistol: { T: [-.06, .02, .1], p: .45, r: .35, mw: [0, -.1, .01] },
+    cin: [-.2, -.5, .02], ent: [0, .12], sai: [.86, 1], fases: [.12, .22, .4, .52, .7, .78, .92], tiro: [0, -.03, -.02] },
 };
-const TPV = { a: new V3(), b: new V3(), c: new V3(), d: new V3(), e: new V3(), f: new V3(), g: new V3(), up: new V3(0, 1, 0), q: new THREE.Quaternion(), q0: new THREE.Quaternion(), eu: new THREE.Euler(0, 0, 0, 'YXZ'), sR: new V3(), sL: new V3() };
+const TPV = { a: new V3(), b: new V3(), c: new V3(), d: new V3(), e: new V3(), f: new V3(), g: new V3(), r1: new V3(), r2: new V3(), up: new V3(0, 1, 0), q: new THREE.Quaternion(), q0: new THREE.Quaternion(), eu: new THREE.Euler(0, 0, 0, 'YXZ'), sR: new V3(), sL: new V3() };
 function tpSeg(m, A, B) { // cilindro de altura 1 esticado de A até B
   const v = TPV.e.subVectors(B, A), l = v.length() || 1e-4; m.position.copy(A).addScaledVector(v, .5); m.quaternion.setFromUnitVectors(TPV.up, v.multiplyScalar(1 / l)); m.scale.set(1, l, 1);
 }
@@ -20129,12 +20135,14 @@ function tpPose(g, tp, pitch, k) {
     if (k.kv === 2) { T[1] += .1 * e; T[2] -= .3 * e; dp = .6 * e; } else { T[0] += s * lerp(.14, -.3, u) * e; T[1] += lerp(.18, -.1, u) * e; T[2] -= .22 * e; dy = s * lerp(.9, -.9, u) * e; dp = -.3 * e; } }
   if (k?.th >= 0 && k.th < 1) { const a = seg(k.th, 0, .18), b = seg(k.th, .18, .55), c = seg(k.th, .55, 1); // mão vai para trás da cabeça, passa por cima para a frente e volta
     T[0] += -.06 * a + .02 * b; T[1] += (.34 * a - .4 * b) * (1 - c); T[2] += (.26 * a - .62 * b) * (1 - c); dp = (.9 * a - 1.6 * b) * (1 - c); }
-  TPV.eu.set(mix('p') * (pitch < 0 ? Math.max(0, 1 + pitch / .8) : 1) - .9 * sw + dp, mix('y') + dy, 0); const q = TPV.q.setFromEuler(TPV.eu); // olhando para baixo, a arma já desce com os braços: tira a inclinação da pose
+  const RL = TP_POSE.rl, rl = k?.rl >= 0 && k.rl < 1 && tp && RL[tp.cls] ? k.rl : -1, Rc = rl >= 0 ? RL[tp.cls] : null, re = rl >= 0 ? seg(rl, RL.ent[0], RL.ent[1]) * (1 - seg(rl, RL.sai[0], RL.sai[1])) : 0;
+  if (re) { for (let n = 0; n < 3; n++) T[n] += Rc.T[n] * re; dp += Rc.p * re; } // recarga: a arma sai do ombro e mostra o encaixe
+  TPV.eu.set(mix('p') * (pitch < 0 ? Math.max(0, 1 + pitch / .8) : 1) - .9 * sw + dp, mix('y') + dy, re ? Rc.r * re : 0); const q = TPV.q.setFromEuler(TPV.eu); // olhando para baixo, a arma já desce com os braços: tira a inclinação da pose
   // arma: âncora (no espaço da arma) cai em T; saque/troca = arma vem de baixo
   const A = tp ? TPV.a.copy(tp.anc).applyQuaternion(q) : TPV.a.set(0, 0, 0);
   ud.gh.quaternion.copy(q); ud.gh.position.set(T[0] - A.x, T[1] - A.y - .22 * sw, T[2] - A.z);
   const H = TPV.b, two = tp?.lh && (P.two[0] * (1 - ka) * (1 - kr) + P.two[1] * ka * (1 - kr) + P.two[2] * kr) > .5;
-  if (ud.tpL.malha) tpMaoModo(ud.tpL, two && tp.cls === 'rifle' ? 'Lfuzil' : 'L'); // avatar: mão esquerda fechada ao longo do guarda-mão
+  if (ud.tpL.malha) tpMaoModo(ud.tpL, two && tp.cls === 'rifle' && rl < 0 ? 'Lfuzil' : 'L'); // avatar: mão esquerda fechada ao longo do guarda-mão
   if (two) { // tp3: mão esquerda longe demais (arma comprida: escopetas, metralhadoras) = a arma recua no ombro até ela alcançar (no máximo 12 cm)
     H.copy(tp.lh).applyQuaternion(q).add(ud.gh.position); if (ud.tpL.tw && ud.tpL.pul) H.add(TPV.f.copy(ud.tpL.pul).applyQuaternion(q));
     const [L1, L2] = TP_POSE.reach, fora = H.distanceTo(sL) - (L1 + L2 - .012);
@@ -20142,9 +20150,33 @@ function tpPose(g, tp, pitch, k) {
   }
   if (tp) H.copy(tp.rh).applyQuaternion(q).add(ud.gh.position); else H.set(.12, -.2, -.3);
   tpArm(ud.tpR, sR, H, tp ? q : null);
+  if (rl >= 0) { tpRecargaL(ud, tp, Rc, rl, pitch, q, k.rlS, H); tpArm(ud.tpL, sL, H, q); return; }
   if (two) H.copy(tp.lh).applyQuaternion(q).add(ud.gh.position);
   else { const [x, y, z] = TP_POSE.L, c = Math.cos(pitch), s = Math.sin(pitch); H.set(x, y * c + z * s, -y * s + z * c); } // mão solta pendurada (desfaz a inclinação dos braços)
   tpArm(ud.tpL, sL, H, two ? q : null);
+}
+// recarga em 3ª pessoa: onde está a mão esquerda (H, espaço dos braços) no instante t (0..1). Guarda-mão → encaixe → cintura → encaixe
+// (bate por baixo) → guarda-mão; escopeta (sh = cartuchos): da cintura à janela de carga, uma vez por cartucho
+function tpRecargaL(ud, tp, Rc, t, pitch, q, sh, H) {
+  const RL = TP_POSE.rl, gp = (v, x, y, z) => v.set(x, y, z).applyQuaternion(q).add(ud.gh.position), r = tp.rh;
+  const lh = tp.lh ? gp(TPV.r1, tp.lh.x, tp.lh.y, tp.lh.z) : gp(TPV.r1, r.x, r.y + .02, r.z - .12); // guarda-mão (ou a frente do punho, sem lh)
+  const mw = gp(TPV.r2, r.x + Rc.mw[0], r.y + Rc.mw[1], r.z + Rc.mw[2]);
+  const [x, y, z] = RL.cin, c = Math.cos(pitch), s = Math.sin(pitch), cin = TPV.c.set(x, y * c + z * s, -y * s + z * c);
+  const f = RL.fases, ss = (a, b) => smooth(seg(t, a, b));
+  if (sh > 0) { // escopeta: vai e volta entre a cintura e a janela (embaixo do ferrolho)
+    if (t < f[0]) H.copy(lh).lerp(mw, ss(0, f[0]));
+    else if (t > f[6]) H.copy(mw).lerp(lh, ss(f[6], 1));
+    else { const u = (t - f[0]) / (f[6] - f[0]) * Math.max(1, Math.round(sh)), w = Math.sin((u % 1) * Math.PI); H.copy(mw).lerp(cin, smooth(w)); }
+    return H;
+  }
+  if (t < f[0]) H.copy(lh).lerp(mw, ss(0, f[0]));
+  else if (t < f[1]) H.copy(mw).addScaledVector(TPV.d.set(0, -.05, 0), ss(f[0], f[1])); // puxa o carregador para baixo
+  else if (t < f[2]) H.copy(mw).add(TPV.d.set(0, -.05, 0)).lerp(cin, ss(f[1], f[2]));
+  else if (t < f[3]) H.copy(cin);
+  else if (t < f[4]) H.copy(cin).lerp(mw, ss(f[3], f[4]));
+  else if (t < f[5]) { const b = Math.sin(seg(t, f[4], f[5]) * Math.PI); H.copy(mw).add(TPV.d.fromArray(RL.tiro).multiplyScalar(b)); } // bate o carregador
+  else H.copy(mw).lerp(lh, ss(f[5], f[6]));
+  return H;
 }
 // tp3: morto: os braços largam a arma (que cai no chão) e abrem ao lado do corpo enquanto ele tomba (k 0..1); antes ficavam na pose de
 // mira, apontando para o céu com o corpo deitado
@@ -24834,6 +24866,7 @@ function startReload() {
     G.reload = { stage: 'start', t0: now, iv: w.shellTime * sp * attStat(G.cur, 'reloadX'), sp, fim: .45 * sp }; // an: a bomba da vazia cabe nesse fim
     G.reloadEnd = now + .35 * sp + Math.min(wMag(G.cur) - a.mag, a.res) * G.reload.iv + G.reload.fim;
   } else { G.reload = null; G.reloadEnd = now + w.reload * sp * attStat(G.cur, 'reloadX'); }
+  sendToHost({ t: 'rl', w: G.cur, d: r2(G.reloadEnd - now) }); // recarga em 3ª pessoa nos outros (só o desenho: o host não confere munição)
 }
 function calcSpread(w) {
   let s = (w.scope && G.scope > 0) ? w.sspread : w.spread;
@@ -25379,6 +25412,7 @@ function updateRemotes(dt) {
       K.aim = lerp(K.aim, now - (rp.shotT ?? -9) < TP_POSE.aimT || dn ? 1 : 0, f); K.run = lerp(K.run, !dn && rp.spd > (ZC.on ? 6 : 7.2) && K.aim < .5 ? 1 : 0, f);
       K.sw = clamp(1 - (now - (rp.swT ?? -9)) / TP_POSE.swapT, 0, 1); K.sw *= K.sw;
       K.kn = rp.tp?.cls === 'knife' ? (now - (rp.knT ?? -9)) / (rp.kv === 2 ? .55 : .32) : -1; K.kv = rp.kv; // golpe de faca
+      K.rl = rp.rlD && rp.w === rp.rlW && !dn ? (now - rp.rlT) / rp.rlD : -1; K.rlS = W[rp.w]?.shellTime ? rp.rlD / W[rp.w].shellTime : 0; // recarga (0..1; outra arma na mão = acabou); escopeta: quantos cartuchos
       K.th = (now - (rp.thT ?? -9)) / .5; // arremesso de granada: o objeto sai da mão no meio do arco e o próximo sobe no saque
       if (rp.gun) rp.gun.visible = !(K.th > .3 && K.th < 1) && !rp.dead; // morto: a arma cai no chão (não fica também na mão do corpo)
       if (ac) tpAct(rp.model, rp.ac, now); else if (rp.dead) tpMorto(rp.model, (now - rp.deadT) / .45); else if (rp.alive) tpPose(rp.model, rp.tp, rp.pitch + dn, K); }
@@ -25402,7 +25436,7 @@ function updateRemotes(dt) {
 function remoteShot(m) {
   const rp = R.get(m.id), o = new V3(m.o[0], m.o[1], m.o[2]), w = W[m.w];
   if (w?.slot === 'knife') { if (rp) { setRemoteGun(rp, m.w); rp.kv = m.hv ? 2 : now - (rp.knT ?? -9) < 1 && rp.kv === 0 ? 1 : 0; rp.knT = now; } play('knife', o); return; } // faca: golpe em 3ª pessoa (alterna o lado), sem rastro nem clarão
-  if (rp) { setRemoteGun(rp, m.w); rp.shotT = now; } // terceira pessoa: arma certa na mão e pose de mira (a14)
+  if (rp) { setRemoteGun(rp, m.w); rp.shotT = now; rp.rlD = 0; if (rp.tk) rp.tk.rl = -1; } // terceira pessoa: arma certa na mão e pose de mira (a14); o tiro corta a recarga
   const mo = tpMuzzle(rp, o, m.sup); // efeitos visuais saem da boca do cano do modelo dele (o = boca da arma na primeira pessoa dele, perto do rosto)
   if (w?.thunder) { const e = m.e[0]; if (e) thunderFx(mo, new V3(e[0] - mo.x, e[1] - mo.y, e[2] - mo.z).normalize(), w.pap ? 18 : 14); }
   else if (w?.frost) { const e = m.e[0]; if (e) frostFx(mo, new V3(e[0] - mo.x, e[1] - mo.y, e[2] - mo.z).normalize(), w); }
@@ -26195,6 +26229,10 @@ function srvHandle(pid, m) {
       p.pos = m.p; p.yaw = m.y; p.pitch = m.pi; p.crouch = m.c ? 1 : 0; p.w = isW(m.w) && temArmaZ(p, m.w) ? m.w : p.w; // arma na mão: só do inventário
       broadcastFast({ t: 'pos', id: pid, p: m.p, y: m.y, pi: m.pi, c: p.crouch, w: p.w, d: p.downed ? 1 : 0, ts, sq: p.sq }, pid); break;
     }
+    case 'rl': { // recarga: só o desenho em 3ª pessoa nos outros (duração em s, presa a 0,2-8 s; uma a cada 0,3 s)
+      if (!p.alive || p.downed || !isW(m.w) || !temArmaZ(p, m.w) || !finN(m.d) || now - (p.rlT ?? -9) < .3) return;
+      p.rlT = now; broadcast({ t: 'rl', id: pid, w: m.w, d: r2(clamp(m.d, .2, 8)) }, pid); break;
+    }
     case 'shot': {
       // só efeitos (rastro, som, clarão) nos outros clientes, mas repassado a todos: confere arma, origem perto do jogador e cadência
       // (antes, 'shot' com 12 explosões de arma que o jogador não tinha, de qualquer ponto do mapa, a centenas por segundo, travava todo mundo)
@@ -26867,7 +26905,7 @@ function botShoot(p, tgt, D, wid, eye, dist) {
   p.prot = 0;
   const w = W[wid], b = p.bot;
   if (wid === 'knife') { if (dist < 2.2) { b.nextFire = now + .5; broadcast({ t: 'shot', id: p.id, w: 'knife', o: [r3(eye.x), r3(eye.y), r3(eye.z)], e: [] }); srvDamage(tgt.id, p.id, 40, 'body', 'knife'); } return; } // golpe visível nos outros (3ª pessoa)
-  if (b.mag <= 0) { b.reloadEnd = now + w.reload; b.mag = w.mag; return; }
+  if (b.mag <= 0) { b.reloadEnd = now + w.reload; b.mag = w.mag; broadcast({ t: 'rl', id: p.id, w: wid, d: w.reload }); return; } // recarga em 3ª pessoa
   b.mag--; b.burst++;
   b.nextFire = now + (w.auto ? w.rate : w.rate * rand(1, 1.6));
   if (w.auto && b.burst >= 6) { b.burst = 0; b.nextFire += rand(.25, .5); }
@@ -34861,7 +34899,7 @@ function onMsgInner(m) {
     }
     case 'spawn':
       if (m.id === C.myId) { localSpawn(m); C.protEnd = finN(m.pt) && m.pt > 0 ? now + Math.min(m.pt, 5) : 0; C.protW = C.protEnd && C.st?.mode === 'dm' ? now : 0; if (locked()) sendToHost({ t: 'ctl' }); } // ver CTL_MAX
-      else { const rp = getRemote(m.id); rp.sq = m.sq; rp.alive = true; rp.dead = false; rp.downed = false; rp.buf = [{ t: now - .2, p: m.p, y: m.y, pi: 0, c: 0 }]; rp.pos.set(m.p[0], m.p[1], m.p[2]); rp.xt = false; rp.eo?.set(0, 0, 0); rp.last.copy(rp.pos); }
+      else { const rp = getRemote(m.id); rp.sq = m.sq; rp.alive = true; rp.dead = false; rp.downed = false; rp.rlD = 0; rp.buf = [{ t: now - .2, p: m.p, y: m.y, pi: 0, c: 0 }]; rp.pos.set(m.p[0], m.p[1], m.p[2]); rp.xt = false; rp.eo?.set(0, 0, 0); rp.last.copy(rp.pos); }
       break;
     // ----- modo zumbis -----
     case 'zreset':
@@ -34971,12 +35009,13 @@ function onMsgInner(m) {
       if (C.st?.mode !== 'zombies') { if (m.k === C.myId && m.v !== C.myId) dsKill(m); if (m.v === C.myId) { DS.life = 0; DS.lastKiller = m.k; } } /* DS: medalhas */
       if (C.st?.mode !== 'zombies') { if (m.k === C.myId && m.v !== C.myId) { stat('k'); if (m.hs) stat('hs'); if (C.ms) { C.ms.k++; if (m.hs) C.ms.hk++; if (isW(m.w)) C.ms.byW[m.w] = (C.ms.byW[m.w] || 0) + 1; } } if (m.v === C.myId) { stat('d'); if (C.ms) C.ms.d++; } }
       if (m.v === C.myId) { play('death'); me.alive = false; C.deadAt = now; C.killer = m.k; C.killW = isW(m.w) ? m.w : null; C.killHS = !!m.hs; C.killHp = finN(m.kh) ? clamp(m.kh | 0, 0, 999) : null; G.scope = 0; G.reloadEnd = 0; G.reload = null; C.spec = null; C.buyOpen = false; renderBuy(); }
-      else { const rp = R.get(m.v); if (rp) { rp.alive = false; rp.dead = true; rp.deadT = now; } }
+      else { const rp = R.get(m.v); if (rp) { rp.alive = false; rp.dead = true; rp.deadT = now; rp.rlD = 0; } }
       if (m.k === C.myId && m.v !== C.myId) { play('kill'); grantXP((m.hs ? 15 : 10) * (C.players.get(m.v)?.b ? .5 : 1)); } // XP: abate (metade contra bot)
       const info = C.players.get(m.v); if (info) info.al = 0;
       break;
     }
     case 'shot': remoteShot(m); break;
+    case 'rl': { if (m.id === C.myId || !isW(m.w) || !finN(m.d)) break; const rp = R.get(m.id); if (!rp || !rp.alive) break; setRemoteGun(rp, m.w); rp.rlT = now; rp.rlD = clamp(m.d, .2, 8); rp.rlW = m.w; break; } // recarga em 3ª pessoa
     case 'mark': if (vec3(m.p)) addMark(m.id, m.p); break;
     case 'drep': { // relatório de dano da rodada
       const row = ([n, d, h]) => `<tr><td>${esc(n)}</td><td>${d}</td><td>${h} ${h === 1 ? 'acerto' : 'acertos'}</td></tr>`;
