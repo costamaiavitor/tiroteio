@@ -46,8 +46,9 @@ export async function medirMapa(url, mapa, { gfx = GFX, seg = SEG, log = true } 
       R.renderBufferDirect = function (cam, sc, g, m, o, grp) {
         const r = rbd.apply(this, arguments);
         try { const pg = R.properties.get(m).currentProgram, n = g.index ? g.index.count : g.attributes.position?.count, dr = g.drawRange.count;
-          if (pg && n && dr) { const k = pg.id + '|' + Object.keys(g.attributes).join() + '|' + m.blending + m.transparent + m.side + m.depthTest + m.depthWrite + (R.getRenderTarget()?.texture?.type ?? 'tela') + (o.isInstancedMesh ? 'I' : '') + (o.isPoints ? 'P' : o.isLine ? 'L' : o.isSprite ? 'S' : '');
-            if (!DZ.vistos.has(k)) { DZ.vistos.add(k); if (DZ.on) DZ.quadro.push((m.name || m.type) + '#' + pg.id + ' ' + (o.name || o.type) + (R.getRenderTarget() ? '@rt' : '')); } } } catch (e) { }
+          if (pg && n && dr) { const rt = R.getRenderTarget(), fmt = a => a ? (a.array?.constructor.name || a.data?.array?.constructor.name) + a.itemSize + (a.normalized ? 'n' : '') + (a.isInterleavedBufferAttribute ? 'i' : '') : '-';
+            const k = pg.id + '|' + Object.entries(g.attributes).map(([n, a]) => n + fmt(a)).join() + '|' + fmt(g.index) + '|' + [m.blending, m.transparent, m.side, m.depthTest, m.depthWrite, m.depthFunc, m.colorWrite, m.polygonOffset, m.alphaToCoverage, m.stencilWrite, m.wireframe, o.isMesh && o.matrixWorld.determinant() < 0].join() + '|' + (rt ? rt.texture.type + '/' + rt.texture.format + '/' + rt.samples + '/' + !!rt.depthTexture + rt.width + 'x' + rt.height : 'tela') + (o.isInstancedMesh ? 'I' : '') + (o.isPoints ? 'P' : o.isLine ? (o.isLineSegments ? 'LS' : 'L') : o.isSprite ? 'S' : '');
+            if (!DZ.vistos.has(k)) { DZ.vistos.add(k); (DZ.todos ||= []).push(k); if (DZ.on) DZ.quadro.push((m.name || m.type) + '#' + pg.id + ' ' + (o.name || o.type) + (R.getRenderTarget() ? '@rt' : '') + (window.__dzChave ? ' {' + k + '}' : '')); } } } catch (e) { }
         return r;
       };
       const t0 = performance.now();
@@ -55,7 +56,7 @@ export async function medirMapa(url, mapa, { gfx = GFX, seg = SEG, log = true } 
       // jogável: inGame, sem aquecimento e um quadro desenhado depois disso
       await new Promise(ok => { const f = () => { if (!T.WARM && T.S.players.get('h')?.alive && (T.S.st.mode !== 'zombies' || T.Z.on) && !document.getElementById('warmMsg')) requestAnimationFrame(() => ok()); else setTimeout(f, 5); }; f(); });
       if (window.__bisect) window.__bisect(T);
-      DZ.quadro = []; const jogavelMs = performance.now() - t0, progJogavel = R.info.programs.length, lista = R.info.programs.map(p => [p.name, p.usedTimes, p.cacheKey]), carga = (window.__CARGA || []).filter(p => p[0] !== 'quem');
+      DZ.quadro = []; DZ.pos = (DZ.todos || []).length; const jogavelMs = performance.now() - t0, progJogavel = R.info.programs.length, lista = R.info.programs.map(p => [p.name, p.usedTimes, p.cacheKey]), carga = (window.__CARGA || []).filter(p => p[0] !== 'quem');
       const vistos = new Set(R.info.programs), novos = [];
       // jogador imortal; ações roteirizadas pelo tempo (pelas teclas do jogo: inputDown/inputUp)
       const p = T.S.players.get('h'); p.hp = 1e9; p.dwEnd = 1e12; p.money = 1e7;
@@ -88,13 +89,14 @@ export async function medirMapa(url, mapa, { gfx = GFX, seg = SEG, log = true } 
       dts.shift(); const so = dts.map(d => d[0]).sort((a, b) => a - b), pior = dts.reduce((a, b) => b[0] > a[0] ? b : a);
       const picos = dts.filter(d => d[0] > 100).map(d => [Math.round(d[0]), +d[1].toFixed(2), d[2], d[3].length, d[3].slice(0, 40).join('; ')]);
       const prim = dts.filter(d => d[1] < 1.5 || d[0] > 100).map(d => [Math.round(d[0]), +d[1].toFixed(2), d[3].join('; ').slice(0, 3000)]);
-      const ex = window.__extra; return { extra: ex instanceof Map ? [...ex].map(([k, v]) => [k, JSON.stringify(v)]) : ex, prim, progMenu, jogavelMs: Math.round(jogavelMs), progJogavel, progFim: R.info.programs.length, quadros: dts.length, maxMs: Math.round(pior[0]), maxEm: [+pior[1].toFixed(2), pior[2]],
+      const ex = window.__extra, pipes = (DZ.todos || []).slice(DZ.pos);
+      return { pipes: pipes.length, pipesL: pipes.map(k => k.slice(0, 160)), extra: ex instanceof Map ? [...ex].map(([k, v]) => [k, JSON.stringify(v)]) : ex, prim, progMenu, jogavelMs: Math.round(jogavelMs), progJogavel, progFim: R.info.programs.length, quadros: dts.length, maxMs: Math.round(pior[0]), maxEm: [+pior[1].toFixed(2), pior[2]],
         p99: Math.round(so[Math.floor(so.length * .99)]), mediana: Math.round(so[so.length >> 1]), picos, novos, carga, lista, zumbis: T.ZC.on ? T.ZC.zs.size : undefined };
     }, { seg, semAcao: !!process.env.SEMACAO, bisect: process.env.BISECT || '' });
     const out = { mapa, gfx, abrirMs, ...r, erros };
     if (process.env.TRACO) await br.stopTracing();
     if (cdp) { const { profile } = await cdp.send('Profiler.stop'); fs.writeFileSync(process.env.PERFIL + '-' + mapa + '.cpuprofile', JSON.stringify(profile)); }
-    if (log) console.log(`${mapa}: abrir ${abrirMs} ms | jogável ${r.jogavelMs} ms | programas menu ${r.progMenu} -> jogável ${r.progJogavel} -> +${seg}s ${r.progFim} | quadro máx ${r.maxMs} ms (${r.maxEm}) p99 ${r.p99} mediana ${r.mediana} | novos ${r.novos.length}`);
+    if (log) console.log(`${mapa}: abrir ${abrirMs} ms | jogável ${r.jogavelMs} ms | programas menu ${r.progMenu} -> jogável ${r.progJogavel} -> +${seg}s ${r.progFim} | quadro máx ${r.maxMs} ms (${r.maxEm}) p99 ${r.p99} mediana ${r.mediana} | programas novos ${r.novos.length}, pipelines novos ${r.pipes}`);
     return out;
   } finally { await br.close(); }
 }
@@ -105,7 +107,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   try {
     for (let i = 0; i < REP; i++) for (const m of MAPAS) {
       const o = await medirMapa(url + PAGINA, m); todos.push(o);
-      if (process.env.DETALHE) console.log(JSON.stringify({ extra: o.extra, prim: o.prim, picos: o.picos, novos: o.novos, carga: o.carga, erros: o.erros }, null, 1)); if (process.env.LISTA) fs.writeFileSync(process.env.LISTA + '-' + m + '.json', JSON.stringify(o.lista, null, 1));
+      if (process.env.DETALHE) console.log(JSON.stringify({ pipesL: o.pipesL, extra: o.extra, prim: o.prim, picos: o.picos, novos: o.novos, carga: o.carga, erros: o.erros }, null, 1)); if (process.env.LISTA) fs.writeFileSync(process.env.LISTA + '-' + m + '.json', JSON.stringify(o.lista, null, 1));
     }
   } finally { srv.close(); }
   if (SAIDA) fs.writeFileSync(SAIDA, JSON.stringify(todos, null, 1));

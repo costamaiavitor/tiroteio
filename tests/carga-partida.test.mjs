@@ -28,3 +28,17 @@ test('aquecimento: o quadro final desenha de verdade (1 triângulo por malha) e 
   assert.ok(r.ult.prim >= r.ult.calls * .5, `quadro final sem primitivas: ${JSON.stringify(r.ult)}`);
   assert.ok(r.passos.includes('aquece: placa terminou'), 'a carga não esperou a placa');
 });
+
+// TP2: o pipeline do ANGLE depende do formato dos atributos e do tipo do índice; as malhas de voxel vêm em formatos diferentes e o
+// aquecimento usava uma caixa (float32 com uv) que nenhuma tem: a 1ª troca de arma montava pipelines no meio da partida
+test('aquecimento: todo formato de malha de voxel em cena está entre os aquecidos (vxFormatos)', { timeout: 180000 }, async () => {
+  const r = await noJogo(J.page, T => {
+    const fmt = g => { const a = g.attributes, f = x => x ? x.array.constructor.name + (x.normalized ? 'n' : '') : '-'; return [f(a.position), f(a.normal), f(a.color), g.index ? g.index.array.constructor.name : '-'].join(); };
+    const aq = new Set(T.vxFormatos().map(fmt)), cena = new Set();
+    for (const g of [T.scene, T.vmScene]) g.traverse(o => { if (o.isMesh && !o.isSkinnedMesh && /^vox/.test(o.material?.name || '') && o.geometry.attributes.color) cena.add(fmt(o.geometry)); });
+    return { aq: [...aq], cena: [...cena], fora: [...cena].filter(k => !aq.has(k)) };
+  });
+  assert.equal(r.aq.length, 6, `formatos aquecidos: ${r.aq}`);
+  assert.ok(r.cena.length > 0, 'nenhuma malha de voxel em cena');
+  assert.deepEqual(r.fora, [], `formatos em cena que o aquecimento não monta: ${r.fora}`);
+});
