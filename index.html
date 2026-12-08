@@ -20933,6 +20933,51 @@ function fpSyn(id, ud, gun) { // modelo "baixado" sintético: origem no gatilho,
   if (ud.slide) { ud.slide.name = 'zsyn_slide'; D.parts.slide = /^zsyn_slide$/; }
   return D;
 }
+// ===== pm1: mira das pistolas (alça com fenda e massa) =====
+// O olho mirava na altura do ponto mais alto do ferrolho perto do gatilho, a ~0,58 m: a alça (bloco liso do voxel, sem fenda) ficava
+// mais alta que essa linha e tapava a massa; de trás via-se só um bloco estreito (24 px de 960) em cima de um punho fechado enorme.
+// Agora: alça com fenda e massa feitas de caixas (pretas, sem a skin; pontos claros como os de trítio), por cima das do modelo e presas
+// ao ferrolho (vão com ele no tiro), aparecem só na mira; o olho fica na linha do topo delas (paralela ao cano: o tiro sai no centro da
+// tela, na ponta da massa) e a alça a PISM.olho do olho. Medidas em metros da arma de verdade (a arma na tela é a do gEsc).
+const PISM = { olho: .22, alt: .005, fenda: .0048, orelha: .0038, fundo: .0045, massa: .0034, massaZ: .006, ponto: .0016, cor: 0x18191b, pontoCor: 0xd6f5c8, mostra: .3, tombo: [.07, .6], folga: .003 };
+const fpPisArma = id => { const w = W[W[id]?.base || id]; return !!w && w.slot === 'secondary' && !w.wonder; };
+function fpPisMira(c, tips, u) { // c: pontos no referencial da arma (cano para +z, topo +y); u: unidades do modelo por metro
+  const x0 = tips.muzzle.x, z1 = tips.muzzle.z; let z0 = 1e9; for (const p of c) z0 = Math.min(z0, p.z); const L = z1 - z0;
+  // tombo do modelo em volta do cano (Python/R8: o revólver vem ~20° deitado no próprio referencial): pelo eixo maior do corte da frente
+  let mx = 0, my = 0, n = 0, xx = 0, yy = 0, xy = 0; for (const p of c) if (p.z > z1 - L * .3) { mx += p.x; my += p.y; n++; } mx /= n || 1; my /= n || 1;
+  for (const p of c) if (p.z > z1 - L * .3) { const a = p.x - mx, b = p.y - my; xx += a * a; yy += b * b; xy += a * b; }
+  let th = Math.PI / 2 - .5 * Math.atan2(2 * xy, xx - yy); th = Math.atan2(Math.sin(th * 2), Math.cos(th * 2)) / 2; /* giro que deixa o eixo maior em pé (o menor dos dois sentidos) */
+  { const tr = xx + yy, dt = Math.sqrt((xx - yy) ** 2 + 4 * xy * xy), al = (tr - dt) > 0 ? (tr + dt) / (tr - dt) : 1e9; if (Math.abs(th) < PISM.tombo[0] || Math.abs(th) > PISM.tombo[1] || al < 1.6) th = 0; } /* só o tombo claro: corte bem mais alto que largo e giro pequeno (Tec-9: corte quase redondo, o giro de ~90° deitava a arma) */
+  const cs = Math.cos(th), sn = Math.sin(th), rx = p => (p.x - x0) * cs - (p.y - tips.muzzle.y) * sn + x0, ry = p => (p.x - x0) * sn + (p.y - tips.muzzle.y) * cs + tips.muzzle.y; // em volta do cano
+  const r = { x: x0, rY: -1e9, rZ: 0, fY: -1e9, fZ: z1, u, th, eixo: tips.muzzle.clone() }, lg = tips.L * .035;
+  let topo = -1e9; for (const p of c) { const x = rx(p), y = ry(p); if (Math.abs(x - x0) > lg) continue; topo = Math.max(topo, y);
+    if (p.z < z0 + L * .3 && y > r.rY) { r.rY = y; r.rZ = p.z; }
+    if (p.z > z1 - L * .2 && y > r.fY) { r.fY = y; r.fZ = p.z; } }
+  r.rZ = Math.max(r.rZ, z0 + PISM.fundo * u / 2); r.fZ = Math.min(r.fZ, z1 - PISM.massaZ * u / 2);
+  r.y = Math.max(r.rY + PISM.alt * u, topo + PISM.folga * u); // linha do olho: topo da alça e da massa (acima de tudo da arma: a rampa da massa e a fita do Python passavam da alça)
+  return r;
+}
+function fpPisMonta(F, pm, tips, Gv, aq) {
+  const u = pm.u, S = PISM, g = new THREE.Group(); g.matrixAutoUpdate = false; g.name = 'pisMira'; g.visible = false;
+  // referencial da mira (endireitado em volta do cano): o grupo, as caixas e as medidas (pisM) ficam nele
+  const R = new THREE.Matrix4().makeTranslation(pm.eixo.x, pm.eixo.y, 0).multiply(new THREE.Matrix4().makeRotationZ(-pm.th)).multiply(new THREE.Matrix4().makeTranslation(-pm.eixo.x, -pm.eixo.y, 0));
+  g.matrix.copy(pm.M).multiply(R);
+  const mt = PISM.mat ||= new THREE.MeshStandardMaterial({ color: S.cor, roughness: .55, metalness: .35, name: 'pisMira' }), mp = PISM.matP ||= new THREE.MeshBasicMaterial({ color: S.pontoCor, name: 'pisMiraPonto' });
+  const cx = (w, h, d, x, y, z, m = mt) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w * u, h * u, d * u), m); o.position.set(x, y, z); o.frustumCulled = false; g.add(o); return o; };
+  const yb = pm.rY - S.alt * u * .25, ha = pm.y - yb, xo = (S.fenda + S.orelha) / 2 * u; // orelhas da alça: do topo da alça do modelo até a linha do olho
+  for (const sd of [-1, 1]) { cx(S.orelha, ha / u, S.fundo, pm.x + sd * xo, yb + ha / 2, pm.rZ); cx(S.ponto, S.ponto, S.ponto * .5, pm.x + sd * xo, pm.y - S.alt * u * .45, pm.rZ - (S.fundo / 2 + S.ponto * .2) * u, mp); }
+  const fb = Math.min(pm.fY, pm.y) - S.alt * u * .6, hm = pm.y - fb; // massa: do ferrolho (topo da massa do modelo) até a linha do olho
+  cx(S.massa, hm / u, S.massaZ, pm.x, fb + hm / 2, pm.fZ); cx(S.ponto * .9, S.ponto * .9, S.ponto * .5, pm.x, pm.y - S.ponto * .6 * u, pm.fZ - (S.massaZ / 2 + S.ponto * .2) * u, mp);
+  pm.no.add(g); F.pisMira = g;
+  F.pisM = { olho: new V3(pm.x, pm.y, pm.rZ), massa: new V3(pm.x, pm.y, pm.fZ) }; // topo da alça e da massa (referencial do grupo pisMira; testes)
+  const olhoA = F.pisM.olho.clone().applyMatrix4(R); // no referencial da arma
+  // na mira, a arma tombada fica em pé: o giro aq ganha o giro em volta do cano (só na mira; o quadril e a prévia do Arsenal usam o aq)
+  F.aqAds = aq.clone(); if (pm.th) { const d = new V3(0, 0, 1).transformDirection(Gv); F.aqAds.multiply(new THREE.Quaternion().setFromAxisAngle(d, pm.th)); }
+  // olho: topo da alça (centro da fenda) no centro da tela, a PISM.olho do olho; o cano continua reto
+  const sp = olhoA.clone().applyMatrix4(Gv).applyQuaternion(F.aqAds);
+  F.ap.set(-sp.x, F.adsY - sp.y, -S.olho - sp.z);
+  F.slAds = olhoA.applyMatrix4(F.C); // a correção de cada quadro (pose viva) centra a alça nova, não o ponto antigo (F.sl)
+}
 function fpSynTips(D, tips, Mi) { // mira e boca do cano da própria arma (com a mira do Armeiro), não as medidas pela nuvem de pontos
   if (D.ud.sight) tips.sight.copy(D.ud.sight).applyMatrix4(Mi);
   if (D.ud.sight && D.ud.sightR != null) tips.sightR = new V3(D.ud.sight.x, D.ud.sight.y, D.ud.sightR).applyMatrix4(Mi); // D2: alça (para o olho não passar dela na mira)
@@ -21993,7 +22038,7 @@ function fpBuild(id, ud, gun, dono = vmGun) { // dono: quem recebe os voxels das
   const Tw = new V3().setFromMatrixPosition(Aw), e = Aw.elements;
   const A = fpFrame(Tw, new V3(e[8], e[9], e[10]), new V3(e[4], e[5], e[6]));
   const Ai = A.clone().invert(), pc = pp.map(p => p.applyMatrix4(Ai)), ptips = fpTips(pc); // arma do pacote no referencial da arma
-  let C, tips, model = null, follow = [], ik = null, lh = null, F2 = null, magP = null, z2r = null, magD = null;
+  let C, tips, model = null, follow = [], ik = null, lh = null, F2 = null, magP = null, z2r = null, magD = null, pmA = null;
   if (D) { // modelo baixado no lugar da arma do pacote
     const ms = D.syn ? D.gun : SkeletonUtils.clone(FPC[mk].scene); // E3 syn: a própria arma feita no código
     ms.traverse(o => { if (o.isMesh && D.hide?.includes(o.name)) o.visible = false; });
@@ -22028,6 +22073,7 @@ function fpBuild(id, ud, gun, dono = vmGun) { // dono: quem recebe os voxels das
     }
     const fz = z2r && follow.find(f => f.b === z2r.no), cz = fz && fpBoneCenter(root, fz.a, m => !fpArm(m)); // fz2: fora da arma, o centro do carregador vai para o do pacote
     if (cz) { fz.t0 = new V3().setFromMatrixPosition(fz.d); fz.t1 = cz.sub(z2r.cB.clone().applyMatrix3(new THREE.Matrix3().setFromMatrix4(fz.d))); }
+    if (P.view === 'pistol' && fpPisArma(id)) { const fs = P.slide && follow.find(f => f.a?.name === P.slide); pmA = fpPisMira(mp, tips, tips.L / D.L); pmA.no = fs?.b || ms; pmA.M = pmA.no.matrixWorld.clone().invert().multiply(model.matrixWorld).multiply(M); } /* (os pontos do modelo já têm a matriz da raiz dele: o pai é o model) */ // pm1: alça e massa da pistola (medidas no modelo)
     // segundo carregador do pacote (o novo, que a mão esquerda traz na recarga da AK): cópia do modelo em que só o carregador aparece
     const a2 = P.mag2 && !D.noMag2 && fpBone(root, P.mag2), fm = follow.find(f => f.rest), hl2 = fpBone(root, 'Hand_L');
     if (a2 && fm && hl2) {
@@ -22128,7 +22174,9 @@ function fpBuild(id, ud, gun, dono = vmGun) { // dono: quem recebe os voxels das
     ud.fab = FAB_HOLO.includes(attBase(id)) ? 'holo' : 'luneta'; ud.fabLens = [];
     if (ud.fab === 'luneta') model.traverse(o => { if (o.isMesh && D.lens.includes(o.material.name) && !ud.fabLens.includes(o.material)) { o.material.transparent = true; ud.fabLens.push(o.material); } });
   }
+  const sl0 = ud.fps2.sl;
   if (!D?.syn) fpAtt(id, ud, ud.fps2, { D, tips, model, F2, P, root, holder, arms, dono }); // uni2: acessórios do Armeiro no modelo baixado (peças em voxel, presas aos ossos)
+  if (pmA && ud.fps2.sl === sl0) fpPisMonta(ud.fps2, pmA, tips, Gv, aq); // pm1: sem mira do Armeiro: alça com fenda e massa (só na mira) e o olho na linha delas
   // a15: o saque do pacote cabe no tempo do jogo (G.switchDur); modelo que chega depois entra no ponto do saque em que a troca está (ou parado)
   const z2 = !D?.syn && FZ2F.includes(W2.pack); // fz2: saque procedural (sobe girando com mola, a mão esquerda chega depois) sobre a pose parada
   { const p0 = ud.fps2.pose0 = []; root.traverse(o => { if (o.isBone) p0.push([o, o.position.clone(), o.quaternion.clone(), o.scale.clone()]); }); } /* rc2: pose de montagem dos ossos (o cache do Zumbi volta a ela; ver vmcFps2) */
@@ -24527,7 +24575,7 @@ function updateViewmodel(dt) {
   const ak = smooth(Math.max(G.ads || 0, w?.scope ? G.scR || 0 : 0)); let hx = 0, hy = 0, hz = 0; // luneta: a arma sobe até o olho (G.scR, só visual) // hx..: posição de quadril antes da mira (para os ombros ficarem onde estavam)
   if (vmGun && ud.baseYaw != null) vmGun.rotation.y = lerp(ud.baseYaw, .05, ak); // mirando: a arma endireita (a mira foi calculada com ela reta)
   if (ud.fps2) { // braços prontos: gira a arma para o cano ficar reto e põe a mira na linha do olho
-    const F = ud.fps2; vmGun.quaternion.identity().slerp(F.aq, ak); if (F.semBracos) for (const o of F.semBracos) o.visible = ak < .5 && o.userData.v0; /* E3: na mira destas armas do código os braços saem (a mão da bomba cobria a mira) */ if (F.P.adsP) vmGun.quaternion.premultiply(_adsQ.setFromAxisAngle(_adsX, F.P.adsP * ak)); vmGun.position.copy(F.ap).multiplyScalar(ak); { const ar = ADS.arco[ud.fps2.syn ? W[G.cur]?.base || G.cur : G.cur], m4 = 4 * ak * (1 - ak); if (ar) { vmGun.position.y += ar[0] * m4; vmGun.position.z += ar[1] * m4; } } if (F.attCor) for (const c of F.attCor) c.visible = ak < .6; o.ry *= 1 - ak; o.rx *= 1 - ak; o.rz *= 1 - ak; // uni2: coronha do Armeiro some na mira; adsP: o olho fica um pouco acima da linha da mira (pistola: o ferrolho aparece por cima das mãos)
+    const F = ud.fps2; vmGun.quaternion.identity().slerp(F.aqAds || F.aq, ak); if (F.pisMira) F.pisMira.visible = ak > PISM.mostra; /* pm1 */ if (F.semBracos) for (const o of F.semBracos) o.visible = ak < .5 && o.userData.v0; /* E3: na mira destas armas do código os braços saem (a mão da bomba cobria a mira) */ if (F.P.adsP) vmGun.quaternion.premultiply(_adsQ.setFromAxisAngle(_adsX, F.P.adsP * ak)); vmGun.position.copy(F.ap).multiplyScalar(ak); { const ar = ADS.arco[ud.fps2.syn ? W[G.cur]?.base || G.cur : G.cur], m4 = 4 * ak * (1 - ak); if (ar) { vmGun.position.y += ar[0] * m4; vmGun.position.z += ar[1] * m4; } } if (F.attCor) for (const c of F.attCor) c.visible = ak < .6; o.ry *= 1 - ak; o.rx *= 1 - ak; o.rz *= 1 - ak; // uni2: coronha do Armeiro some na mira; adsP: o olho fica um pouco acima da linha da mira (pistola: o ferrolho aparece por cima das mãos)
   } else if (ak > 0) { // mirando: arma no centro, com o topo (alça/mira holográfica) na linha do olho
     hx = o.x; hy = o.y; hz = o.z;
     const sp = ud.sight || (w?.scope ? ud.scopeEye : null), ay = -(sp ? sp.y : (ud.sightY ?? .05)) * ADS.esc, az = ud.adsZ != null ? -ud.adsZ * ADS.esc : sp && !ud.sight ? -(sp.z + SCOPE.olho) * ADS.esc : -.34; // olho atrás da alça e da caixa da culatra (ver adsEye)
@@ -24545,7 +24593,7 @@ function updateViewmodel(dt) {
   vmRoot.updateMatrixWorld();
   if (ud.fps2 && !ud.fps2.q1) { ud.fps2.q1 = 1; fpUpdate(ud, 0); } // 1º quadro da arma: as camadas e o IK leram a pose da arma anterior (ombros e mão esquerda fora do lugar por um quadro); refaz com a pose certa
   if (ud.fps2 && ak > 0) { // mirando: a animação parada balança o corpo da arma; a mira (medida agora) volta para o centro da tela
-    const F = ud.fps2, e = _adsV.copy(F.sl).applyMatrix4(F.body.matrixWorld); vmGun.position.x -= e.x * ak; vmGun.position.y -= (e.y - (F.adsY || 0)) * ak; vmRoot.updateMatrixWorld();
+    const F = ud.fps2, e = _adsV.copy(F.slAds || F.sl).applyMatrix4(F.body.matrixWorld); /* pm1: slAds = topo da alça da pistola */ vmGun.position.x -= e.x * ak; vmGun.position.y -= (e.y - (F.adsY || 0)) * ak; vmRoot.updateMatrixWorld();
   }
   if (ud.fps2) { ud.fps2.mz.updateMatrixWorld(true); ud.muzzle.setFromMatrixPosition(ud.fps2.mz.matrixWorld); vmRoot.worldToLocal(ud.muzzle); } // boca do cano segue a animação
   w19Clarao(ud); // 6-w19
