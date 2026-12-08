@@ -18124,21 +18124,44 @@ function warmUp(M) {
     cargaMarca('aquece: espera programas/armas');
     // e passa um quadro de verdade por tudo isso (sem recorte, projetando sombra): compila as variantes que o compile()
     // não pega (sombra com e sem ossos, passes do composer) e já sobe as malhas. Sem isso o primeiro quadro da partida
-    // travava segundos. Para ser leve, nada é pintado: cada malha entra com 0 vértices (sobe e compila, mas não desenha);
-    // o próximo frame() desenha de verdade.
+    // travava segundos. Para ser leve, quase nada é pintado: cada malha entra só com o 1º triângulo (TP1: com 0 vértices o ANGLE
+    // não montava o pipeline e o 1º quadro de verdade pagava tudo) e o quadro é apagado; o próximo frame() desenha de verdade.
     warm.visible = vmWarm.visible = true;
     renderer.compile(new THREE.Object3D(), camera, scene); // 6-g06: monta as luzes do estado de render da cena (o passe de sombra usa o da cena, não o do espelho)
     const fc = [], inW = new Set(), dr = new Map(); warm.traverse(o => inW.add(o)); // o mapa inteiro também, sem recorte: sobe todas as malhas
     const ocultos = a34Mostra([scene, vmScene]); // O1-A34
-    for (const g of [scene, vmScene]) g.traverse(o => { fc.push([o, o.frustumCulled, o.castShadow]); o.frustumCulled = false; if (inW.has(o) && o.isMesh && !o.material.transparent) o.castShadow = true; if (o.geometry && !dr.has(o.geometry)) dr.set(o.geometry, o.geometry.drawRange.count); });
-    try { for (const g of dr.keys()) g.drawRange.count = 0; renderer.shadowMap.needsUpdate = true; cullTodo = true; renderScene(); renderer.clear(); }
-    finally { cullTodo = false; for (const [g, n] of dr) g.drawRange.count = n; for (const [o, f, c] of fc) { o.frustumCulled = f; o.castShadow = c; } for (const o of ocultos) o.visible = false; } // O1-A34: ocultos
+    const ic = []; // TP1: instanciadas vazias (pools) entram com 1 instância
+    for (const g of [scene, vmScene]) g.traverse(o => { fc.push([o, o.frustumCulled, o.castShadow]); o.frustumCulled = false; if (inW.has(o) && o.isMesh && !o.material.transparent) o.castShadow = true; if (o.geometry && !dr.has(o.geometry)) dr.set(o.geometry, o.geometry.drawRange.count); if (o.isInstancedMesh && !o.count && o.instanceMatrix.count) { ic.push(o); o.count = 1; } });
+    try { for (const g of dr.keys()) g.drawRange.count = TP1.n; renderer.shadowMap.needsUpdate = true; cullTodo = true; const I = renderer.info, ar = I.autoReset; I.autoReset = false; I.reset(); try { renderScene(); } finally { I.autoReset = ar; } TP1.ult = { calls: I.render.calls, prim: I.render.triangles + I.render.lines + I.render.points }; renderer.clear(); }
+    finally { cullTodo = false; for (const [g, n] of dr) g.drawRange.count = n; for (const o of ic) o.count = 0; for (const [o, f, c] of fc) { o.frustumCulled = f; o.castShadow = c; } for (const o of ocultos) o.visible = false; } // O1-A34: ocultos
     renderer.shadowMap.needsUpdate = true;
     cargaMarca('aquece: quadro final'); CARGA.aberta = false;
-    W.end();
+    tp1Espera(W, () => { cargaMarca('aquece: placa terminou'); W.end(); });
   };
   step();
 }
+// ===== TP1: o quadro final do aquecimento desenha de verdade (1 triângulo por malha) e a carga espera a placa terminar =====
+// Medido (SwiftShader, Sanatório Médio): depois do "jogável" o 1º quadro de verdade travava a aba 25-50 s (Arena/Favela: quadros
+// de 2-5 s nos primeiros segundos), sem nenhum programa novo: o ANGLE (e o SwiftShader por baixo dele) só monta o pipeline de cada
+// programa + formato de vértice + estado no 1º desenho COM vértices (desenho de 0 vértices é ignorado antes disso). O quadro final do
+// aquecimento entrava com 0 vértices em tudo. Agora cada geometria entra com os 3 primeiros (um triângulo, e o quadro é apagado
+// logo depois, atrás da tela de carga; a sombra é refeita no quadro seguinte) e as instanciadas vazias com 1 instância. Depois a
+// carga espera a placa acabar (fenceSync, sem travar a aba) antes de mostrar o jogo: o tempo sai da partida e vai para a carga.
+const TP1 = { n: 3, max: 9e4, ult: null }; // ult: chamadas e primitivas do último quadro final (testes)
+function tp1Espera(W, fim) {
+  const gl = renderer.getContext(); let s = null;
+  try { if (gl.fenceSync) { s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); } } catch (e) { s = null; }
+  if (!s) return fim();
+  const t0 = performance.now();
+  const olha = () => {
+    if (WARM !== W) { gl.deleteSync(s); return; } // trocado por outro aquecimento
+    let ok = true; try { ok = gl.isContextLost() || gl.getSyncParameter(s, gl.SYNC_STATUS) === gl.SIGNALED; } catch (e) { }
+    if (!ok && performance.now() - t0 < TP1.max) { W.tm = setTimeout(olha, 16); return; }
+    try { gl.deleteSync(s); } catch (e) { } fim();
+  };
+  olha();
+}
+// ===== TP1 fim =====
 // ===== O1-B11b: aquecimento espera o contexto WebGL voltar =====
 // Contexto perdido (o processo da GPU reinicia; no Chromium com --use-gl=swiftshader, todo contexto criado nos ~2 s depois de abrir
 // o navegador se perde e volta segundos depois): o getUniforms de programa perdido lançava erro e a montagem do mapa parava.
@@ -38726,7 +38749,7 @@ if (DEBUG) Object.assign(window.__T, { c4Maos, maoBuild, vmScene, MAO, fpIK }); 
 if (DEBUG) Object.assign(window.__T, { vxbAvatar, vxbRegiao, VXB, AVB, VXBL, avbTodos, skinsChanged }); /* L1: braços com a luva e a manga do boneco */
 if (DEBUG) Object.assign(window.__T, { VX2, vxObj, vx3, vxAquecer, knBuild, vxDrena: () => { const t = performance.now(); while (VX2.fila.length) vxPasso(null, 1e9); return performance.now() - t; }, RGUN, remoteGunTpl, setRemoteGun, c4Maos, cloneShared, DROPM, vxBHAND: () => BHAND, vxWarm: () => !!WARM }); // vx2: medição
 if (DEBUG) Object.assign(window.__T, { R1, R1enc, R1dec, r1PosH, r1PosC, r1FastDec }); // R1: ganchos de teste do formato de fio
-if (DEBUG) Object.assign(window.__T, { RMM, drawMinimap }); // TP: testes da 1ª partida (minimapa em canvas de CPU)
+if (DEBUG) Object.assign(window.__T, { RMM, drawMinimap, TP1 }); // TP: testes da 1ª partida (minimapa em canvas de CPU)
 // ===== O2-C01: ganchos de teste para a auditoria de itens (tools/itens/auditoria.mjs); só leitura e as funções do próprio jogo, nada de gameplay =====
 if (DEBUG) Object.assign(window.__T, { zBuildWalk, footFreeR, segClearR, zRoomAt, zActive, zDoorOpen, zBoxPlace, zHigh, colQuery, ffCell, ZPERKS, ZTRAP, ZMAXPERKS, ZWEAP, PR, STEP, ZVAULT, ZTOP });
 // ===== FIM O2-C01 =====
