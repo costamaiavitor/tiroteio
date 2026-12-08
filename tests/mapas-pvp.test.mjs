@@ -30,6 +30,7 @@ for (const id of MAPAS) test(`${id}: spawns livres, navegação inteira, sites a
     for (const b of COL) {
       if (b.maxY <= .05 || b.maxY - b.minY > 25) continue;
       if (b.minY >= 5.9 && (Math.max(Math.abs(b.minX), Math.abs(b.maxX)) >= M.w / 2 - 1.5 || Math.max(Math.abs(b.minZ), Math.abs(b.maxZ)) >= M.d / 2 - 1.5)) continue; // tampa invisível de propósito em cima da borda (não dá para sair do mapa)
+      if (b.minY >= 3.9 && (b.minX >= M.w / 2 - .01 || b.maxX <= -M.w / 2 + .01 || b.minZ >= M.d / 2 - .01 || b.maxZ <= -M.d / 2 + .01)) continue; // idem na Arena (borda de 4 m) e no Deserto (5 m): a tampa fica toda fora da área jogável, em cima do muro
       const cx = (b.minX + b.maxX) / 2, cy = Math.min((b.minY + b.maxY) / 2, b.minY + 1.2), cz = (b.minZ + b.maxZ) / 2, f = Math.min(b.maxX - b.minX, b.maxZ - b.minZ, 1);
       const vis = [[[b.minX - 3, cy, cz], [1, 0, 0]], [[b.maxX + 3, cy, cz], [-1, 0, 0]], [[cx, cy, b.minZ - 3], [0, 0, 1]], [[cx, cy, b.maxZ + 3], [0, 0, -1]], [[cx, b.maxY + 3, cz], [0, -1, 0]]]
         .some(([o, d]) => { rc.set(new THREE.Vector3(...o), new THREE.Vector3(...d)); rc.near = 2.75; rc.far = 3.25 + f; return rc.intersectObjects(ms, false).length > 0; });
