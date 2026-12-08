@@ -1829,6 +1829,9 @@ const H_STAND = 1.8, H_CROUCH = 1.25, EYE_STAND = 1.62, EYE_CROUCH = 1.08, STEP 
 // para ele essas caixas são paredes até o céu (zHigh). Como em todo o mapa o chão é y = 0, a altura absoluta basta.
 const ZVAULT = JUMP_V * JUMP_V / (2 * GRAV), ZTOP = ZVAULT;
 const zHigh = b => b.maxY > ZTOP || (b.ns && b.minY < .1); // ns + chão = água (o 'inv' da janela começa no peitoril)
+// 12/2026: a água tem 1,2 m e o pulo chega a ~1,21 m (de uma caixa baixa ao lado, bem mais): o jogador pulava e ficava de pé em cima
+// dela, onde o zumbi não chega. Para o jogador num mapa de zumbi, 'inv' do chão (água, grades) é parede até o céu e não tem chão em cima.
+const zAgua = b => b.ns && b.minY < .1 && b.maxY > .1;
 const COLORS = ['#e74c3c', '#3498db', '#2ecc71', '#f1c40f', '#9b59b6', '#e67e22', '#1abc9c', '#ff6fb5'];
 const BOT_NAMES = ['Zé', 'Tião', 'Juca', 'Neide', 'Chico', 'Rosa', 'Biel', 'Cida'];
 
@@ -18247,8 +18250,8 @@ function moveBody(o, dt) {
     for (let k = 0, i = -1; ;) {
       if (lin) { if (++i >= N) break; } else { if (k >= n) break; i = L[k++]; }
       const b = COL[i];
-      const hi = pc && zHigh(b);
-      if (hi ? !(p.x + PR > b.minX && p.x - PR < b.maxX && p.z + PR > b.minZ && p.z - PR < b.maxZ && p.y + o.h > b.minY && p.y < b.maxY - 1e-3) : !overlapBox(p.x, p.y, p.z, o.h, b)) continue;
+      const hi = pc && zHigh(b), ceu = hi && zAgua(b); // água (e 'inv' do chão): parede até o céu, nem por cima (12/2026)
+      if (hi ? !(p.x + PR > b.minX && p.x - PR < b.maxX && p.z + PR > b.minZ && p.z - PR < b.maxZ && p.y + o.h > b.minY && (ceu || p.y < b.maxY - 1e-3)) : !overlapBox(p.x, p.y, p.z, o.h, b)) continue;
       const sh = b.maxY - p.y;
       if (!hi && wasGround && sh > 0 && sh <= STEP && !blockedAt(p.x, b.maxY + .001, p.z, o.h)) { o.stepUp += sh; p.y = b.maxY + .001; continue; }
       if (ax === 'x') p.x = d > 0 ? b.minX - PR - 1e-4 : b.maxX + PR + 1e-4; else p.z = d > 0 ? b.minZ - PR - 1e-4 : b.maxZ + PR + 1e-4;
@@ -18260,13 +18263,13 @@ function moveBody(o, dt) {
   const lin = !(p.x - PR > rx0 && p.x + PR < rx1 && p.z - PR > rz0 && p.z + PR < rz1);
   for (let k = 0, m = lin ? N : n; k < m; k++) {
     const b = COL[lin ? k : L[k]];
-    if (!overlapBox(p.x, p.y, p.z, o.h, b)) continue;
+    if (!overlapBox(p.x, p.y, p.z, o.h, b) || (pc && zAgua(b))) continue; // ninguém fica de pé na água
     if (v.y <= 0) { p.y = b.maxY; o.onGround = true; } else p.y = b.minY - o.h;
     v.y = 0;
   }
   if (!o.onGround && wasGround && v.y <= 0) { // gruda no chão ao descer degraus
     let best = -Infinity;
-    for (let k = 0, m = lin ? N : n; k < m; k++) { const b = COL[lin ? k : L[k]]; if (p.x + PR > b.minX && p.x - PR < b.maxX && p.z + PR > b.minZ && p.z - PR < b.maxZ && b.maxY <= p.y + 1e-3 && b.maxY >= p.y - STEP - .05) best = Math.max(best, b.maxY); }
+    for (let k = 0, m = lin ? N : n; k < m; k++) { const b = COL[lin ? k : L[k]]; if (p.x + PR > b.minX && p.x - PR < b.maxX && p.z + PR > b.minZ && p.z - PR < b.maxZ && b.maxY <= p.y + 1e-3 && b.maxY >= p.y - STEP - .05 && !(pc && zAgua(b))) best = Math.max(best, b.maxY); }
     if (best > -Infinity) { p.y = best; o.onGround = true; v.y = 0; }
   }
 }
@@ -31162,7 +31165,11 @@ function campCurva(r) { // host: vidaK, qtdK e chefe da rodada r do mapa (CAMP_C
 }
 // NPC de escolta (§4.3, II.3): números do projeto; o D10 põe a rota no objetivo, o visual (monta/quadro) e a pistola.
 const CAMP_NPC = {
-  cabo: { nome: 'Cabo Nogueira', skin: '#56603e', vel: 2.6, perto: 6, hp: 1200, maxZ: 2 /* QA onda 5: com 600 de vida e a horda inteira nele (rodada 9, Normal) ele caía em 3 s sem dar tempo de defender; agora no máximo maxZ zumbis vão nele de cada vez (+1 por jogador) e a vida dobra */, hpPorJog: .5, regen: 6, regenS: 5, feridoPct: .3, paraR: 2, tiroR: 9, tiroCd: 1.2, tiroDano: 60, atrai: .5, atraiR: 15, r: .4,
+  cabo: { nome: 'Cabo Nogueira', skin: '#56603e', vel: 2.6, perto: 6, hp: 1200, maxZ: 2 /* QA onda 5: com 600 de vida e a horda inteira nele (rodada 9, Normal) ele caía em 3 s sem dar tempo de defender; agora no máximo maxZ zumbis vão nele de cada vez (+1 por jogador) e a vida dobra */, hpPorJog: .5, regen: 6, regenS: 5, feridoPct: .3,
+    // 12/2026 (escolta difícil sozinho): o dano que ele leva por número de jogadores (1, 2, 3+; a simulação com 1 jogador a ~180 de DPS
+    // perdia sempre) e o fôlego: abaixo de fôlegoPct fica fôlegoS segundos sem levar dano (uma vez por tentativa), tempo de limpar em volta
+    // cercadoK: a fração da velocidade com que ele segue cercado (1, 2, 3+ jogadores; 0 = para, como antes)
+    danoK: [.5, .75, 1], cercadoK: [.5, .25, 0], folegoPct: .3, folegoS: 5, paraR: 2, tiroR: 9, tiroCd: 1.2, tiroDano: 60, atrai: .5, atraiR: 15, r: .4,
     falas: { anda: 'cabo-anda', para: 'cabo-para', cercado: 'cabo-cercado', chegou: 'cabo-chegou' }, radioFerido: 'r2-escolta-ferido' },
 };
 const CAMP_TRAVAS = { vila: {}, sanatorio: {} }; // mapa -> { idPorta: 'camp:<chave>' } (D12: porta D do Laboratório)
@@ -31387,7 +31394,8 @@ function campAlvoNovo(dono, x, y, z, hp, atrai, atraiR, r) {
 }
 function campDanoAlvo(a, dmg) { // gancho no zHurt: golpe de zumbi num alvo falso
   if (!a.alive || !(dmg > 0)) return;
-  a.hp = Math.max(0, a.hp - dmg); a.lastHit = now;
+  if (a.invAte > now) return; // fôlego do NPC da escolta
+  a.hp = Math.max(0, a.hp - dmg * (a.danoK ?? 1)); a.lastHit = now;
 }
 function campAlvoZ(z, P) { // gancho na escolha de alvo do zTickZombies (por zumbi): alvo falso perto, o "barulho" do registro e o golpe no alvo falso
   if (z.atkWind && now >= z.atkWind && z.atkQ?.campAlvo) { // o golpe que o zTryAttack não dá (o alvo não é jogador)
@@ -31400,8 +31408,13 @@ function campAlvoZ(z, P) { // gancho na escolha de alvo do zTickZombies (por zum
   if (z.campS === undefined) z.campS = Math.random(); // cada zumbi sorteia uma vez
   let best = null, bd = 1e9;
   for (const a of CAMP.alvos) { if (!a.alive || z.campS >= a.atrai || (a.max > 0 && a.nT === now && a.n >= a.max && z.tgt !== a)) continue; const d = hyp(a.pos[0] - P.x, a.pos[2] - P.z); if (d < a.atraiR && d < bd) { bd = d; best = a; } }
-  if (best?.max > 0) { if (best.nT !== now) { best.nT = now; best.n = 0; } if (best.n >= best.max) best = null; else best.n++; } // alvo com teto (NPC da escolta): os de fora da conta seguem os jogadores
+  if (best && !campAlvoVaga(best, z)) best = null; // alvo com teto (NPC da escolta): os de fora da conta seguem os jogadores
   if (best) z.tgt = best; else if (z.tgt?.campAlvo && z.tgt.max > 0) { z.tgt = null; z.tgtT = 0; }
+}
+function campAlvoVaga(a, z) { // alvo com teto (NPC da escolta): ainda cabe este zumbi neste tick? (o Soldado prefere o NPC, mas entra na conta: 12/2026, solo)
+  if (!(a.max > 0)) return true; if (a.nT !== now) { a.nT = now; a.n = 0; }
+  if (z.tgt === a && z.campVagaT === now) return true; // já contado pelo campAlvoZ neste tick
+  if (a.n >= a.max) return false; a.n++; z.campVagaT = now; return true;
 }
 function campFontes(srcs) { // gancho no zFlowStart: alvos falsos como fonte do campo de fluxo (o macaco/sino vence)
   if (Z.lure || !CAMP.alvos.length) return;
@@ -31412,7 +31425,7 @@ const _campV = new V3(), _campW = new V3(), _campDn = new V3(0, -1, 0);
 function campNpcNovo(id, D, O) {
   const N = CAMP_NPC[D.npc] || CAMP_NPC.cabo, R = D.rota || [], np = Math.max(1, S.players.size); if (R.length < 2) return;
   const hp = Math.round((D.hp ?? N.hp) * (1 + (D.hpPorJog ?? N.hpPorJog) * (np - 1)));
-  const a = campAlvoNovo(id, R[0][0], 0, R[0][1], hp, D.atrai ?? N.atrai, D.atraiR ?? N.atraiR, N.r); a.max = (D.maxZ ?? N.maxZ ?? 0) + (np - 1); // no máximo N zumbis atrás dele de cada vez (mais 1 por jogador)
+  const a = campAlvoNovo(id, R[0][0], 0, R[0][1], hp, D.atrai ?? N.atrai, D.atraiR ?? N.atraiR, N.r); a.max = (D.maxZ ?? N.maxZ ?? 0) + (np - 1); const porJ = (v, pad) => Array.isArray(v) ? v[Math.min(np, v.length) - 1] : v ?? pad; a.danoK = porJ(D.danoK ?? N.danoK, 1); a.cercK = porJ(D.cercadoK ?? N.cercadoK, 0); // no máximo N zumbis atrás dele de cada vez (mais 1 por jogador)
   let tot = 0; for (let k = 1; k < R.length; k++) tot += Math.hypot(R[k][0] - R[k - 1][0], R[k][1] - R[k - 1][1]);
   O.alvo = a; O.npc = CAMP.npc = { tipo: D.npc || 'cabo', a, i: 1, feito: 0, tot, yaw: 0, tiroT: 0, ferido: false, andando: false, envT: 0 };
 }
@@ -31422,6 +31435,7 @@ function campNpcTick(id, D, O, dt) {
   if (a.hp <= 0) { campObjFalha(id); return; }
   if (now - a.lastHit > (D.regenS ?? N.regenS)) a.hp = Math.min(a.maxHp, a.hp + (D.regen ?? N.regen) * dt);
   if (!n.ferido && a.hp < a.maxHp * N.feridoPct) { n.ferido = true; if (N.radioFerido) campRadio(N.radioFerido); }
+  if (!n.folego && N.folegoS > 0 && a.hp < a.maxHp * (D.folegoPct ?? N.folegoPct)) { n.folego = true; a.invAte = now + (D.folegoS ?? N.folegoS); }
   let perto = null, pd = 1e9, cercado = false; for (const z of Z.zs.values()) { if (z.st !== 'in') continue; const d = hyp(z.body.pos.x - a.pos[0], z.body.pos.z - a.pos[2]); if (d < pd) { pd = d; perto = z; } if (d < N.paraR && z.tgt === a) cercado = true; }
   // cercado: só por quem vai nele (QA onda 5: os zumbis atrás do jogador que anda do lado passavam a menos de 2 m e ele parava de vez no meio da horda)
   const alguem = campVivos().some(q => Math.hypot(q.pos[0] - a.pos[0], q.pos[2] - a.pos[2]) < (D.perto ?? N.perto));
@@ -31431,12 +31445,14 @@ function campNpcTick(id, D, O, dt) {
       perto.hp -= perto.kind === 6 ? Math.min(N.tiroDano, perto.maxHp * .12) : N.tiroDano; broadcast({ t: 'camp', k: 'fx', f: 'tiro', a: [r2(_campV.x), r2(_campV.y), r2(_campV.z)], b: [r2(_campW.x), r2(_campW.y), r2(_campW.z)] });
       if (perto.hp <= 0) zKill(perto, null, 'body', 'm1911', false, false); } }
   }
-  if (cercado) { campFala(F.cercado); n.andando = false; }
+  const lento = cercado ? a.cercK ?? 0 : 1; // cercado: com poucos jogadores ele segue devagar em vez de parar (12/2026: parado, o teto de zumbis nele
+  // se enchia de novo a cada morte e, sozinho, ele ficava 50–60 s no mesmo lugar até cair)
+  if (!(lento > 0)) { campFala(F.cercado); n.andando = false; }
   else if (D.portas && !objAntigo() && !D.portas.every(d => Z.doors.has(d))) { if (n.andando) campFala(F.para); n.andando = false; } // 14/10: caminho fechado (o time compra a porta)
   else if (!alguem) { if (n.andando) campFala(F.para); n.andando = false; }
   else { // anda pela rota
-    if (!n.andando) campFala(F.anda); n.andando = true;
-    let passo = (D.vel ?? N.vel) * dt;
+    if (cercado) campFala(F.cercado); else if (!n.andando) campFala(F.anda); n.andando = true;
+    let passo = (D.vel ?? N.vel) * lento * dt;
     while (passo > 0 && n.i < R.length) { const tx = R[n.i][0], tz = R[n.i][1], dx = tx - a.pos[0], dz = tz - a.pos[2], d = Math.hypot(dx, dz);
       if (d <= passo) { a.pos[0] = tx; a.pos[2] = tz; passo -= d; n.feito += d; n.i++; } else { a.pos[0] += dx / d * passo; a.pos[2] += dz / d * passo; n.feito += passo; n.yaw = Math.atan2(-dx, -dz); passo = 0; } }
     a.pos[1] = campChao(a.pos[0], a.pos[1], a.pos[2]);
@@ -32640,7 +32656,7 @@ CAMP_ZKF.status[8] = z => { z.capacete = 1; };
 CAMP_IA[8] = z => { // prefere o NPC da escolta e o jogador marcado pelo Vigia; o resto é o zChase do clássico (anda e bate)
   if (z.st !== 'in' || z.cego > now) return false;
   const K = CAMP_ZK[8], P = z.body.pos, a = CAMP.npc?.a;
-  if (a?.alive && hyp(a.pos[0] - P.x, a.pos[2] - P.z) < K.npcR) { z.tgt = a; return false; }
+  if (a?.alive && hyp(a.pos[0] - P.x, a.pos[2] - P.z) < K.npcR && campAlvoVaga(a, z)) { z.tgt = a; return false; }
   let best = null, bd = K.marcaR;
   for (const q of S.players.values()) if (q.alive && !q.downed && q.campMarca > now) { const d = hyp(q.pos[0] - P.x, q.pos[2] - P.z); if (d < bd) { bd = d; best = q; } }
   if (best) z.tgt = best;
