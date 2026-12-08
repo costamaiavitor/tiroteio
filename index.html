@@ -18057,7 +18057,7 @@ function b04Passo() { // ócio: compila (sem esperar) os glTF que chegaram, ~6 m
   B04.tm = 0; if (!b04PvP() || !(inGame || WARM)) { B04.fila.length = 0; return; }
   const t = performance.now();
   if (!B04.fila.length) {
-    const seen = new Set(); for (const k of Object.keys(FPC)) if (fpReady(k) && !B04.feito.has(k)) b04Itens(k, B04.fila, seen);
+    const seen = new Set(); for (const k of Object.keys(FPC)) if (fpReady(k) && !B04.feito.has(k) && !(TP8.loja.has(k) && inGame && !C.buyOpen && !WARM)) b04Itens(k, B04.fila, seen); // TP8: o da loja só com a loja aberta
     if (!B04.fila.length) return; warmLuzes(scene); warmLuzes(vmScene);
   }
   while (B04.fila.length && performance.now() - t < 6) {
@@ -18229,6 +18229,15 @@ function tp5Quadro() { // antes do desenho: no máximo um atributo por quadro, f
 function tp5Mat() { return TP5.mat ||= new THREE.MeshBasicMaterial({ name: 'tp5' }); }
 function tp5Limpa() { if (TP5.g?.children.length) { TP5.n += TP5.g.children.length; TP5.g.clear(); } } // depois do quadro desenhado
 // ===== TP5 fim =====
+// ===== TP8: pacotes baixados só para as miniaturas da loja não compilam no meio da partida =====
+// E a arma montada para a miniatura (e para a prévia do Arsenal: fpBuild com dono ARVX) é desenhada num renderer próprio: não pede o
+// O1-B08 (que preparava a arma da própria mão no renderer do jogo: p250, mp5, p90... compilados no meio da partida pela fila da loja).
+// As miniaturas da loja (c5d56a7) são feitas no ócio da partida com a loja fechada, num renderer próprio; mas montar a miniatura de
+// uma arma baixa o pacote dela, e o O1-B04 compilava no renderer do jogo todo glTF que chegava (medido no tests/carga-acoes.test.mjs:
+// M_WP_Revolver e FlashLight compilados no meio da partida; sem KHR_parallel_shader_compile cada um trava). Um pacote pedido só pela
+// miniatura (TP8.loja) fica de fora do B04 até a loja abrir (ou até alguém pedir o pacote para usar: sai da lista).
+var TP8 = { th: 0, loja: new Set() }; // var: o fpLoad pode rodar antes desta linha na carga do módulo
+// ===== TP8 fim =====
 // ===== TP6: armas baixadas (glTF) desenhadas uma vez atrás da câmera antes do 1º uso =====
 // O O1-B04 compila os programas das armas baixadas (a dos bots que renascem com outra arma, os pacotes da mão) no ócio, mas não
 // desenha: o pipeline do ANGLE (programa + formatos + estado) nascia no 1º desenho de verdade, no meio da partida (medido no teste
@@ -20949,6 +20958,7 @@ const fpw = id => { const f = FPW[W[id]?.base || id]; return C.st?.mode !== 'zom
 const fpw3 = id => C.st?.mode !== 'zombies' || UNI ? FPW[W[id]?.base || id] : undefined; // fora da 1ª pessoa (mão dos outros, Caixa, baú, Pack-a-Punch): no Zumbi também o modelo baixado (em voxel de 3ª pessoa, ver arma3)
 const FPC = {}; // cache dos glTF carregados ('p:pacote' e 'm:modelo')
 function fpLoad(key) {
+  if (TP8?.th) { if (!FPC[key]) TP8.loja.add(key); } else TP8?.loja.delete(key); // TP8: pedido só pela miniatura da loja / por quem vai usar
   if (FPC[key]) return FPC[key];
   const url = key[0] === 'p' ? FPK[key.slice(2)].url : 'assets/fps/w/' + ({ karambit: 'butterfly' }[key.slice(2)] || key.slice(2)) + '/scene.gltf'; // a faca 'karambit' agora é a butterfly
   return (FPC[key] = new GLTFLoader().loadAsync(url).then(g => (FPC[key] = fpEnxuga(g)), e => { console.warn('fps', key, e); delete FPC[key]; }));
@@ -21966,7 +21976,7 @@ function fpBuild(id, ud, gun, dono = vmGun) { // dono: quem recebe os voxels das
     return false;
   }
   const b8 = 'v|' + pk + '|' + (mk || '') + '|' + (ak || ''); // O1-B08: só entra pronta (programas e texturas); até lá fica a de antes
-  if (!W2.syn && !b08Ok(b8)) { b08Pedir(b8).p.then(() => { if (vmGun && !vmGun.userData.fps2 && fpw(G.cur) === W2) vmSetWeapon(G.cur); }); return false; }
+  if (!W2.syn && dono !== ARVX && !b08Ok(b8)) { b08Pedir(b8).p.then(() => { if (vmGun && !vmGun.userData.fps2 && fpw(G.cur) === W2) vmSetWeapon(G.cur); }); return false; }
   const sup = D && W[id]?.snd === 'silenced' && !W[id]?.sil, vxs = W[id]?.sil ? '|sil' : sup ? '|sup' : '', vxn = vxNome(b8 + vxs); // rp1: USP-S/MP5-SD com supressor (arquivo próprio)
   // vx/vxb: espera as malhas dos braços e da arma ficarem prontas (arquivo + Worker, fora do fio principal); até lá fica a de antes
   for (const nb of [...vxbNomes(P, W2), ...(W2.syn ? [] : [vxn])]) if (!vxPronto(nb)) { vxLoad(nb).then(() => { if (vmGun && !vmGun.userData.fps2 && fpw(G.cur) === W2) vmSetWeapon(G.cur); }); return false; }
@@ -37639,7 +37649,7 @@ function thPump() {
     TH = { r, sc, cam: new THREE.OrthographicCamera(-1, 1, 1, -1, .01, 20), c, n: {}, par: r.extensions.has('KHR_parallel_shader_compile') };
     THP.criar = Math.round(performance.now() - t0); setTimeout(thPump, 10); return; // a 1ª vez é um passo só dela; a miniatura vem no próximo
   }
-  const [w, f] = k.split(':'); let g = arVox(w, f || null);
+  const [w, f] = k.split(':'); let g; TP8.th++; try { g = arVox(w, f || null); } finally { TP8.th--; } // TP8: os pacotes que a miniatura pedir são só da loja
   if (g === 'espera' && (TH.n[k] = (TH.n[k] || 0) + 1) < 60) { thQ.push(thQ.shift()); setTimeout(thPump, thQ.length > 1 ? 10 : 300); return; } // a da mão: o pacote baixando (até ~60 voltas; depois fica a do código); enquanto isso as outras da fila andam
   const semPacote = g === 'espera'; // desistiu de esperar o pacote: a do código fica só nesta sessão (não vai para o IndexedDB)
   const vx = g && g !== 'espera', par = vx ? g.parent : null, p0 = vx ? g.position.clone() : null; if (!vx) g = gunModel(w, true, f || null); else { par?.remove(g); g.position.set(0, 0, 0); }
