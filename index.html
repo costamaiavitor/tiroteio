@@ -35021,6 +35021,7 @@ function onMsgInner(m) {
       for (const id of [...C.players.keys()]) if (!ids.has(id)) C.players.delete(id);
       for (const id of [...R.keys()]) if (!ids.has(id)) removeRemote(id);
       if (C.st?.mode === 'rounds' && !$('#pause').classList.contains('hidden')) { const tm = myTm() + C.phase; if (tm !== C.tmBtn) { C.tmBtn = tm; teamBtn(); } } /* QA: o botão "Trocar para ..." segue o time que o host confirmou (o setTimeout de 400 ms chegava antes da resposta com ping alto) */
+      if (C.buyOpen) { const bk = me.money + '|' + C.phase + '|' + myTm() + '|' + me.armor + '|' + me.helmet; if (bk !== C.buyK) { C.buyK = bk; renderBuy(); } } /* QA 3 abas: a loja aberta seguia com o dinheiro de quando abriu (o prêmio do abate ou o fim da rodada não chegavam nela) e o item que agora dava para pagar continuava "sem dinheiro" (o clique nem ia ao host) */
       if (m.z) zSyncWorld(m.z);
       break;
     }
@@ -38826,8 +38827,8 @@ if (DEBUG) window.__T = { get NOW() { return now; }, FPA, attOn, vxExport, vxbEx
   sim(sec, dt = 1 / 60) { window.__simLock = true; if (window.__simNow) now = window.__simNow; for (let t = 0; t < sec; t += dt) { now += dt; tick(dt); } window.__simNow = now; } };
 if (DEBUG) Object.assign(window.__T, { remoteGunTpl, RGUN, VX2, VX3L, zBoxShow, arma3, setRemoteGun, getRemote, AR, arsenalUI, ATT, ARVX, arVox, arSnap, arModel: () => ARV, BIND, BIND_A, bindPoe, bindTira, bindPadrao, bindConflito, bindLoad, bHeld, kN, inputDown, inputUp, ctlUI, lostConnection, sairSala, MSQ, NET_: () => NET, leaveGame, limiteSilencio, ligacaoViva, SILENCIO, patente, fimPartida, LB_: () => LB, dsEndScreen, mpUI, centerMsg, lbChatAdd }); // testes (pendências de proporção, 3ª pessoa e Arsenal)
 if (DEBUG) Object.assign(window.__T, { c4Maos, maoBuild, vmScene, MAO, fpIK }); // E3: testes das mãos únicas
-if (DEBUG) Object.assign(window.__T, { vxbAvatar, vxbRegiao, VXB, AVB, VXBL, avbTodos, skinsChanged }); /* L1: braços com a luva e a manga do boneco */
 if (DEBUG) Object.assign(window.__T, { srvSpawn, srvSpawnDM, pickSpawn, inSite, srvSwitchTeam, backToLobby, srvAfterMatch, localSpawn }); // QA de rede com 3 abas (tests/qa-*.test.mjs)
+if (DEBUG) Object.assign(window.__T, { vxbAvatar, vxbRegiao, VXB, AVB, VXBL, avbTodos, skinsChanged }); /* L1: braços com a luva e a manga do boneco */
 if (DEBUG) Object.assign(window.__T, { VX2, vxObj, vx3, vxAquecer, knBuild, vxDrena: () => { const t = performance.now(); while (VX2.fila.length) vxPasso(null, 1e9); return performance.now() - t; }, RGUN, remoteGunTpl, setRemoteGun, c4Maos, cloneShared, DROPM, vxBHAND: () => BHAND, vxWarm: () => !!WARM }); // vx2: medição
 if (DEBUG) Object.assign(window.__T, { R1, R1enc, R1dec, r1PosH, r1PosC, r1FastDec }); // R1: ganchos de teste do formato de fio
 if (DEBUG) Object.assign(window.__T, { RMM, drawMinimap, TP1, vxFormatos, TP5, tp5Ids, TP6 }); // TP: testes da 1ª partida (minimapa em canvas de CPU)
