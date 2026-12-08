@@ -37183,11 +37183,17 @@ function msqLimpa(i) {
   const s = MSQ.slots[i]; if (!s) return; MSQ.sc.remove(s.g); avtDespir(s.g); const gh = s.g.userData.gh; while (gh.children.length) gh.remove(gh.children[0]); disposeGroup(s.g); MSQ.slots[i] = null;
 }
 function msqSombra(g) { const on = CFG.gfx !== 'baixo'; g.traverse(o => { if (o.isMesh) o.castShadow = on; }); }
-function msqArma(s, w) {
-  if (s.w === w && (!s.gunT || RGUN.get(s.gunT.userData.rk) === s.gunT)) return; // o molde mudou (modelo baixado / voxel pronto): troca
+function msqArma(s, w) { // mn1: a cópia nova só entra na mão quando os programas dela ficarem prontos (msqPasso)
+  const t0 = s.novo?.t || s.gunT; if (s.w === w && (!t0 || RGUN.get(t0.userData.rk) === t0)) return; // o molde mudou (modelo baixado / voxel pronto): troca
   s.w = w;
-  try { const sk = s.eu ? PROF.data?.equipped?.[w] : null, t = remoteGunTpl(w, sk), gh = s.g.userData.gh; while (gh.children.length) gh.remove(gh.children[0]); gh.add(cloneShared(t)); s.gunT = t; s.tp = tpInfo(t, w); msqSombra(gh); }
-  catch (e) { s.gunT = null; s.tp = null; console.warn('menu: arma', e); }
+  try { const sk = s.eu ? PROF.data?.equipped?.[w] : null, t = remoteGunTpl(w, sk), c = cloneShared(t); c.traverse(o => { if (o.isMesh) o.castShadow = CFG.gfx !== 'baixo'; }); s.novo = { t, c, w }; }
+  catch (e) { s.novo = null; s.gunT = null; s.tp = null; console.warn('menu: arma', e); }
+}
+function msqPasso(s) { // mn1: a cada quadro, um passo da peça nova do boneco (arma, avatar, o próprio boneco); true: gastou o passo
+  if (s.novo) { if (!msqPronto(s.novo.c)) return true; const { t, c, w } = s.novo, gh = s.g.userData.gh; s.novo = null; while (gh.children.length) gh.remove(gh.children[0]); gh.add(c); s.gunT = t; s.tp = tpInfo(t, w); return true; }
+  if (s.eN) { if (!msqPronto(MSQ.avp ||= new THREE.Mesh(AVT.vazio ||= new THREE.BufferGeometry(), avtMat()))) return true; avtVestir(s.g, s.eN, false); s.e = s.eN; s.eN = null; msqSombra(s.g); return true; }
+  if (!s.g.visible) { if (!msqPronto(s.g)) return true; s.g.visible = true; return true; }
+  return false;
 }
 function msqGrupo() { // 4x por segundo: quem está no grupo, avatar, arma, rótulos e contador
   const L = msqMembros(), ids = L.map(m => m.id + ':' + m.n);
@@ -37199,12 +37205,12 @@ function msqGrupo() { // 4x por segundo: quem está no grupo, avatar, arma, rót
     const m = L[i]; let s = MSQ.slots[i];
     if (s && (!m || s.id !== m.id || s.n !== m.n)) { msqLimpa(i); s = null; }
     if (!m) continue;
-    if (!s) { const g = playerModel('#5d6447'); g.userData.pmM = []; g.traverse(o => { if (o.isMesh) g.userData.pmM.push(o); }); MSQ.sc.add(g); msqSombra(g); s = MSQ.slots[i] = { g, id: m.id, n: m.n, eu: m.eu, e: null, w: null, tp: null }; }
+    if (!s) { const g = playerModel('#5d6447'); g.userData.pmM = []; g.traverse(o => { if (o.isMesh) g.userData.pmM.push(o); }); g.visible = false; MSQ.sc.add(g); msqSombra(g); s = MSQ.slots[i] = { g, id: m.id, n: m.n, eu: m.eu, e: null, w: null, tp: null }; } // mn1: entra pronto (msqPasso)
     const cod = m.av || (AVT.mod ? AVT.mod.codificar(AVT.mod.aleatorio(AVT.mod.hashTxt('menu:' + m.n))) : null);
     if (!cod) { if (!AVT.falhou) avtMod(); }
     else if (!AVT.falhou) {
       const em = avtEnt(cod, 'm'), ef = fino ? avtEnt(cod, 'f') : null, e = ef?.ok ? ef : em.ok ? em : null;
-      if (e && s.e !== e) { avtVestir(s.g, e, false); s.e = e; msqSombra(s.g); }
+      if (e && s.e !== e) s.eN = e; // mn1: veste no msqPasso, com o material do avatar pronto
     }
     msqArma(s, m.w || MSQ_ARMAS[(AVT.mod?.hashTxt(m.n) ?? i) % MSQ_ARMAS.length]);
   }
@@ -37232,11 +37238,40 @@ function msqAviso(txt) {
   setTimeout(() => d.classList.add('sai'), 6000); setTimeout(() => d.remove(), 6700);
 }
 const MSQV = new V3();
+// mn1: palco do menu sem travar a abertura. O 1º desenho do palco esperava, num quadro só, a placa terminar cada programa (o 1º uso:
+// getUniforms) e subir as texturas: ~5 s de fio principal parado logo depois do menu aparecer (SwiftShader; numa placa de verdade, no
+// Windows/ANGLE, centenas de ms), e de novo ~1,6 s quando o avatar e a arma entravam. Agora cada coisa nova (o palco, o boneco, a arma)
+// é compilada antes (renderer.compile, com as luzes e a névoa do palco) e sobe aos poucos: uma textura ou o 1º uso de um programa por
+// passo (~6 ms; o 1º uso que trava, sem KHR_parallel_shader_compile, trava sozinho num passo); com a compilação em paralelo, só usa o
+// programa que a placa já terminou. Até o palco ficar pronto o menu mostra o fundo dele (CSS); a peça nova só entra pronta.
+const MSQP = new WeakMap();
+function msqPronto(o) {
+  let j = MSQP.get(o); if (j === 1) return true;
+  const sombra = CFG.gfx !== 'baixo' && renderer.shadowMap.enabled;
+  if (!j || j.sombra !== sombra) { // a sombra muda a chave dos programas: compila como vai desenhar
+    if (MSQ.dl) MSQ.dl.castShadow = sombra; renderer.setRenderTarget(null);
+    j = { pend: [], usa: [], tex: new Set(), t0: performance.now(), sombra };
+    for (const m of renderer.compile(o, MSQ.cam, MSQ.sc)) { const pg = renderer.properties.get(m).currentProgram; if (pg) j.pend.push(pg); for (const k in m) { const v = m[k]; if (v?.isTexture && !v.isRenderTargetTexture && v.image) j.tex.add(v); } }
+    j.tex = [...j.tex]; j.pend = [...new Set(j.pend)]; MSQP.set(o, j); MSQ.np = (MSQ.np || 0) + j.pend.length; return false;
+  }
+  const t = performance.now();
+  do {
+    if (j.tex.length) { renderer.initTexture(j.tex.pop()); continue; }
+    j.pend = j.pend.filter(pg => { if (pg.isReady()) { j.usa.push(pg); return false; } return true; });
+    if (j.usa.length) { j.usa.pop().getUniforms(); continue; } // o 1º uso: o custo fica neste passo, não no desenho
+    if (j.pend.length && performance.now() - j.t0 < 2e4) return false; // a placa ainda compila (em paralelo): olha de novo no próximo
+    MSQP.set(o, 1); return true;
+  } while (performance.now() - t < 6);
+  return false;
+}
 function msqQuadro(dt) {
   if (!MSQ.sc) msqMonta();
+  if (!msqPronto(MSQ.sc)) return false; // mn1
+  if (!MSQ.ok) MSQ.ok = Math.round(performance.now()); // mn1: hora do 1º desenho do palco (medidas)
   const fps = CFG.gfx === 'baixo' ? 24 : CFG.gfx === 'alto' ? 60 : 40;
   MSQ.acc += dt; if (MSQ.acc < 1 / fps - .002) return true; MSQ.t += Math.min(MSQ.acc, .1); MSQ.acc = 0;
   if ((MSQ.tk -= 1) <= 0) { MSQ.tk = Math.round(fps / 4); msqGrupo(); }
+  for (const s of MSQ.slots) if (s && msqPasso(s)) break; // mn1: um boneco por quadro
   const t = MSQ.t;
   for (let i = 0; i < 4; i++) {
     const s = MSQ.slots[i]; if (!s) continue; const ud = s.g.userData, P = MSQ_POS[i], f = t + i * 1.7, br = Math.sin(f * 1.8);
@@ -37682,11 +37717,23 @@ function thDepois() { // loja fechada na partida: tenta de novo no próximo óci
   if (THP.esp) return; THP.esp = 1;
   setTimeout(() => { const f = () => { THP.esp = 0; THP.ocio = 1; try { thPump(); } finally { THP.ocio = 0; } }; if (window.requestIdleCallback) requestIdleCallback(f, { timeout: 4000 }); else f(); }, 500);
 }
+// mn1: no menu, o pré-desenho das miniaturas (cada uma 0,3-0,6 s de fio principal no SwiftShader: o 1º uso dos programas da arma e da
+// skin, e na 1ª o contexto WebGL dela) só começa depois que o palco do menu e o seu boneco já estão na tela e passou THMENU.ms da
+// abertura; antes começava 2 s depois da abertura e disputava a abertura com o palco (3 a 5 tarefas de 0,5 a 1,8 s nos primeiros 30 s,
+// a 1ª com o contexto WebGL dela, ~1 s). Com o Arsenal ou a loja abertos não espera; na 2ª sessão em diante elas vêm do IndexedDB.
+const THMENU = { ms: 30e3 };
+function thMenuLivre() {
+  if (C.buyOpen || !$('#arsenalPane').classList.contains('hidden')) return true;
+  if (performance.now() < THMENU.ms) return false;
+  const mn = $('#menu'); if (mn.classList.contains('hidden') || mn.dataset.tab !== 'play' || window.__semFundo3d) return true; // sem palco: só o prazo
+  const s = MSQ.slots[0]; return !!(MSQ.ok && s && s.g.visible && !s.novo && !s.eN);
+}
 function thPump() {
   const k = thQ[0]; if (!k || THP.ocup) return;
   if (THP.pausa) { setTimeout(thPump, 500); return; } // medidas: segura a fila (tools/bench/loja.mjs mede o jogo sem as miniaturas)
   if (inGame && !C.buyOpen && !CAMPO.painel && (!THP.ocio || WARM)) { thDepois(); return; } // na tela de carga não: ela é do aquecimento
   if (!inGame && b11Mexendo()) { setTimeout(thPump, 250); return; } // O1-B11
+  if (!inGame && !thMenuLivre()) { setTimeout(thPump, 500); return; } // mn1
   const t0 = performance.now();
   if (!TH) {
     const c = document.createElement('canvas'); c.width = 360; c.height = 150;
@@ -37719,7 +37766,7 @@ function thPump() {
   const png = passo(() => { // pixels já na memória: vira PNG por um canvas 2D (o toBlob do canvas WebGL esperava a placa parado, ~45 s por miniatura no SwiftShader)
     const gl = TH.r.getContext(), a = TH.px; gl.bindBuffer(gl.PIXEL_PACK_BUFFER, TH.pb); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, a); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
     const W_ = TH.c.width, H_ = TH.c.height, id = new ImageData(W_, H_), d = id.data;
-    for (let y = 0; y < H_; y++) { const o = (H_ - 1 - y) * W_ * 4, q = y * W_ * 4; for (let x = 0; x < W_ * 4; x += 4) { const al = a[o + x + 3], k = al ? 255 / al : 0; d[q + x] = a[o + x] * k; d[q + x + 1] = a[o + x + 1] * k; d[q + x + 2] = a[o + x + 2] * k; d[q + x + 3] = al; } } // de baixo para cima e sem o alfa pré-multiplicado
+    for (let y = 0; y < H_; y++) { const o = (H_ - 1 - y) * W_ * 4, q = y * W_ * 4; for (let x = 0; x < W_ * 4; x += 4) { const al = a[o + x + 3]; if (!al) continue; if (al === 255) { d[q + x] = a[o + x]; d[q + x + 1] = a[o + x + 1]; d[q + x + 2] = a[o + x + 2]; d[q + x + 3] = 255; continue; } const k = 255 / al; d[q + x] = a[o + x] * k; d[q + x + 1] = a[o + x + 1] * k; d[q + x + 2] = a[o + x + 2] * k; d[q + x + 3] = al; } } // de baixo para cima e sem o alfa pré-multiplicado (mn1: o fundo transparente e o opaco sem a divisão)
     const c2 = TH.c2 ||= document.createElement('canvas'); c2.width = W_; c2.height = H_; c2.getContext('2d').putImageData(id, 0, 0);
     solta();
     if (c2.toBlob) c2.toBlob(b => done(b ? URL.createObjectURL(b) : c2.toDataURL('image/png'), b), 'image/png'); else done(c2.toDataURL('image/png'));
@@ -38987,7 +39034,7 @@ if (DEBUG) Object.assign(window.__T, { srvSpawn, srvSpawnDM, pickSpawn, inSite, 
 if (DEBUG) Object.assign(window.__T, { vxbAvatar, vxbRegiao, VXB, AVB, VXBL, avbTodos, skinsChanged }); /* L1: braços com a luva e a manga do boneco */
 if (DEBUG) Object.assign(window.__T, { VX2, vxObj, vx3, vxAquecer, knBuild, vxDrena: () => { const t = performance.now(); while (VX2.fila.length) vxPasso(null, 1e9); return performance.now() - t; }, RGUN, remoteGunTpl, setRemoteGun, c4Maos, cloneShared, DROPM, vxBHAND: () => BHAND, vxWarm: () => !!WARM }); // vx2: medição
 if (DEBUG) Object.assign(window.__T, { R1, R1enc, R1dec, r1PosH, r1PosC, r1FastDec }); // R1: ganchos de teste do formato de fio
-if (DEBUG) Object.assign(window.__T, { RMM, drawMinimap, TP1, vxFormatos, TP5, tp5Ids, TP6, THP, thFilaLoja }); // TP: testes da 1ª partida (minimapa em canvas de CPU)
+if (DEBUG) Object.assign(window.__T, { RMM, drawMinimap, TP1, vxFormatos, TP5, tp5Ids, TP6, THP, thFilaLoja, THMENU, msqPronto }); // TP: testes da 1ª partida (minimapa em canvas de CPU)
 // ===== O2-C01: ganchos de teste para a auditoria de itens (tools/itens/auditoria.mjs); só leitura e as funções do próprio jogo, nada de gameplay =====
 if (DEBUG) Object.assign(window.__T, { zBuildWalk, footFreeR, segClearR, zRoomAt, zActive, zDoorOpen, zBoxPlace, zHigh, colQuery, ffCell, ZPERKS, ZTRAP, ZMAXPERKS, ZWEAP, PR, STEP, ZVAULT, ZTOP });
 // ===== FIM O2-C01 =====
