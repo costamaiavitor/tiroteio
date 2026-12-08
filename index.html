@@ -26574,7 +26574,7 @@ function srvStartMatch() {
   if (S.st.mode === 'zombies') { S.st.bots = 0; syncBots(); for (const c of NET.conns.values()) if (c.pid) c.carga = performance.now(); zStartGame(); return; } // QA onda 4: no recomeço todos remontam o mapa (zreset) e avisam com o 'carregou'
   Z.on = false;
   syncBots();
-  S.round = 0; S.winner = null; S.morteSubita = 0; S.left = new Map(); /* partida nova: quem voltar não traz os pontos da anterior */ S.tdmLeft = { t: 0, ct: 0 }; S.pre = 0; S.half = false; S.ot = 0; S.touts = {}; S.pauseNext = 0; S.hist = []; S.score = { t: 0, ct: 0 }; S.loss = { t: 0, ct: 0 }; S.bomb = null;
+  S.round = 0; S.winner = null; S.morteSubita = 0; S.left = new Map(); /* partida nova: quem voltar não traz os pontos da anterior */ S.tdmLeft = { t: 0, ct: 0 }; S.pre = 0; S.half = false; S.trocas = 0; /* trocas de lado na partida: na volta ao lobby, ímpar desfaz */ S.ot = 0; S.touts = {}; S.pauseNext = 0; S.hist = []; S.score = { t: 0, ct: 0 }; S.loss = { t: 0, ct: 0 }; S.bomb = null;
   if (teamMode()) for (const p of [...S.players.values()].sort((a, b) => a.isBot - b.isBot)) setTeam(p, p.team === 't' || p.team === 'ct' ? p.team : teamPick()); // mantém os times do lobby
   else for (const p of S.players.values()) if (p.team) { p.team = undefined; p.color = COLORS[S.colorI++ % COLORS.length]; }
   for (const p of S.players.values()) p.gg = 0;
@@ -26590,7 +26590,7 @@ function srvStartRound() {
   let txt = 'RODADA ' + S.round, sub = 'Compre com B';
   if (S.half) { // intervalo (troca de lado, $800) e prorrogação (MR3, $10.000; troca de lado a cada 3 rodadas)
     const k = S.half; S.half = false;
-    if (k !== 'ot') { for (const p of S.players.values()) setTeam(p, p.team === 't' ? 'ct' : 't'); S.score = { t: S.score.ct, ct: S.score.t }; }
+    if (k !== 'ot') { for (const p of S.players.values()) setTeam(p, p.team === 't' ? 'ct' : 't'); S.score = { t: S.score.ct, ct: S.score.t }; S.trocas = (S.trocas | 0) + 1; }
     for (const p of S.players.values()) { p.money = k === 'half' ? 800 : RC.otMoney; p.alive = false; }
     S.loss = { t: 0, ct: 0 };
     if (k === 'half') { txt = 'INTERVALO'; sub = 'Troca de lado · $800 para todos'; }
@@ -26870,7 +26870,7 @@ function srvSeguraCarga(dt) {
   // quadro (aquecimento no SwiftShader) o 'pre' andava sozinho mesmo segurado. Segura o tempo que o now andou desde a última vez.
   if (S.cargaNow && now > S.cargaNow) dt = Math.max(dt, now - S.cargaNow); S.cargaNow = now;
   if (S.st.mode === 'zombies') { if (Z.on && Z.phase === 'pre') Z.phaseEnd += dt; return; }
-  if (S.st.mode === 'dm') { if (S.phase === 'live') { S.phaseEnd += dt; for (const id of ids) { const p = S.players.get(id); if (p?.alive) p.prot = Math.max(p.prot || 0, now + 2); } } return; }
+  if (S.st.mode === 'dm') { if (S.phase === 'live') { S.phaseEnd += dt; for (const id of ids) { const p = S.players.get(id); if (p?.alive && p.prot > now) p.prot = Math.max(p.prot, now + 2); } } return; } // como no srvSeguraCtl: quem já atirou (o 'shot' zera p.prot) não volta a ficar protegido só por ainda constar como carregando
   if (S.phase === 'freeze') S.phaseEnd += dt;
 }
 // Quem nasce (ou renasce) no Mata-mata com o "Clique para jogar" na tela (mouse solto) ficava só os 2 s normais protegido: um bot
@@ -36581,7 +36581,8 @@ function lobbySync() {
 function srvAfterMatch() { if (S.fromLobby) backToLobby(); else srvStartMatch(); }
 function backToLobby() { // fim da partida: todo mundo volta ao lobby (o host troca modo, mapa e times e começa de novo)
   S.lobby = true; LB.on = true; S.phase = 'warmup';
-  for (const p of [...S.players.values()]) { if (p.isBot) { S.players.delete(p.id); broadcast({ t: 'bye', id: p.id }); } else { p.alive = false; p.ready = false; } }
+  const vira = isR() && S.trocas % 2 === 1; S.trocas = 0; // Rodadas/Wingman: a partida acabou com os lados trocados (intervalo); no lobby cada um volta ao time que escolheu antes
+  for (const p of [...S.players.values()]) { if (p.isBot) { S.players.delete(p.id); broadcast({ t: 'bye', id: p.id }); } else { p.alive = false; p.ready = false; if (vira && (p.team === 't' || p.team === 'ct')) setTeam(p, p.team === 't' ? 'ct' : 't'); } }
   broadcast({ t: 'tolobby' }); lobbySync();
 }
 function toMenu() {
@@ -37563,30 +37564,102 @@ function b11Peer(cb) { // true: cb roda quando o script terminar; false: já car
 const B11M = { t: performance.now() };
 for (const ev of ['pointermove', 'pointerdown', 'keydown', 'wheel']) addEventListener(ev, () => { B11M.t = performance.now(); }, { capture: true, passive: true });
 function b11Mexendo() { return performance.now() - B11M.t < 1500 && ($('#menu').classList.contains('hidden') || $('#arsenalPane').classList.contains('hidden')); }
+// Loja (2ª onda): a 1ª abertura da loja travava a aba ~35 s (SwiftShader; 640 s de tarefas longas medidas com a máquina cheia, tools/bench/loja.mjs):
+// o toBlob de cada miniatura esperava, parado, a placa (o SwiftShader) montar o pipeline e pintar, e o 1º uso de cada programa esperava a
+// compilação (getProgramInfoLog). Agora cada miniatura anda em passos curtos: compila em paralelo e espera o isReady() sem travar
+// (KHR_parallel_shader_compile), desenha, lê os pixels para um buffer da placa (readPixels em PIXEL_PACK_BUFFER) e espera por um
+// fenceSync (como o TP1); com a placa pronta, copia os bytes e faz o PNG num canvas 2D (o toBlob do canvas WebGL sempre esperava parado).
+// No jogo carregado, qualquer leitura da placa espera a fila de quadros do jogo (readPixels de 1 pixel num contexto vazio: ~45 s), então o
+// que resta é fazer antes: as da loja entram na fila no ócio do menu (2 s depois da abertura, com o O1-B11) e na entrada da partida
+// (thFilaLoja), e na partida são feitas no ócio (requestIdleCallback) com a loja fechada; até lá o cartão mostra o espaço vazio.
+// Ficam salvas no IndexedDB (thDbLe/thDbGuarda): da 2ª sessão em diante a loja abre com todas prontas.
+// Medido (tools/bench/loja.mjs, SwiftShader com a máquina cheia, abrindo a loja logo depois da carga): maior tarefa longa 93 s -> 11-16 s,
+// soma 640 s -> 50-70 s; com 90 s de menu antes: maior 5 s, soma 10 s e 6 das 21 já prontas na 1ª abertura.
+const THP = { log: [], max: 12e4 }; // log: [chave, ms de trabalho no fio principal, ms até ficar pronta, esperas]; max: prazo de cada espera (ms) (testes e medidas)
+function thFilaLoja(todas) { // as miniaturas da loja (com a skin escolhida) entram na fila na abertura (todas: no ócio do menu) e na entrada da partida dos modos com loja
+  const st = C.st; if (CAMPO.on || !(todas || st?.mode === 'rounds' || st?.mode === 'dm')) return;
+  for (const col of BUY_COLS) for (const [, ids] of col) for (const id of ids) if (W[id]) thumbURL(id, PROF.data?.equipped?.[id] || '');
+}
+// cache entre sessões: o PNG de cada miniatura fica no IndexedDB (chave versão|arma:skin); da 2ª vez em diante já abre pronta.
+// THV sobe com o PROTO (armas mudaram) ou à mão quando o desenho das miniaturas mudar.
+const THV = PROTO + '.1', THDB = { pr: null };
+function thDb() {
+  return THDB.pr ||= new Promise(res => { try { const rq = indexedDB.open('dangun-miniaturas', 1); rq.onupgradeneeded = () => rq.result.createObjectStore('th'); rq.onsuccess = () => res(rq.result); rq.onerror = rq.onblocked = () => res(null); } catch (e) { res(null); } });
+}
+function thDbLe() { // o que já está salvo desta versão vai para o THC; o de outra versão sai
+  return thDb().then(db => db && new Promise(res => {
+    try { const rq = db.transaction('th', 'readwrite').objectStore('th').openCursor(); rq.onerror = () => res();
+      rq.onsuccess = () => { const c = rq.result; if (!c) return res(); const i = String(c.key).indexOf('|'), v = String(c.key).slice(0, i), k = String(c.key).slice(i + 1); if (v !== THV) c.delete(); else if (c.value instanceof Blob && !THC[k]) thPronta(k, URL.createObjectURL(c.value)); c.continue(); };
+    } catch (e) { res(); }
+  }));
+}
+function thDbGuarda(k, b) { if (b) thDb().then(db => { try { db?.transaction('th', 'readwrite').objectStore('th').put(b, THV + '|' + k); } catch (e) { } }); }
+function thPronta(k, url) { // miniatura pronta: guarda, tira da fila (a que está sendo feita sai no fim dela) e põe nos cartões abertos
+  THC[k] = url; const i = thQ.indexOf(k); if (i > 0 || (i === 0 && !THP.ocup)) thQ.splice(i, 1);
+  document.querySelectorAll(`img[data-th="${k}"]`).forEach(m => { m.src = url; m.removeAttribute('data-th'); });
+}
+function thDepois() { // loja fechada na partida: tenta de novo no próximo ócio (sem ócio, a cada 0,5 s olha se a loja abriu)
+  if (THP.esp) return; THP.esp = 1;
+  setTimeout(() => { const f = () => { THP.esp = 0; THP.ocio = 1; try { thPump(); } finally { THP.ocio = 0; } }; if (window.requestIdleCallback) requestIdleCallback(f, { timeout: 4000 }); else f(); }, 500);
+}
 function thPump() {
-  const k = thQ[0]; if (!k) return;
-  if (inGame && !C.buyOpen && !CAMPO.painel) { setTimeout(thPump, 500); return; }
+  const k = thQ[0]; if (!k || THP.ocup) return;
+  if (THP.pausa) { setTimeout(thPump, 500); return; } // medidas: segura a fila (tools/bench/loja.mjs mede o jogo sem as miniaturas)
+  if (inGame && !C.buyOpen && !CAMPO.painel && (!THP.ocio || WARM)) { thDepois(); return; } // na tela de carga não: ela é do aquecimento
   if (!inGame && b11Mexendo()) { setTimeout(thPump, 250); return; } // O1-B11
+  const t0 = performance.now();
   if (!TH) {
     const c = document.createElement('canvas'); c.width = 360; c.height = 150;
     const r = new THREE.WebGLRenderer({ canvas: c, antialias: true, alpha: true, preserveDrawingBuffer: true }); r.toneMapping = THREE.ACESFilmicToneMapping;
     const sc = new THREE.Scene(), pm = new THREE.PMREMGenerator(r); sc.environment = pm.fromScene(new RoomEnvironment(r), .04).texture; pm.dispose();
     sc.add(new THREE.HemisphereLight(0xffffff, 0x606060, 1.8)); const dl = new THREE.DirectionalLight(0xffffff, 2.6); dl.position.set(3, 3, 1); sc.add(dl);
     const fl = new THREE.DirectionalLight(0xdfe8ff, 1.6); fl.position.set(4, -1, -2); sc.add(fl); // luz de preenchimento: arma escura não some no cartão
-    TH = { r, sc, cam: new THREE.OrthographicCamera(-1, 1, 1, -1, .01, 20), c, n: {} };
+    TH = { r, sc, cam: new THREE.OrthographicCamera(-1, 1, 1, -1, .01, 20), c, n: {}, par: r.extensions.has('KHR_parallel_shader_compile') };
+    THP.criar = Math.round(performance.now() - t0); setTimeout(thPump, 10); return; // a 1ª vez é um passo só dela; a miniatura vem no próximo
   }
   const [w, f] = k.split(':'); let g = arVox(w, f || null);
-  if (g === 'espera' && (TH.n[k] = (TH.n[k] || 0) + 1) < 60) { setTimeout(thPump, 300); return; } // a da mão: um pacote baixando por vez (até ~18 s; depois fica a do código)
+  if (g === 'espera' && (TH.n[k] = (TH.n[k] || 0) + 1) < 60) { thQ.push(thQ.shift()); setTimeout(thPump, thQ.length > 1 ? 10 : 300); return; } // a da mão: o pacote baixando (até ~60 voltas; depois fica a do código); enquanto isso as outras da fila andam
+  const semPacote = g === 'espera'; // desistiu de esperar o pacote: a do código fica só nesta sessão (não vai para o IndexedDB)
   const vx = g && g !== 'espera', par = vx ? g.parent : null, p0 = vx ? g.position.clone() : null; if (!vx) g = gunModel(w, true, f || null); else { par?.remove(g); g.position.set(0, 0, 0); }
   const box = vx ? arCaixa(g) : new THREE.Box3().setFromObject(g), ctr = box.getCenter(new V3()), sz = box.getSize(new V3());
   g.position.sub(ctr); TH.sc.add(g);
   const asp = 360 / 150, hw = Math.max(sz.z / 2, sz.y / 2 * asp) * 1.08, hh = hw / asp;
   Object.assign(TH.cam, { left: -hw, right: hw, top: hh, bottom: -hh }); TH.cam.position.set(5, 0, 0); TH.cam.lookAt(0, 0, 0); TH.cam.updateProjectionMatrix(); // de lado: cano para a direita
-  TH.r.render(TH.sc, TH.cam);
-  const done = url => { THC[k] = url; thQ.shift(); document.querySelectorAll(`img[data-th="${k}"]`).forEach(i => { i.src = url; i.removeAttribute('data-th'); }); if (thQ.length) setTimeout(thPump, 10); };
-  TH.sc.remove(g); if (vx) { g.position.copy(p0); par?.add(g); } else g.traverse(o => o.geometry?.dispose()); // a da mão é do cache (e pode estar no Armeiro)
-  if (TH.c.toBlob) TH.c.toBlob(b => done(b ? URL.createObjectURL(b) : TH.c.toDataURL('image/png')), 'image/png'); // copia a imagem agora e codifica depois
-  else done(TH.c.toDataURL('image/png'));
+  THP.ocup = true; let ms = performance.now() - t0; const ms0 = Math.round(ms);
+  const solta = () => { TH.sc.remove(g); if (vx) { g.position.copy(p0); par?.add(g); } else g.traverse(o => o.geometry?.dispose()); }; // a da mão é do cache (e pode estar no Armeiro)
+  const passo = (fn, nome) => () => { const t = performance.now(); try { fn(); } catch (e) { console.warn('miniatura', k, e); THP.ocup = false; if (g.parent === TH.sc) solta(); const i = thQ.indexOf(k); if (i >= 0) thQ.splice(i, 1); if (thQ.length) setTimeout(thPump, 10); } const d = performance.now() - t; ms += d; est[nome] = Math.round(d); };
+  const done = (url, b) => { THP.ocup = false; THP.log.push([k, Math.round(ms), Math.round(performance.now() - t0), est]); thPronta(k, url); if (!semPacote) thDbGuarda(k, b); if (thQ.length) setTimeout(thPump, 10); };
+  let pend = []; const est = { monta: ms0 }; // est: ms de cada passo no fio principal (monta, desenha, png); quanto esperou a compilação (prog) e a placa (gpu), e se a espera acabou no prazo (THP.max)
+  if (TH.par) try { for (const m of TH.r.compile(TH.sc, TH.cam)) { const pg = TH.r.properties.get(m).currentProgram; if (pg) pend.push(pg); } } catch (e) { pend = []; }
+  const copia = passo(() => { // sem leitura pronta (WebGL1 / contexto perdido): o caminho antigo, que espera a placa parado
+    if (TH.c.toBlob) TH.c.toBlob(b => done(b ? URL.createObjectURL(b) : TH.c.toDataURL('image/png'), b), 'image/png');
+    else done(TH.c.toDataURL('image/png'));
+    solta();
+  }, 'copia');
+  const png = passo(() => { // pixels já na memória: vira PNG por um canvas 2D (o toBlob do canvas WebGL esperava a placa parado, ~45 s por miniatura no SwiftShader)
+    const gl = TH.r.getContext(), a = TH.px; gl.bindBuffer(gl.PIXEL_PACK_BUFFER, TH.pb); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, a); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    const W_ = TH.c.width, H_ = TH.c.height, id = new ImageData(W_, H_), d = id.data;
+    for (let y = 0; y < H_; y++) { const o = (H_ - 1 - y) * W_ * 4, q = y * W_ * 4; for (let x = 0; x < W_ * 4; x += 4) { const al = a[o + x + 3], k = al ? 255 / al : 0; d[q + x] = a[o + x] * k; d[q + x + 1] = a[o + x + 1] * k; d[q + x + 2] = a[o + x + 2] * k; d[q + x + 3] = al; } } // de baixo para cima e sem o alfa pré-multiplicado
+    const c2 = TH.c2 ||= document.createElement('canvas'); c2.width = W_; c2.height = H_; c2.getContext('2d').putImageData(id, 0, 0);
+    solta();
+    if (c2.toBlob) c2.toBlob(b => done(b ? URL.createObjectURL(b) : c2.toDataURL('image/png'), b), 'image/png'); else done(c2.toDataURL('image/png'));
+  }, 'png');
+  const desenha = passo(() => {
+    TH.r.render(TH.sc, TH.cam);
+    const gl = TH.r.getContext(); let sy = null;
+    try { // leitura sem esperar: readPixels para um buffer da placa (PIXEL_PACK_BUFFER) e um fenceSync; os bytes só são lidos quando a placa terminar
+      if (gl.fenceSync && gl.PIXEL_PACK_BUFFER) {
+        const n = TH.c.width * TH.c.height * 4; if (!TH.pb) { TH.pb = gl.createBuffer(); TH.px = new Uint8Array(n); }
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, TH.pb); gl.bufferData(gl.PIXEL_PACK_BUFFER, n, gl.STREAM_READ); gl.readPixels(0, 0, TH.c.width, TH.c.height, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+        sy = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
+      }
+    } catch (e) { sy = null; }
+    if (!sy) return copia();
+    const ta = performance.now(), olha = () => { let ok = true; try { ok = gl.isContextLost() || gl.getSyncParameter(sy, gl.SYNC_STATUS) === gl.SIGNALED; } catch (e) { } if (!ok && performance.now() - ta < THP.max) { setTimeout(olha, 30); return; } est.gpu = Math.round(performance.now() - ta); est.gpuOk = ok; try { gl.deleteSync(sy); } catch (e) { } if (gl.isContextLost()) copia(); else png(); };
+    olha();
+  }, 'desenha');
+  const espera = () => { pend = pend.filter(pg => !pg.isReady()); if (pend.length && performance.now() - t0 < THP.max) { setTimeout(espera, 30); return; } est.prog = Math.round(performance.now() - t0); est.progOk = !pend.length; desenha(); }; // programas compilando em paralelo
+  espera();
 }
 function setHTMLm(id, html) { const el = document.getElementById(id); if (el && el.innerHTML !== html) el.innerHTML = html; }
 // roleta estilo CS: a faixa corre e para no item sorteado (t: qual caixa, 0 Comum … 3 Lendária)
@@ -37619,6 +37692,7 @@ function openCaseUI(t = 0) {
 }
 function skinsInit() {
   profLoadLocal();
+  setTimeout(() => thDbLe().finally(() => thFilaLoja(true)), 2000); // loja: as miniaturas salvas de outras sessões e as que faltam no ócio do menu (O1-B11 espera a pessoa parar de mexer)
   $('#cxCards').onclick = e => { const b = e.target.closest('button'); if (!b || b.disabled) return; if (b.dataset.open != null) openCaseUI(+b.dataset.open); else if (b.dataset.fuse) fuseCase(+b.dataset.fuse); };
   $('#arCats').onclick = e => { const b = e.target.closest('[data-cat]'); if (!b) return; AR.cat = +b.dataset.cat; arsenalUI(); };
   $('#arGrid').onclick = e => { const c = e.target.closest('[data-w]'); if (!c) return; AR.w = c.dataset.w; AR.tab = attOK(AR.w) ? 'att' : 'cus'; AR.sel = null; AR.slot = null; AR.hov = undefined; arsenalUI(); };
@@ -37783,7 +37857,8 @@ $('#btnApply').onclick = () => {
 // menu de pausa: navegação à esquerda (Continuar, Partida, Configurações, Sala, Sair) e o conteúdo da aba à direita
 const PZ = { tab: load('pzTab', 'cfg') };
 function pzTab(t) {
-  if (!['match', 'cfg', 'room'].includes(t)) t = 'cfg'; PZ.tab = t; save('pzTab', t);
+  if (!['match', 'cfg', 'room'].includes(t)) t = 'cfg';
+  if (CAMPO.on && t !== 'cfg') t = 'cfg'; else { PZ.tab = t; save('pzTab', t); } // Campo de Tiro: só Configurações (sem partida nem sala); a aba escolhida nas partidas fica guardada
   document.querySelectorAll('#pause [data-pz]').forEach(b => { b.classList.toggle('on', b.dataset.pz === t); b.setAttribute('aria-selected', b.dataset.pz === t); });
   document.querySelectorAll('#pause [data-pzp]').forEach(p => p.classList.toggle('on', p.dataset.pzp === t));
 }
@@ -37796,6 +37871,7 @@ function showPause() {
   else { $('#pGuestBox').innerHTML = `<div class="pzH"><h3>Partida</h3><span class="pzTag">Só o host muda</span></div><div class="mcard ro">${mxCard(C.st, { tag: 'Escolhido pelo host' })}</div><div class="hint">O host troca o modo, o mapa e as opções no menu de pausa dele; a partida recomeça para todos.</div>`; mxPlantas($('#pGuestBox')); $('#pKick').innerHTML = ''; }
   $('#pzSub').textContent = r.nome + ' · ' + r.mapa + (pausaSolo() ? ' · jogo parado' : ''); $('#pzMatchTag').textContent = host ? 'host' : '';
   $('#btnSairCampo').classList.toggle('hidden', !(typeof window.emCampoTiro === 'function' && window.emCampoTiro())); /* Campo de Tiro (outro módulo): sair do campo */
+  document.querySelectorAll('#pause [data-pz="match"], #pause [data-pz="room"]').forEach(b => b.classList.toggle('hidden', !!CAMPO.on)); /* Campo de Tiro: treino sozinho, sem host nem sala */
   updateRoomInfo(); pzTab(PZ.tab); ctPausa(); /* campo de tiro */
 }
 $('#pause .pzTabs').onclick = e => { const b = e.target.closest('[data-pz]'); if (b) pzTab(b.dataset.pz); };
@@ -37832,7 +37908,7 @@ function enterGame() {
   inGame = true; C.ms = { s: 0, h: 0, k: 0, hk: 0, d: 0, dmg: 0, byW: {} }; // estatísticas da partida (resumo no fim e treino)
   if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur?.(); // QA onda 4: o botão/campo do menu clicado por último (Entrar, código, Iniciar) não fica com o foco na partida (Espaço/Enter fora da trava o acionavam)
   $('#menu').classList.add('hidden'); $('#hud').classList.remove('hidden'); $('#click').classList.remove('hidden');
-  vmSetWeapon('knife'); updateRoomInfo();
+  vmSetWeapon('knife'); updateRoomInfo(); thFilaLoja(); // miniaturas da loja no ócio, antes da 1ª abertura
   window.onbeforeunload = e => { releaseInput(); document.exitPointerLock?.(); e.preventDefault(); return ''; }; // se a pessoa cancelar, volta parada e na pausa
 }
 function sairSala(aviso) { // sair do lobby (ainda sem partida): sem recarregar a página. Fecha as ligações e o peer, zera a sala (S, LB, NET) e volta ao menu, com a cena 3D do menu viva
@@ -38831,7 +38907,7 @@ if (DEBUG) Object.assign(window.__T, { srvSpawn, srvSpawnDM, pickSpawn, inSite, 
 if (DEBUG) Object.assign(window.__T, { vxbAvatar, vxbRegiao, VXB, AVB, VXBL, avbTodos, skinsChanged }); /* L1: braços com a luva e a manga do boneco */
 if (DEBUG) Object.assign(window.__T, { VX2, vxObj, vx3, vxAquecer, knBuild, vxDrena: () => { const t = performance.now(); while (VX2.fila.length) vxPasso(null, 1e9); return performance.now() - t; }, RGUN, remoteGunTpl, setRemoteGun, c4Maos, cloneShared, DROPM, vxBHAND: () => BHAND, vxWarm: () => !!WARM }); // vx2: medição
 if (DEBUG) Object.assign(window.__T, { R1, R1enc, R1dec, r1PosH, r1PosC, r1FastDec }); // R1: ganchos de teste do formato de fio
-if (DEBUG) Object.assign(window.__T, { RMM, drawMinimap, TP1, vxFormatos, TP5, tp5Ids, TP6 }); // TP: testes da 1ª partida (minimapa em canvas de CPU)
+if (DEBUG) Object.assign(window.__T, { RMM, drawMinimap, TP1, vxFormatos, TP5, tp5Ids, TP6, THP, thFilaLoja }); // TP: testes da 1ª partida (minimapa em canvas de CPU)
 // ===== O2-C01: ganchos de teste para a auditoria de itens (tools/itens/auditoria.mjs); só leitura e as funções do próprio jogo, nada de gameplay =====
 if (DEBUG) Object.assign(window.__T, { zBuildWalk, footFreeR, segClearR, zRoomAt, zActive, zDoorOpen, zBoxPlace, zHigh, colQuery, ffCell, ZPERKS, ZTRAP, ZMAXPERKS, ZWEAP, PR, STEP, ZVAULT, ZTOP });
 // ===== FIM O2-C01 =====
