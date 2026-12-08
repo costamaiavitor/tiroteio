@@ -14,7 +14,7 @@ test('patente: perfil sem partida de Rodadas mostra "Sem patente"; a primeira pa
   const p = J.page;
   const r = await noJogo(p, T => ({ nada: T.patente(undefined), mil: T.patente(1000), baixo: T.patente(0), topo: T.patente(9999) }));
   assert.deepEqual(r, { nada: 'Sem patente', mil: 'Prata Elite Mestre', baixo: 'Prata I', topo: 'Global Elite' });
-  await p.waitForFunction(() => window.__T.PROF.data, null, { timeout: 60000 });
+  await p.waitForFunction(() => window.__T.PROF.data && (window.__T.PROF.authVisto || window.__T.PROF.fbErr || !window.__T.PROF.fb && performance.now() > 30000), null, { timeout: 90000 }); // o login (Firebase) chegando no meio trocava o PROF.data entre as duas partidas
   await noJogo(p, T => { delete T.PROF.data.elo; T.mpUI(); });
   assert.match(await p.$eval('#mpSub', e => e.textContent), /^Sem patente/);
   const fim = await noJogo(p, T => { T.C.st = { mode: 'rounds', map: 'arena' }; T.C.ms = { s: 10, h: 5, k: 2, hk: 1, d: 1, dmg: 300, byW: {} }; T.fimPartida(true); return { elo: T.PROF.data.elo, txt: document.querySelector('#msum').textContent }; });

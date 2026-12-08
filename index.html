@@ -36177,6 +36177,7 @@ async function fbInit() {
   } catch (e) { console.info('Contas (Firebase) indisponíveis:', e?.message || e); PROF.fbErr = true; /* o cartão da conta já diz 'Contas indisponíveis agora' (o status repetia o aviso em vermelho) */ skinsUI(); if (typeof frUI === 'function') try { frUI(); } catch (e2) { } }
 }
 async function profOnUser(u) {
+  PROF.authVisto = true; // testes: a 1.ª resposta do login já chegou (antes dela o profLoadLocal pode trocar o PROF.data)
   if (!u) { PROF.uid = null; PROF.user = null; frStop(); nameSync(); PROF.cloud = false; PROF.email = ''; profLoadLocal(); skinsUI(); skinsChanged(); return; }
   PROF.uid = u.uid; PROF.email = u.email || ''; PROF.name = u.displayName || (u.email || 'Jogador').split('@')[0];
   PROF.status = 'Carregando sua conta...'; skinsUI();
