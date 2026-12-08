@@ -26870,7 +26870,7 @@ function srvSeguraCarga(dt) {
   // quadro (aquecimento no SwiftShader) o 'pre' andava sozinho mesmo segurado. Segura o tempo que o now andou desde a última vez.
   if (S.cargaNow && now > S.cargaNow) dt = Math.max(dt, now - S.cargaNow); S.cargaNow = now;
   if (S.st.mode === 'zombies') { if (Z.on && Z.phase === 'pre') Z.phaseEnd += dt; return; }
-  if (S.st.mode === 'dm') { if (S.phase === 'live') { S.phaseEnd += dt; for (const id of ids) { const p = S.players.get(id); if (p?.alive) p.prot = Math.max(p.prot || 0, now + 2); } } return; }
+  if (S.st.mode === 'dm') { if (S.phase === 'live') { S.phaseEnd += dt; for (const id of ids) { const p = S.players.get(id); if (p?.alive && p.prot > now) p.prot = Math.max(p.prot, now + 2); } } return; } // como no srvSeguraCtl: quem já atirou (o 'shot' zera p.prot) não volta a ficar protegido só por ainda constar como carregando
   if (S.phase === 'freeze') S.phaseEnd += dt;
 }
 // Quem nasce (ou renasce) no Mata-mata com o "Clique para jogar" na tela (mouse solto) ficava só os 2 s normais protegido: um bot
