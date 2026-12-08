@@ -17821,6 +17821,11 @@ function warmLuzes(g) { const a = warmAlvo(g); a.luzes.length = 0; g.traverseVis
 //   warmSombras monta, para cada combinação que o shadowMap vai usar, um espelho do objeto (Object.create: mesmo tipo, geometria, ossos,
 //   instâncias) com um MeshDepthMaterial igual ao que o shadowMap montaria; ele entra na fila com alvo de render (sombra = render target).
 const WARM_LADO = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide };
+// sh1: o shadowMap do three copia map e alphaMap do material para o material de profundidade mesmo sem alphaTest, e aí cada um
+// vira outro programa (com e sem textura) que desenha igual: na sombra a textura só serve ao teste de alfa (alphaTest). Antes de
+// cada desenho da sombra (onBeforeShadow) as duas saem quando o material não tem alphaTest: mesma sombra, menos programas.
+const sombraMapa = m => m.alphaTest > 0 ? m.map : null;
+THREE.Object3D.prototype.onBeforeShadow = function (r, o, c, sc, g, d) { if (d && !(d.alphaTest > 0) && (d.map || d.alphaMap) && (d.isMeshDepthMaterial || d.isMeshDistanceMaterial) && d !== o.customDepthMaterial && d !== o.customDistanceMaterial) { d.map = null; d.alphaMap = null; } };
 function warmSombras(items, warm) {
   const temp = []; if (!renderer.shadowMap.enabled || renderer.shadowMap.type === THREE.VSMShadowMap) return temp;
   let luz = false; scene.traverseVisible(o => { if (o.isLight && o.castShadow && !o.isPointLight) luz = true; }); if (!luz) return temp;
@@ -17831,12 +17836,13 @@ function warmSombras(items, warm) {
     for (const m of [o.material].flat()) {
       if (!m.visible) continue;
       const lado = m.shadowSide != null ? m.shadowSide : WARM_LADO[m.side];
-      const k = [o.type, !!o.isInstancedMesh, !!o.instanceColor, !!o.morphTargetInfluences, !!ga.uv1, !!ga.uv2, !!ga.uv3, o.receiveShadow, cust ? cust.uuid : [lado, m.map?.channel ?? -1, m.alphaMap?.channel ?? -1, m.alphaTest > 0, !!(m.displacementMap && m.displacementScale), m.wireframe, !!m.clipShadows].join()].join();
+      const mp = sombraMapa(m); // sh1: sem alphaTest a textura não entra no programa da sombra
+      const k = [o.type, !!o.isInstancedMesh, !!o.instanceColor, !!o.morphTargetInfluences, !!ga.uv1, !!ga.uv2, !!ga.uv3, o.receiveShadow, cust ? cust.uuid : [lado, mp?.channel ?? -1, (m.alphaTest > 0 ? m.alphaMap : null)?.channel ?? -1, m.alphaTest > 0, !!(m.displacementMap && m.displacementScale), m.wireframe, !!m.clipShadows].join()].join();
       if (seen.has(k)) continue; seen.add(k);
       let d = cust;
       if (!d) {
         d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); temp.push(d);
-        Object.assign(d, { side: lado, wireframe: m.wireframe, alphaMap: m.alphaMap, alphaTest: m.alphaTest, map: m.map, clipShadows: m.clipShadows, clippingPlanes: m.clippingPlanes, clipIntersection: m.clipIntersection,
+        Object.assign(d, { side: lado, wireframe: m.wireframe, alphaMap: m.alphaTest > 0 ? m.alphaMap : null, alphaTest: m.alphaTest, map: mp, clipShadows: m.clipShadows, clippingPlanes: m.clippingPlanes, clipIntersection: m.clipIntersection,
           displacementMap: m.displacementMap, displacementScale: m.displacementScale, displacementBias: m.displacementBias });
       }
       const px = Object.create(o); px.material = d; px.children = []; items.push([px, camera, scene, 1]);
@@ -17873,7 +17879,7 @@ function warmGrade(W) {
 const CARGA = { t0: 0, t: 0, passos: [], aberta: false };
 function cargaMarca(nome, ini) {
   if (!DEBUG) return; const a = performance.now(); if (ini) { CARGA.t0 = CARGA.t = a; CARGA.passos = []; window.__CARGA = CARGA.passos; }
-  CARGA.passos.push([nome, Math.round(a - CARGA.t0), Math.round(a - CARGA.t), Math.round((performance.memory?.usedJSHeapSize || 0) / 1e6)]); CARGA.t = a;
+  CARGA.passos.push([nome, Math.round(a - CARGA.t0), Math.round(a - CARGA.t), Math.round((performance.memory?.usedJSHeapSize || 0) / 1e6), (() => { try { return renderer.info.programs.length; } catch { return -1; } })()]); CARGA.t = a; // [4]: programas já compilados
 }
 function buildMap(id) {
   cargaMarca('buildMap: início', !CARGA.aberta); if (DEBUG) CARGA.passos.push(['quem', String(new Error().stack).split('\n').slice(2, 9).map(l => l.trim().replace(/^at /, '').replace(/ \(.*:(\d+):\d+\)$/, ':$1')).join(' < ')]);
@@ -19944,7 +19950,7 @@ let GM_VM = false; // gunModel chamado pela primeira pessoa (lá a arma baixada 
 function dlGun(g, id, M) {
   const fw = fpw3(id), D = fw?.m && FPM[fw.m], key = D && 'm:' + fw.m;
   if (!D) return;
-  if (!fpReady(key)) { if (!FPC[key]) fpLoad(key); return; }
+  if (!fpReady(key)) { if (!FPC[key]) fpPedeMundo(key); return; } // mem1: na fila; o molde é refeito quando chegar
   if (B08.gate && !b08Ok('c|' + key)) { b08Pedir('c|' + key); return; } // O1-B08: na mão dos outros só entra pronta (programas e texturas)
   const ms = SkeletonUtils.clone(FPC[key].scene);
   ms.traverse(o => { if (o.isMesh && D.hide?.includes(o.name)) o.visible = false; }); ms.updateMatrixWorld(true);
@@ -20762,9 +20768,40 @@ const FPC = {}; // cache dos glTF carregados ('p:pacote' e 'm:modelo')
 function fpLoad(key) {
   if (FPC[key]) return FPC[key];
   const url = key[0] === 'p' ? FPK[key.slice(2)].url : 'assets/fps/w/' + ({ karambit: 'butterfly' }[key.slice(2)] || key.slice(2)) + '/scene.gltf'; // a faca 'karambit' agora é a butterfly
-  return (FPC[key] = new GLTFLoader().loadAsync(url).then(g => (FPC[key] = g), e => { console.warn('fps', key, e); delete FPC[key]; }));
+  return (FPC[key] = new GLTFLoader().loadAsync(url).then(g => (FPC[key] = fpEnxuga(g)), e => { console.warn('fps', key, e); delete FPC[key]; }));
 }
 const fpReady = k => FPC[k] && !(FPC[k] instanceof Promise);
+// ===== mem1: modelos das armas só quando precisa =====
+// Medido (Vila, Médio): os ~30 glTF das armas (todos baixados 8 s depois de abrir a página, para o mundo e a mão dos outros) ficavam
+// com ~460 MB alcançáveis (imagens decodificadas, o .bin inteiro no cache do parser, geometria). Agora baixa só o que aparece: o
+// inventário (fpPre/fpBuild), o que os outros jogadores e o chão mostram (dlGun pede; o molde é refeito quando chega: rgunRefaz),
+// a Caixa/baú quando alguém para diante dela ou sorteia (fpFilaCaixa) e o Arsenal/loja quando abrem (arVox). O pedido do mundo vai numa
+// fila de um arquivo por vez (o parse é no fio principal). Do glTF pronto sai o parser (json, o .bin inteiro e os caches dele:
+// a geometria já tem as suas fatias), igual a desenho.
+function fpEnxuga(g) { delete g.parser; return g; }
+const FPF = { fila: [], on: false };
+function fpLoadFila(key) { // modelo pedido pelo mundo (mão dos outros, chão, Caixa): um por vez; o pedido direto (fpLoad) passa na frente
+  if (FPC[key]) return Promise.resolve(FPC[key]);
+  return new Promise(ok => { FPF.fila.push([key, ok]); fpFilaAnda(); });
+}
+function fpFilaAnda() {
+  if (FPF.on) return; const it = FPF.fila.shift(); if (!it) return; FPF.on = true;
+  const [key, ok] = it; Promise.resolve(fpLoad(key)).then(g => { FPF.on = false; ok(g); fpFilaAnda(); }, () => { FPF.on = false; ok(null); fpFilaAnda(); });
+}
+function rgunRefaz(m) { // o modelo baixado m chegou (ou ficou pronto no mapa): refaz os moldes da 3ª pessoa feitos sem ele (todas as skins)
+  if (typeof RGUN === 'undefined') return; const z = C.st?.mode === 'zombies';
+  for (const [k, t] of [...RGUN]) { if (t.userData.dl) continue; const p = k.split('|'), mid = p[0];
+    if (fpw3(mid)?.m !== m || (p[2] === 'z') !== z) continue; try { remoteGunTpl(mid, p[1] || null); } catch (e) { console.warn('rgun', mid, e); } }
+}
+function fpPedeMundo(key) { // dlGun: baixa na fila e refaz os moldes quando chegar
+  if (FPC[key]) return; fpLoadFila(key).then(g => { if (g) setTimeout(() => rgunRefaz(key.slice(2))); });
+}
+const FPCX = { feito: false };
+function fpFilaCaixa() { // Caixa/baú: os modelos que a roleta mostra, na fila (uma vez por página)
+  if (FPCX.feito || typeof ZBOXLIST === 'undefined') return; FPCX.feito = true;
+  for (const id of ZBOXLIST) { const m = fpw3(id)?.m; if (m && FPM[m]) fpPedeMundo('m:' + m); }
+}
+// ===== mem1 fim =====
 const FP_ESPERA = 8; // s: até quanto a arma da mão fica escondida esperando o pacote dela (vmSetWeapon)
 // ===== O1-B08: armas baixadas (glTF) prontas antes do 1º desenho =====
 // Medido (B08, Médio, partida logo depois de abrir a página): mesmo com o B04 compilando no ócio, o 1º desenho de cada arma baixada
@@ -20808,7 +20845,7 @@ function b08Itens(id) { // malhas que vão ser desenhadas: 'c|m:x' arma na mão 
   return L;
 }
 const b08Chaves = id => id.split('|').slice(1).filter(Boolean);
-function b08Fim(j, ok) { if (ok) { if (!b08Ok(j.id)) B08.n++; B08.ok.set(j.id, j.mapa); if (VX.on && j.id.startsWith('c|m:') && W[j.id.slice(4)]) setTimeout(() => { if (inGame && (UNI || C.st?.mode !== 'zombies')) remoteGunTpl(j.id.slice(4), null); }); } else if (B08.job.get(j.id) === j) B08.job.delete(j.id); B08.aq.delete(j); j.r(); } // vx2: o molde da arma dos bots já vai para a fila de voxel no aquecimento
+function b08Fim(j, ok) { if (ok) { if (!b08Ok(j.id)) B08.n++; B08.ok.set(j.id, j.mapa); if (j.id.startsWith('c|m:')) setTimeout(() => { if (inGame) rgunRefaz(j.id.slice(4)); }); /* mem1: as skins também */ if (VX.on && j.id.startsWith('c|m:') && W[j.id.slice(4)]) setTimeout(() => { if (inGame && (UNI || C.st?.mode !== 'zombies')) remoteGunTpl(j.id.slice(4), null); }); } else if (B08.job.get(j.id) === j) B08.job.delete(j.id); B08.aq.delete(j); j.r(); } // vx2: o molde da arma dos bots já vai para a fila de voxel no aquecimento
 function b08Pedir(id) { // prepara no ócio; j.p resolve quando ficar pronta (ou quando o mapa mudar)
   if (VX.on && id.startsWith('v|')) { const k = id.split('|'), m = k[2]?.slice(2), sup = m && FPM[m] && W[m]?.snd === 'silenced' && !W[m]?.sil; // USP-S/MP5-SD: o arquivo é o com supressor (o da USP sem ele não existe: era um 404 no console)
     vxLoad(vxNome(id + (sup ? '|sup' : ''))); vxLoad('bracos_' + (k[3] || k[1]).slice(2) + '_0'); } // vx: os arquivos da arma e dos braços também vêm no aquecimento
@@ -21045,7 +21082,7 @@ async function vxwAbre(buf) { // gzip -> binário; se o servidor já entregou se
   const u = new Uint8Array(buf, 0, Math.min(2, buf.byteLength)); if (u[0] !== 0x1f || u[1] !== 0x8b) return buf;
   return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 }
-function vxwFaz(tipo, buf, meio) { return vxwAbre(buf).then(b => (tipo === 'bracos' ? vxwBracos : vxwArma)(b, meio)); }
+function vxwFaz(tipo, buf, meio) { return vxwAbre(buf).then(b => { if (tipo !== 'bracos') return vxwArma(b, meio); const r = vxwBracos(b, meio); if (r) { r.src = b; r.meio = meio; r.tr.push(b); } return r; }); } /* mem2: braços: o arquivo aberto volta junto (é o que fica guardado) */
 const VXW = { w: null, n: 0, cb: new Map() };
 function vxwPede(tipo, buf, meio) { // monta no Worker (os buffers vão e voltam transferidos); sem Worker: uma vez, no ócio
   if (VXW.w === null) try {
@@ -21067,10 +21104,30 @@ function vxGeo(g) {
   geo.boundingSphere = new THREE.Sphere(new V3((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 2);
   geo.userData.keep = true; return geo;
 }
+// mem2: braços em voxel (VX.cache 'bracos_*' e os do boneco, AVB): o formato guardado na CPU passa a ser o arquivo de voxels já aberto
+// (VXB2/VXB3, ~3-4 MB) e não a malha montada (~50-70 MB cada: posição, normal, cor, ossos, pesos, índice e o avR). Os arrays da
+// malha saem logo depois de subir para a placa e também quando o braço do boneco (AVB) toma o lugar da malha do pacote; se o three
+// precisar deles de novo (contexto WebGL perdido, geometria descartada e usada de novo, volta ao braço do pacote) eles são refeitos
+// na hora, pela mesma conta (vxwBracos e vxbRegiao) e iguais. A malha na placa é a mesma de antes. Medido (Vila, Médio): ~150 MB.
+const VXBL = { n: 0 };
+function vxbAttr(geo, a) { // array sob demanda: lido depois de sair, refaz a malha toda a partir do arquivo
+  if (!a || a.__vxb) return; a.__vxb = 1; let v = a.array;
+  Object.defineProperty(a, 'array', { configurable: true, get() { if (v === null) vxbRefaz(geo); return v; }, set(x) { v = x; } });
+  a.__solta = () => { v = null; }; a.__tem = () => v !== null;
+  a.onUpload(function () { v = null; }); // o three já subiu (o createBuffer usa a referência que leu antes)
+}
+function vxbLibera(geo, src) { if (!src) return geo; geo.userData.vxSrc = src; if (!geo.boundingBox) geo.computeBoundingBox(); for (const k in geo.attributes) vxbAttr(geo, geo.attributes[k]); vxbAttr(geo, geo.index); return geo; }
+function vxbSoltaCpu(geo) { if (!geo?.userData.vxSrc) return; for (const k in geo.attributes) geo.attributes[k].__solta?.(); geo.index?.__solta?.(); }
+function vxbRefaz(geo) { // mesma conta do Worker, no fio principal (raro)
+  const S = geo.userData.vxSrc, r = vxwBracos(S.buf, S.meio); VXBL.n++; if (!r) throw new Error('vxb: arquivo');
+  const A = geo.attributes, m = { position: 'p', normal: 'n', color: 'c', skinIndex: 'si', skinWeight: 'sw' };
+  for (const k in m) if (A[k]) A[k].array = r.geo[m[k]]; geo.index.array = r.geo.i;
+  if (A.avR && geo.userData.vxbAvR) { const a = A.avR; geo.deleteAttribute('avR'); vxbRegiao(geo, ...geo.userData.vxbAvR); const b = geo.attributes.avR; geo.setAttribute('avR', a); a.array = b.array; }
+}
 const vxBytes = g => { let s = 0; if (g) { for (const k in g.attributes) s += g.attributes[k].array.byteLength; s += g.index?.array.byteLength || 0; } return s; };
 function vxEnt(tipo, r) {
   if (!r) return null; let bytes = 0, tri = 0; const geo = g => { const x = vxGeo(g); bytes += vxBytes(x); tri += g.i.length / 3; return x; };
-  if (tipo === 'bracos') return { h: r.h, geo: geo(r.geo), bytes, tri };
+  if (tipo === 'bracos') return { h: r.h, geo: vxbLibera(geo(r.geo), r.src && { buf: r.src, meio: r.meio }), bytes, tri };
   const partes = r.partes.map(p => { for (const k in p.vx) bytes += p.vx[k].byteLength; return vxComV({ malha: p.malha, osso: p.osso, h: p.h, geos: p.geos.map(g => g && geo(g)), vx: p.vx }); });
   return { partes, bytes, tri };
 }
@@ -21555,7 +21612,7 @@ function vxbRegiao(geo, o, h) { /* avR de cada face (4 vértices seguidos = uma 
     for (let k = 0; k < 4; k++) { out[(v0 + k) * 4] = r; out[(v0 + k) * 4 + 1] = t; out[(v0 + k) * 4 + 3] = 255; } }
   const med = soma / Math.max(1, n >> 2) || 1;
   for (let f = 0; f < n >> 2; f++) { const z = Math.round(Math.min(1.9, Math.max(.3, lum[f] / med)) / 2 * 255); for (let k = 0; k < 4; k++) out[(f * 4 + k) * 4 + 2] = z; }
-  geo.setAttribute('avR', new THREE.BufferAttribute(out, 4, true));
+  geo.setAttribute('avR', new THREE.BufferAttribute(out, 4, true)); if (geo.userData.vxSrc) { geo.userData.vxbAvR = [o, h]; vxbAttr(geo, geo.attributes.avR); } // mem2
 }
 // item 0: o reflexo dos voxels da mão segue a luz do mapa (VM_ENV), como os materiais da arma feita no código: à noite (Zumbi, Sanatório,
 // exposição 1,4) o reflexo cheio da sala branca deixava a arma quase branca
@@ -21624,6 +21681,7 @@ function vxBracos(root, P, W2, X) { // troca a malha dos braços (com esqueleto)
     const vm = new THREE.SkinnedMesh(c.geo, vxbMat()); vm.name = 'voxBraco'; vm.userData.vox = 1; vm.frustumCulled = false;
     o.parent.add(vm); vm.position.copy(o.position); vm.quaternion.copy(o.quaternion); vm.scale.copy(o.scale); vm.updateMatrixWorld(true);
     vm.bind(o.skeleton, o.bindMatrix.clone().multiply(new THREE.Matrix4().makeScale(c.h, c.h, c.h))); o.visible = false; // posição em unidades de voxel: o passo entra na matriz de amarração
+    vm.boundingSphere = c.geo.boundingSphere.clone().applyMatrix4(vm.bindMatrix); if (c.geo.boundingBox) vm.boundingBox = c.geo.boundingBox.clone().applyMatrix4(vm.bindMatrix); /* mem2: na pose de amarração (só ordena o desenho; a conta pelos vértices com os ossos lia 1,5 milhão de vértices e eles não ficam mais na CPU) */
     avbPoe(vm, nome, o, c); /* avb: os braços do boneco (mesmo esqueleto) entram no lugar quando ficarem prontos */
   });
 }
@@ -21651,7 +21709,7 @@ function avbPoe(vm, nome, o, c) {
 }
 function avbAplica(vm) {
   const u = vm.userData, cod = avtLimpa(PROF.data?.av) || '', ch = cod + '|' + u.avbNome, e = cod && avbOn() ? AVB.ent.get(ch) : null;
-  if (e?.geo && e.h === u.avbH) { if (vm.geometry !== e.geo) { vm.geometry = e.geo; vm.material = avbMat(); } return; }
+  if (e?.geo && e.h === u.avbH) { if (vm.geometry !== e.geo) { vm.geometry = e.geo; vm.material = avbMat(); if (!AVB.vivos.some(r => r.deref()?.geometry === u.avb0)) vxbSoltaCpu(u.avb0); } return; } /* mem2: a malha do pacote que ninguém desenha sai da CPU (volta sozinha se precisar) */
   if (vm.geometry !== u.avb0) { vm.geometry = u.avb0; vm.material = vxbMat(); }
   if (cod && avbOn() && e === undefined && !VX2.aq) avbPede(ch, cod, u.avbNome, u.avbOssos()); /* no aquecimento do mapa (faca montada no ócio) não pede: pede quando a arma for para a mão */
 }
@@ -22999,7 +23057,7 @@ const FPKNIFE = { url: 'assets/fps/knife/scene.gltf', k: .01, eye: [0, 8, -22], 
   // ponto de encaixe do modelo (FPKN: guarda da KA-BAR / centro do anel da karambit) vai para Q no pacote,
   // fwd/up: para onde vão o cano (lâmina) e o dorso do modelo; len: comprimento total (cm)
   fit: { knife: { Q: [0, 5.8, .2], fwd: [0, 1, 0], up: [0, 0, -1], len: 30 } /* fc2: 5 mm para trás: a guarda encosta no indicador (o couro laranja do cabo aparecia entre os dois como um pedaço de pele) */, karambit: { Q: [1.6, 8.5, .2], fwd: [0, 1, 0], up: [-1, 0, 0], len: 30 } } }; // butterfly: lâmina de lado para a câmera e mais à frente (os cabos não passam tanto do mindinho) // butterfly: cabos fechados no punho, lâmina saindo pelo lado do indicador
-const knPack = () => FPC['k:pack'] || (FPC['k:pack'] = new GLTFLoader().loadAsync(FPKNIFE.url).then(g => (FPC['k:pack'] = g), e => { console.warn('faca', e); delete FPC['k:pack']; }));
+const knPack = () => FPC['k:pack'] || (FPC['k:pack'] = new GLTFLoader().loadAsync(FPKNIFE.url).then(g => (FPC['k:pack'] = fpEnxuga(g)), e => { console.warn('faca', e); delete FPC['k:pack']; }));
 // E3: pré-carga no ócio (ao receber o inventário) do que as mãos únicas usam: pacote e braços voxel da faca (com a luva trocada), pacotes
 // da pistola/fuzil (granadas e C4) e o pacote das armas feitas no código do inventário; até ficar pronto a troca mostra as mãos antigas.
 function maoPre(inv) {
@@ -28075,7 +28133,7 @@ function zClearHolder(h) { while (h.children.length) { const c = h.children[0]; 
 const ZBOXM = new Map(); // modelos da roleta da caixa, construídos uma vez
 function zBoxShow(w) {
   const b = ZC.world?.box; if (!b || (b.cur === w && !arma3Nova(b.holder.children[0]))) return;
-  while (b.holder.children.length) b.holder.remove(b.holder.children[0]); b.cur = w; if (!w) return; // modelos da caixa ficam em cache (a roleta troca de arma várias vezes por segundo)
+  while (b.holder.children.length) b.holder.remove(b.holder.children[0]); b.cur = w; if (!w) return; fpFilaCaixa(); // mem1; modelos da caixa ficam em cache (a roleta troca de arma várias vezes por segundo)
   let m = ZBOXM.get(w); if (!m || arma3Nova(m)) { m = arma3(w, w === 'monkey' ? 3 : 2); m.rotation.y = Math.PI / 2; ZBOXM.set(w, m); }
   b.holder.add(m); fpPreDepois(w, 350, () => b.cur === w); // item 0: a sorteada (a roleta troca mais rápido que isso)
 }
@@ -28680,7 +28738,7 @@ function zInteract(dt) {
     cand(dist, { k: 'perk', id: pk.k, txt, ok, cost, sub: P.desc }); // sub: o que a bebida faz, embaixo do preço
   }
   { const L = ZD.boxes[ZC.box.loc], dist = dd(L.x, L.z);
-    if (dist < 2.3) {
+    if (dist < 2.3) { fpFilaCaixa(); // mem1: diante da Caixa os modelos da roleta já vêm baixando
       if (ZC.box.st === 'idle') { const c = ZC.fire > now ? 10 : 950; cand(dist, { k: 'box', cost: c, txt: `Caixa Misteriosa [${c}]${c < 950 ? ' — LIQUIDAÇÃO' : ''}` }); }
       else if (ZC.box.st === 'offer' && ZC.box.user === C.myId && ZC.box.w) cand(dist, { k: 'boxtake', txt: `Pegar ${zWName(ZC.box.w)}` });
     } }
@@ -30658,7 +30716,7 @@ function zintBauDa(p, w, back, cur) { // host: entrega (letais e macaco como na 
 const ZBAU_LUZ = new THREE.MeshBasicMaterial({ color: 0xd8e0c8 }); // lâmpada do armário (compartilhada)
 const ZBAU_M = new Map(); // modelos do baú, construídos uma vez (separados do ZBOXM: um modelo só tem um pai)
 function zintBauMostra(e, w) {
-  if (e.cur === w && !arma3Nova(e.holder.children[0])) return; while (e.holder.children.length) e.holder.remove(e.holder.children[0]); e.cur = w; if (!w || !W[w]) return;
+  if (e.cur === w && !arma3Nova(e.holder.children[0])) return; while (e.holder.children.length) e.holder.remove(e.holder.children[0]); e.cur = w; if (!w || !W[w]) return; fpFilaCaixa(); // mem1
   let m = ZBAU_M.get(w); if (!m || arma3Nova(m)) { m = arma3(w, w === 'monkey' ? 2.6 : e.esc); m.rotation.y = Math.PI / 2; ZBAU_M.set(w, m); }
   e.holder.add(m); fpPreDepois(w, 350, () => e.cur === w); // item 0
 }
@@ -38511,8 +38569,8 @@ window.abrirCampoTiro = abrirCampoTiro; window.emCampoTiro = () => !!CAMPO.on; w
 applyQuality();
 loadHands();
 loadArms();
-fpLoad('p:ak'); fpLoad('m:knife'); fpLoad('m:karambit'); FPC['k:pack'] = new GLTFLoader().loadAsync(FPKNIFE.url).then(g => (FPC['k:pack'] = g));
-setTimeout(() => { let q = Promise.resolve(); for (const k of Object.keys(FPM)) q = q.then(() => fpLoad('m:' + k)); }, 8000); // modelos das armas aos poucos (mundo e mãos dos outros)
+fpLoad('p:ak'); fpLoad('m:knife'); fpLoad('m:karambit'); FPC['k:pack'] = new GLTFLoader().loadAsync(FPKNIFE.url).then(g => (FPC['k:pack'] = fpEnxuga(g)));
+// mem1: os modelos das armas não baixam mais todos de uma vez (8 s depois de abrir): cada um quando aparece (fpPedeMundo)
 requestAnimationFrame(frame);
 // ganchos de depuração (usados nos testes automáticos); só em desenvolvimento (DEBUG), nunca no site publicado
 if (DEBUG) queueMicrotask(() => { if (window.__T) Object.assign(window.__T, { DS, dsIntroStart, dsIntroEnd, dsEndScreen, dsMedal, dsLevelUp, dsMvp, warmMsg, centerMsg, feedAdd, showHitmarker, toast }); }); /* DS */
@@ -38521,7 +38579,7 @@ if (DEBUG) window.__T = { get NOW() { return now; }, FPA, attOn, vxExport, vxbEx
   sim(sec, dt = 1 / 60) { window.__simLock = true; if (window.__simNow) now = window.__simNow; for (let t = 0; t < sec; t += dt) { now += dt; tick(dt); } window.__simNow = now; } };
 if (DEBUG) Object.assign(window.__T, { remoteGunTpl, RGUN, VX2, VX3L, zBoxShow, arma3, setRemoteGun, getRemote, AR, arsenalUI, ATT, ARVX, arVox, arSnap, arModel: () => ARV, BIND, BIND_A, bindPoe, bindTira, bindPadrao, bindConflito, bindLoad, bHeld, kN, inputDown, inputUp, ctlUI, lostConnection, sairSala, MSQ, NET_: () => NET, leaveGame, limiteSilencio, ligacaoViva, SILENCIO, patente, fimPartida, LB_: () => LB, dsEndScreen, mpUI, centerMsg, lbChatAdd }); // testes (pendências de proporção, 3ª pessoa e Arsenal)
 if (DEBUG) Object.assign(window.__T, { c4Maos, maoBuild, vmScene, MAO, fpIK }); // E3: testes das mãos únicas
-if (DEBUG) Object.assign(window.__T, { vxbAvatar, vxbRegiao, VXB, AVB, avbTodos, skinsChanged }); /* L1: braços com a luva e a manga do boneco */
+if (DEBUG) Object.assign(window.__T, { vxbAvatar, vxbRegiao, VXB, AVB, VXBL, avbTodos, skinsChanged }); /* L1: braços com a luva e a manga do boneco */
 if (DEBUG) Object.assign(window.__T, { VX2, vxObj, vx3, vxAquecer, knBuild, vxDrena: () => { const t = performance.now(); while (VX2.fila.length) vxPasso(null, 1e9); return performance.now() - t; }, RGUN, remoteGunTpl, setRemoteGun, c4Maos, cloneShared, DROPM, vxBHAND: () => BHAND, vxWarm: () => !!WARM }); // vx2: medição
 if (DEBUG) Object.assign(window.__T, { R1, R1enc, R1dec, r1PosH, r1PosC, r1FastDec }); // R1: ganchos de teste do formato de fio
 // ===== O2-C01: ganchos de teste para a auditoria de itens (tools/itens/auditoria.mjs); só leitura e as funções do próprio jogo, nada de gameplay =====
