@@ -36062,8 +36062,10 @@ function ctlAcoes() {
   });
   // esperando a tecla: pega antes de tudo (o menu e o jogo não veem); Esc cancela
   addEventListener('keydown', e => { if (!BIND.cap) return; e.preventDefault(); e.stopImmediatePropagation(); /* imediata: o Esc do menu (mesmo alvo) não volta de aba */ if (e.repeat) return; if (e.code === 'Escape') { BIND.cap = null; ctlUI(); return; } ctlCapturou(bindNorm(e.code)); }, true);
-  addEventListener('mousedown', e => { if (!BIND.cap || e.target.closest?.('[data-ctlm]')) return; e.preventDefault(); e.stopPropagation(); BIND.capM = performance.now(); ctlCapturou('Mouse' + e.button); }, true);
-  addEventListener('click', e => { if (performance.now() - (BIND.capM || 0) < 400 && !e.target.closest?.('[data-ctlm]')) { e.preventDefault(); e.stopPropagation(); } }, true); /* o clique que virou tecla não aperta botão nenhum */
+  // onda 6: o clique engolido é só o do mesmo aperto que virou tecla. Antes era qualquer clique nos 400 ms seguintes: depois de marcar um
+  // botão do mouse, o clique rápido em outra casa (Cancelar e logo outra tecla) sumia e a casa não entrava em captura
+  addEventListener('mousedown', e => { if (!BIND.cap || e.target.closest?.('[data-ctlm]')) { BIND.capM = 0; return; } e.preventDefault(); e.stopPropagation(); BIND.capM = performance.now(); BIND.capB = e.button; ctlCapturou('Mouse' + e.button); }, true);
+  addEventListener('click', e => { if (BIND.capM && e.button === BIND.capB && performance.now() - BIND.capM < 1500 && !e.target.closest?.('[data-ctlm]')) { BIND.capM = 0; e.preventDefault(); e.stopPropagation(); } }, true); /* o clique que virou tecla não aperta botão nenhum */
   addEventListener('contextmenu', e => { if (BIND.cap || performance.now() - (BIND.capM || 0) < 600) e.preventDefault(); }, true);
   addEventListener('wheel', e => { if (!BIND.cap || !e.deltaY) return; e.preventDefault(); ctlCapturou(e.deltaY > 0 ? 'WheelDown' : 'WheelUp'); }, { capture: true, passive: false });
 }
