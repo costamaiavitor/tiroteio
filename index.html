@@ -2053,7 +2053,9 @@ function casa(x, z, w, d, h, o = {}) {
 const carro = (x, z, col, vira) => vira ? [B(x, z, 4.4, 2, 1.05, 'metal', .15, col), B(x + .2, z, 2.2, 1.8, .7, 'metal', 1.2, col)] : [B(x, z, 2, 4.4, 1.05, 'metal', .15, col), B(x, z + .2, 1.8, 2.2, .7, 'metal', 1.2, col)];
 MAPS.arena = { name: 'Arena', desc: 'duas casas frente a frente, quintal com ônibus e becos atrás', w: 48, d: 40, sky: 0x9cc4e4, skyTop: 0x3a78c0, fog: [50, 150],
   theme: { floor: ['grass', 0x6f8f4a], wall: ['concrete', 0xc8c0b0], house: ['plaster', 0xe8c890], roof: ['wood', 0x6a3a2a], fence: ['wood', 0x8a6a45], crate: ['crate', 0xc08a4a], metal: ['metal', 0x7d8b96], stone: ['concrete', 0xb8b0a0] },
-  boxes: () => [floor(48, 40), ...border(48, 40, 4), B(0, 0, 10, 2.6, 2.9, 'metal', .3, 0xd8a020), B(0, 0, 10.05, 2.65, .6, 'metal', 2, 0x30353a), ...mir([
+  // os telhados das casas (3,7 m) ficam a 2,75 m da borda de 4 m: pulando do telhado se subia no muro (0,3 m acima) e saía do mapa.
+  // O colisor invisível ('col') em cima da borda segura até 12 m (como na Favela)
+  boxes: () => [floor(48, 40), ...border(48, 40, 4), ...border(48, 40, 8, 'col').map(b => ({ ...b, y: 4 })), B(0, 0, 10, 2.6, 2.9, 'metal', .3, 0xd8a020), B(0, 0, 10.05, 2.65, .6, 'metal', 2, 0x30353a), ...mir([
     ...casa(-7, -13, 14, 8, 3.4, { n: [[-3, 'p', 1.8], [3, 'j', 1.6]], s: [[-4.5, 'j', 1.8], [0, 'p', 2], [4.5, 'j', 1.8]], w: [[0, 'j', 1.6]], e: [[0, 'p', 1.8]], c: 0xe8c890 }),
     B(-7, -15.6, .3, 2.8, 3.4, 'house', 0, 0xd8b880), B(-7, -10.4, .3, 2.8, 3.4, 'house', 0, 0xd8b880),
     ...casa(10, -14, 8, 6, 3, { s: [[0, 'p', 4]], w: [[0, 'j', 1.6]], c: 0xa8b4c0, rc: 0x50565c }),
@@ -2063,7 +2065,9 @@ MAPS.arena = { name: 'Arena', desc: 'duas casas frente a frente, quintal com ôn
   spawns: [[-20, -18], [-11, -7], [2.5, -18], [20, -18], [20, -5], [-21, -11]] };
 MAPS.dust = { name: 'Deserto', desc: 'casarões, arco de pedra, mercado e a torre na praça', w: 64, d: 64, sky: 0xbcd4e6, skyTop: 0x4a86c8, fogC: 0xe6d6b4, fog: [60, 190],
   theme: { floor: ['sand', 0xd9c08c], wall: ['plaster', 0xd8bb8c], house: ['plaster', 0xd9b98a], crate: ['crate', 0xb07d45], stone: ['concrete', 0xcbb48a], roof: ['wood', 0x6b4a2e], metal: ['metal', 0x7d7466] },
-  boxes: () => [floor(64, 64), ...border(64, 64, 5), B(0, 0, 6, 6, 2.4, 'stone'), ...mir([
+  // os telhados dos casarões (4,8 m) ficam a 4,75 m da borda de 5 m: no limite do pulo correndo (sobra 1 cm). O colisor invisível em
+  // cima da borda segura até 12 m (como na Favela)
+  boxes: () => [floor(64, 64), ...border(64, 64, 5), ...border(64, 64, 7, 'col').map(b => ({ ...b, y: 5 })), B(0, 0, 6, 6, 2.4, 'stone'), ...mir([
     ...stairs(-6.3, 0, 1, 0, 6, 2.4, .6, 2, 'stone'),
     ...casa(-18, -22, 16, 10, 4.5, { s: [[-4, 'p', 2], [4, 'j', 2]], e: [[0, 'p', 2]], n: [[0, 'j', 2]], w: [[2, 'j', 1.6]] }),
     B(-18, -22, .3, 10, 4.5, 'house', 0, 0xc9a97a),
@@ -2972,6 +2976,11 @@ const vdN = (s, n) => s === 0 ? [n[0], -n[1]] : s === 1 ? [n[1], n[0]] : s === 2
 // metade de cada lado: [zona do u < 0, zona do u > 0] e a área do anel em que cada corredor encosta
 const VD_ZONES = [['K', 'J'], ['L', 'M'], ['N', 'O'], ['P', 'Q']], VD_RING = [['I', 'F'], ['F', 'G'], ['G', 'H'], ['H', 'I']];
 const VD_TREES = (() => { const t = []; for (let i = 0; i < 240 && t.length < 46; i++) { const u = srnd(-57, -6), v = srnd(100, 147); if (Math.hypot(u + 34, v - 124) < 6 || Math.abs(u + 30) < 3.5 && v < 106 || t.some(([a, b]) => Math.hypot(a - u, b - v) < 4.2)) continue; t.push([u, v]); } return t; })(); // Floresta (lado oeste, u < 0)
+// VILA_TAMPA: colisor invisível em cima dos muros que fecham a área jogável da Vila (muro externo do octógono, muros dos distritos e
+// dos corredores até eles), de 3,4-3,6 m até 12 m. Pedras da pedreira, telhados e caixas encostadas nesses muros deixavam subir neles
+// e cair do lado de fora (o vão por onde os zumbis chegam, ou o mundo além dos distritos). 'inv': segura gente e zumbi, a bala passa
+// (atirar por cima do muro continua igual); a grade dos zumbis (zBuildWalk) ignora caixa acima de 1,7 m
+const vilaTampa = (bs, y) => bs.map(b => ({ ...b, y }));
 const VILA_DIST = (() => {
   const out = { boxes: [], windows: [], doors: [], risers: [], wall: [], boxLocs: [], lamps: [] };
   const neg = hs => hs.map(h => ({ a: -h.b, b: -h.a, win: h.win }));
@@ -2990,7 +2999,9 @@ const VILA_DIST = (() => {
       ...lw(s, 'u', VO, -VS - .5, VS + .5, [zWin(-45), zGap(-40, -36), zWin(-20), zWin(20), zWin(45)], 3.6, 'stone'),
       ...lw(s, 'v', -VS, VI, VO, [zWin(115), zGap(107.5, 111.5), zWin(135)], 3.6, 'stone'), ...lw(s, 'v', VS, VI, VO, [zWin(115), zGap(107.5, 111.5), zWin(135)], 3.6, 'stone'),
       ...lw(s, 'v', 0, VI, VO, [zGap(121, 125)], 3.2, 'wall', .8),
-      ...[-1, 1].flatMap(k => [...lw(s, 'v', k * (VG2 - 2.5), VD.wall, VI, [], 3.6, 'stone'), ...lw(s, 'v', k * (VG2 + 2.5), VD.wall, VI, [], 3.6, 'stone')]));
+      ...[-1, 1].flatMap(k => [...lw(s, 'v', k * (VG2 - 2.5), VD.wall, VI, [], 3.6, 'stone'), ...lw(s, 'v', k * (VG2 + 2.5), VD.wall, VI, [], 3.6, 'stone')]),
+      ...vilaTampa([...lw(s, 'u', VI, -VS - .5, VS + .5, [], 8.4, 'inv'), ...lw(s, 'u', VO, -VS - .5, VS + .5, [], 8.4, 'inv'), ...lw(s, 'v', -VS, VI, VO, [], 8.4, 'inv'), ...lw(s, 'v', VS, VI, VO, [], 8.4, 'inv'),
+        ...[-1, 1].flatMap(k => [...lw(s, 'v', k * (VG2 - 2.5), VD.wall, VI, [], 8.4, 'inv'), ...lw(s, 'v', k * (VG2 + 2.5), VD.wall, VI, [], 8.4, 'inv')])], 3.6)); // VILA_TAMPA
     const win = (u, v, n) => { const [x, z] = P(u, v); out.windows.push({ room: zone(u), x, z, n: vdN(s, n) }); };
     for (const k of [-1, 1]) { win(k * 12, VI, [0, -1]); win(k * 20, VO, [0, 1]); win(k * 45, VO, [0, 1]); win(k * VS, 115, [k, 0]); win(k * VS, 135, [k, 0]); }
     // portões no muro externo (corredor) e a porta da divisória
@@ -3101,6 +3112,7 @@ MAPS.vila = {
     ...zWall('x', 86.5, -36, 36, [zWin(-18), zWin(18), zGap(-32, -28), zGap(28, 32)], 3.6, 'stone'),
     ...zWall('z', 86.5, -36, 36, [zWin(-18), zWin(18), zGap(-32, -28), zGap(28, 32)], 3.6, 'stone'),
     ...zWall('z', -86.5, -36, 36, [zWin(-18), zWin(18), zGap(-32, -28), zGap(28, 32)], 3.6, 'stone'),
+    ...[['x', -86.5], ['x', 86.5], ['z', 86.5], ['z', -86.5]].flatMap(([a, c]) => vilaTampa(zWall(a, c, -36, 36, [], 8.4, 'inv'), 3.6)), // VILA_TAMPA
     // sebes que dividem o anel de fora em 4 áreas (com porta de madeira)
     ...zWall('z', 0, -86, -51, [zGap(-70, -66)], 2.8, 'hedge', 1.2), ...zWall('z', 0, 51, 86, [zGap(66, 70)], 2.8, 'hedge', 1.2),
     ...zWall('x', 0, 51, 86, [zGap(66, 70)], 2.8, 'hedge', 1.2), ...zWall('x', 0, -86, -51, [zGap(-70, -66)], 2.8, 'hedge', 1.2),
@@ -13899,6 +13911,7 @@ function buildVila() {
     const x1 = sx * v, z1 = sz * R2, x2 = sx * R2, z2 = sz * v;
     rbox(x1, z1, x2, z2, 1, 3.4, 0, stoneM, 3); rbox(x1, z1, x2, z2, 1.25, .22, 3.4, stoneM, 3);
     posts(x1, z1, x2, z2, .9, 1.1, 3.4, false);
+    { const n0 = COL.length; posts(x1, z1, x2, z2, .9, 1.1, 12, true); for (let i = n0; i < COL.length; i++) COL[i].minY = 3.4; } // tampa invisível (VILA_TAMPA)
   }
   // grades de ferro (bala passa): praça (diagonais) e divisas NE / SW com portão
   const fences = [];
