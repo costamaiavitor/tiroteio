@@ -55,3 +55,21 @@ test("'ctl' no meio da luta não protege (só vale antes do 1º controle depois 
   assert.ok(!r.a && !r.b, `proteção fora do spawn: ${JSON.stringify(r)}`);
   assert.deepEqual(J.erros, []);
 });
+
+// primeira morte do novato: "ficou com N de vida" é a vida de quem matou na hora do abate (vinha do 'state' de depois: matador que
+// já tinha morrido ou se curado mostrava 0 ou 100) e o "Renascendo..." conta os segundos
+test('morte no Mata-mata: vida do matador na hora e contagem do renascer', { timeout: 120000 }, async () => {
+  const r = await noJogo(J.page, T => {
+    const h = T.S.players.get('h'), bot = [...T.S.players.values()].find(p => p.isBot);
+    T.sim(.2); h.prot = 0; h.ctlW = 0; bot.alive = true; bot.hp = 37;
+    T.srvDamage('h', bot.id, 500, 'head', 'ak47'); bot.hp = 100; T.sim(.5); const a = document.querySelector('#spec').innerText;
+    T.sim(1); const b = document.querySelector('#spec').innerText;
+    T.sim(2); const vivo = h.alive;
+    return { a, b, vivo };
+  });
+  assert.match(r.a, /ficou com 37 de vida/);
+  assert.match(r.a, /Renascendo em 3 s/);
+  assert.match(r.b, /Renascendo em 2 s/);
+  assert.ok(r.vivo, 'não renasceu');
+  assert.deepEqual(J.erros, []);
+});

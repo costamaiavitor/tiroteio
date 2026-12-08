@@ -26331,7 +26331,7 @@ function srvDamage(vid, aid, raw, zone, w) {
   if (v.hp <= 0) srvKill(v, a && a !== v ? a : null, w, zone === 'head');
 }
 function srvKill(v, a, w, hs) {
-  v.alive = false; v.hp = 0; v.deaths++; v.diedAt = now; v.respawnAt = now + 3; v.mortoSeq = S.mortoSeq = (S.mortoSeq | 0) + 1; // ordem das mortes (os dois times zerados no mesmo quadro: bombTick)
+  v.alive = false; v.hp = 0; v.deaths++; v.diedAt = now; v.respawnAt = now + RESPAWN_DM; v.mortoSeq = S.mortoSeq = (S.mortoSeq | 0) + 1; // ordem das mortes (os dois times zerados no mesmo quadro: bombTick)
   if (isR()) { v.act = null; bombDrop(v); srvDeathDrop(v); v.kit = false; }
   const tk = isR() && a && a !== v && a.team === v.team; // matou aliado: -300 e -1 abate
   if (tk) { a.kills = Math.max(0, a.kills - 1); a.money = Math.max(0, a.money - 300); }
@@ -26345,7 +26345,7 @@ function srvKill(v, a, w, hs) {
     if (w === 'knife' && v.gg > 0) { v.gg--; sendTo(v.id, { t: 'info', txt: 'Faca! Você voltou um nível' }); }
     if (GG[a.gg | 0] === 'knife' ? w === 'knife' : true) { a.gg = (a.gg | 0) + 1; if (a.gg < GG.length) { a.inv = ggInv(a); srvInvSync(a, GG[a.gg] === 'knife' ? null : GG[a.gg]); if (!a.isBot) sendTo(a.id, { t: 'info', txt: `Nível ${a.gg + 1}/${GG.length}: ${W[GG[a.gg]].name}` }); } }
   }
-  broadcast({ t: 'kill', k: a ? a.id : null, v: v.id, w, hs: !!hs, as: as?.id, tk: tk ? 1 : 0 });
+  broadcast({ t: 'kill', k: a ? a.id : null, v: v.id, w, hs: !!hs, as: as?.id, tk: tk ? 1 : 0, kh: a && a !== v ? Math.max(0, Math.round(a.hp)) : undefined }); // kh: a vida de quem matou na hora (o "ficou com N de vida" de quem morreu)
 }
 // Wingman: metade do mapa fechada (parede invisível + cortina vermelha); o bomb da vez alterna A, B, A... a cada rodada
 const WG = { site: null, box: null, mesh: null, col: null };
@@ -26713,6 +26713,7 @@ function srvSeguraCarga(dt) {
 // atirar, esfaquear, granada ou andar 1,5 m também contam), a proteção não vence; depois corre a janela normal de 2 s. Só vale
 // antes do primeiro controle depois de cada spawn (sair da tela no meio da luta não protege) e no máximo CTL_MAX segundos.
 const CTL_MAX = 10;
+const RESPAWN_DM = 3; // s entre morrer e renascer no Mata-mata (o HUD de quem morreu conta)
 function srvSeguraCtl() {
   for (const p of S.players.values()) {
     if (!p.ctlW) continue;
@@ -34956,7 +34957,7 @@ function onMsgInner(m) {
       feedAdd(m.k, m.v, m.w, m.hs, m.as, m.tk, m.wb);
       if (C.st?.mode !== 'zombies') { if (m.k === C.myId && m.v !== C.myId) dsKill(m); if (m.v === C.myId) { DS.life = 0; DS.lastKiller = m.k; } } /* DS: medalhas */
       if (C.st?.mode !== 'zombies') { if (m.k === C.myId && m.v !== C.myId) { stat('k'); if (m.hs) stat('hs'); if (C.ms) { C.ms.k++; if (m.hs) C.ms.hk++; if (isW(m.w)) C.ms.byW[m.w] = (C.ms.byW[m.w] || 0) + 1; } } if (m.v === C.myId) { stat('d'); if (C.ms) C.ms.d++; } }
-      if (m.v === C.myId) { play('death'); me.alive = false; C.deadAt = now; C.killer = m.k; C.killW = isW(m.w) ? m.w : null; C.killHS = !!m.hs; G.scope = 0; G.reloadEnd = 0; G.reload = null; C.spec = null; C.buyOpen = false; renderBuy(); }
+      if (m.v === C.myId) { play('death'); me.alive = false; C.deadAt = now; C.killer = m.k; C.killW = isW(m.w) ? m.w : null; C.killHS = !!m.hs; C.killHp = finN(m.kh) ? clamp(m.kh | 0, 0, 999) : null; G.scope = 0; G.reloadEnd = 0; G.reload = null; C.spec = null; C.buyOpen = false; renderBuy(); }
       else { const rp = R.get(m.v); if (rp) { rp.alive = false; rp.dead = true; rp.deadT = now; } }
       if (m.k === C.myId && m.v !== C.myId) { play('kill'); grantXP((m.hs ? 15 : 10) * (C.players.get(m.v)?.b ? .5 : 1)); } // XP: abate (metade contra bot)
       const info = C.players.get(m.v); if (info) info.al = 0;
@@ -35396,9 +35397,9 @@ function updateHud(dt) {
   let spec = '';
   if (!me.alive && inGame) {
     if (C.spec && R.get(C.spec)?.alive) spec = `Assistindo <b>${esc(nameOf(C.spec))}</b> · <span class="kc">${esc(kN('jump'))}</span> troca`;
-    if (C.killer && now - C.deadAt < 4) { const ki = C.players.get(C.killer); spec = `Morto por <b>${esc(nameOf(C.killer))}</b>` + (C.killW ? ` · ${esc(W[C.killW].name)}` : '') + (C.killHS ? ' · <b style="color:#ff6050">na cabeça</b>' : '') + (ki && C.killer !== C.myId ? ` · ficou com ${Math.max(0, ki.hp | 0)} de vida` : '') + (spec ? '<br>' + spec : ''); }
+    if (C.killer && now - C.deadAt < 4) { const ki = C.players.get(C.killer); spec = `Morto por <b>${esc(nameOf(C.killer))}</b>` + (C.killW ? ` · ${esc(W[C.killW].name)}` : '') + (C.killHS ? ' · <b style="color:#ff6050">na cabeça</b>' : '') + (ki && C.killer !== C.myId ? ` · ficou com ${C.killHp ?? Math.max(0, ki.hp | 0)} de vida` : '') + (spec ? '<br>' + spec : ''); }
     if (ZM) spec = (C.spec && R.get(C.spec)?.alive ? `Assistindo <b>${esc(nameOf(C.spec))}</b> · <span class="kc">${esc(kN('jump'))}</span> troca<br>` : '') + (ZC.over ? '' : 'Você volta na próxima rodada');
-    else if (st.mode === 'dm') spec += `<br>Renascendo...`;
+    else if (st.mode === 'dm') { const rs = Math.ceil(RESPAWN_DM - (now - C.deadAt)); spec += (spec ? '<br>' : '') + (rs > 0 ? `Renascendo em ${rs} s` : 'Renascendo...'); }
     else if (C.phase === 'live' || C.phase === 'end') spec += spec ? '' : 'Aguardando a próxima rodada';
   }
   if (C.protW) { if (!me.alive || !(C.protEnd > now) || locked() || now - C.protW > CTL_MAX) C.protW = 0; else C.protEnd = Math.max(C.protEnd, now + 2); } // ver CTL_MAX: o relógio da proteção só corre depois do clique
