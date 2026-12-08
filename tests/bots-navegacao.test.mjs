@@ -41,3 +41,22 @@ test('favela: bot no canto da casa (-17,6 / -15,6) acha caminho e sai em poucos 
   assert.ok(r.andou > 8, 'o bot sai do canto ' + JSON.stringify(r));
   assert.deepEqual(J.erros, []);
 });
+
+// Onda 6: o bot que chegava onde viu o inimigo por último ficava ali (refazendo o caminho para o mesmo ponto) até os 8 s do
+// avistamento passarem, pulando no lugar a cada segundo (a checagem de "preso" achava que ele estava travado).
+test('bot que chega onde viu o inimigo por último segue andando (não fica pulando no lugar)', { timeout: 300000 }, async () => {
+  const r = await noJogo(J.page, T => {
+    T.buildMap('favela');
+    const p = [...T.S.players.values()].find(q => q.isBot), b = p.bot, h = T.S.players.get('h'); h.pos = [25, -40, 18]; T.me.pos.set(25, -40, 18); T.me.suicided = true; h.prot = 1e12; h.alive = false; h.respawnAt = 1e12;
+    const n0 = T.NAV.nodes[T.nearestNode(5, 5)]; // um ponto livre da grade dos bots
+    p.alive = true; b.body.pos.set(n0.x, 0, n0.z); b.body.vel.set(0, 0, 0); b.path = []; b.repathAt = 0; b.target = null;
+    b.lastSeen = [n0.x + .3, n0.z + .2]; b.lastSeenT = T.NOW; T.S.phaseEnd = T.NOW + 600; // já está no ponto do avistamento, que vale por mais 8 s
+    const L = []; let pulos = 0, ar = false;
+    for (let i = 0; i < 24; i++) { T.sim(.25); const y = b.body.pos.y; if (y > .3 && !ar) pulos++; ar = y > .3; L.push([b.body.pos.x, b.body.pos.z]); }
+    const fim = L[L.length - 1];
+    return { andou: Math.hypot(fim[0] - n0.x, fim[1] - n0.z), pulos };
+  });
+  assert.ok(r.andou > 4, 'o bot sai do ponto ' + JSON.stringify(r));
+  assert.equal(r.pulos, 0, 'sem pular no lugar ' + JSON.stringify(r));
+  assert.deepEqual(J.erros, []);
+});

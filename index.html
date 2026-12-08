@@ -26405,7 +26405,7 @@ function srvStartMatch() {
   if (S.st.mode === 'zombies') { S.st.bots = 0; syncBots(); for (const c of NET.conns.values()) if (c.pid) c.carga = performance.now(); zStartGame(); return; } // QA onda 4: no recomeço todos remontam o mapa (zreset) e avisam com o 'carregou'
   Z.on = false;
   syncBots();
-  S.round = 0; S.winner = null; S.left = new Map(); /* partida nova: quem voltar não traz os pontos da anterior */ S.tdmLeft = { t: 0, ct: 0 }; S.pre = 0; S.half = false; S.ot = 0; S.touts = {}; S.pauseNext = 0; S.hist = []; S.score = { t: 0, ct: 0 }; S.loss = { t: 0, ct: 0 }; S.bomb = null;
+  S.round = 0; S.winner = null; S.morteSubita = 0; S.left = new Map(); /* partida nova: quem voltar não traz os pontos da anterior */ S.tdmLeft = { t: 0, ct: 0 }; S.pre = 0; S.half = false; S.ot = 0; S.touts = {}; S.pauseNext = 0; S.hist = []; S.score = { t: 0, ct: 0 }; S.loss = { t: 0, ct: 0 }; S.bomb = null;
   if (teamMode()) for (const p of [...S.players.values()].sort((a, b) => a.isBot - b.isBot)) setTeam(p, p.team === 't' || p.team === 'ct' ? p.team : teamPick()); // mantém os times do lobby
   else for (const p of S.players.values()) if (p.team) { p.team = undefined; p.color = COLORS[S.colorI++ % COLORS.length]; }
   for (const p of S.players.values()) p.gg = 0;
@@ -26722,6 +26722,12 @@ function srvTick(dt) {
         lead = null; }
       if (dmv() === 2) { lead = null; for (const p of S.players.values()) if (!lead || (p.gg | 0) > (lead.gg | 0)) lead = p; if (lead && (lead.gg | 0) < GG.length && now < S.phaseEnd) lead = null; }
       if (dmv() === 4) { lead = null; S.phaseEnd = now + 600; } // treino não acaba
+      // onda 6: o tempo acabou empatado (dois no topo, ou os times iguais): antes o primeiro da lista ganhava (no Mata-mata/Corrida) ou o
+      // relógio ficava parado em 0:00 sem explicação (Times); agora é morte súbita, com aviso, e o próximo abate (ou nível) decide
+      if (now >= S.phaseEnd && dmv() !== 4) {
+        const val = p => dmv() === 2 ? p.gg | 0 : p.kills, emp = isTDM() ? S.phase === 'live' && S.score.t === S.score.ct : !!lead && [...S.players.values()].some(q => q !== lead && val(q) === val(lead));
+        if (emp) { lead = null; if (!S.morteSubita) { S.morteSubita = 1; broadcast({ t: 'msg', txt: 'MORTE SÚBITA', sub: dmv() === 2 ? 'Empate no tempo · o próximo nível decide' : 'Empate no tempo · o próximo abate decide', dur: 4 }); } }
+      }
       if (lead && (dmv() === 2 || lead.kills >= st.frags || now >= S.phaseEnd)) { S.phase = 'over'; S.phaseEnd = now + 10; S.winner = lead.id; srvState(); broadcast({ t: 'mend', w: lead.id }); broadcast({ t: 'msg', txt: lead.name + ' VENCEU!', sub: (dmv() === 2 ? ((lead.gg | 0) >= GG.length ? 'Completou a corrida armada' : `Acabou o tempo · mais longe na corrida (nível ${Math.min(GG.length, (lead.gg | 0) + 1)}/${GG.length})`) : `${lead.kills} abates`) + (S.fromLobby ? ' — volta ao lobby em 10s' : ' — nova partida em 10s'), dur: 9, snd: 'win' }); srvState(); }
     } else if (S.phase === 'over' && now >= S.phaseEnd) srvAfterMatch();
   } else {
@@ -26747,6 +26753,13 @@ function srvTick(dt) {
 
 // ---------- bots ----------
 function botWeapon(p) { return p.inv.primary || p.inv.secondary || 'knife'; }
+// onda 6: o bot que chegou onde viu o inimigo por último ficava ali até os 8 s passarem: o caminho acabava, refazia para o mesmo
+// ponto a cada quadro e a checagem de "preso" o fazia pular no lugar. Chegou (1,5 m): esse avistamento não serve mais de destino
+function botNoUltimo(b, pos) {
+  if (b.lsOk === b.lastSeenT) return true;
+  if (Math.hypot(pos.x - b.lastSeen[0], pos.z - b.lastSeen[1]) > 1.5) return false;
+  b.lsOk = b.lastSeenT; return true;
+}
 function botThink(p, dt) {
   if (!p.alive) return;
   const b = p.bot, body = b.body, pos = body.pos, D = BOT_DIFF[S.st.diff | 0] || BOT_DIFF[1];
@@ -26784,7 +26797,7 @@ function botThink(p, dt) {
     if (b.alertYaw != null) { b.yaw += clamp(angDiff(b.yaw, b.alertYaw), -6 * dt, 6 * dt); if (Math.abs(angDiff(b.yaw, b.alertYaw)) < .1) b.alertYaw = null; }
     if (now >= b.repathAt || !b.path.length) {
       let goal = null;
-      if (b.lastSeen && now - b.lastSeenT < 8) goal = b.lastSeen;
+      if (b.lastSeen && now - b.lastSeenT < 8 && !botNoUltimo(b, pos)) goal = b.lastSeen;
       else if (isR() && S.bomb && S.phase === 'live') goal = botObj(p);
       else { const en = [...S.players.values()].filter(q => q !== p && q.alive); if (en.length && Math.random() < .8) { const e = en[Math.floor(Math.random() * en.length)]; goal = [e.pos[0] + rand(-6, 6), e.pos[2] + rand(-6, 6)]; } else if (NAV?.nodes.length) { const nd = NAV.nodes[Math.floor(Math.random() * NAV.nodes.length)]; goal = [nd.x, nd.z]; } }
       if (goal) b.path = navPath(pos.x, pos.z, goal[0], goal[1]);
@@ -26802,7 +26815,7 @@ function botThink(p, dt) {
   const spd = RUN * (w.speed || 1) * (tgt && wid !== 'knife' ? .55 : .9);
   const k = Math.min(1, dt * 10); body.vel.x += (wish.x * spd - body.vel.x) * k; body.vel.z += (wish.z * spd - body.vel.z) * k;
   b.stuckT += dt;
-  if (b.stuckT > 1) { if (!tgt && !frozen && pos.distanceTo(b.lastPos) < .5) { if (body.onGround) body.vel.y = JUMP_V; b.repathAt = 0; b.path = []; } b.lastPos.copy(pos); b.stuckT = 0; }
+  if (b.stuckT > 1) { if (!tgt && !frozen && wish.lengthSq() > .01 && pos.distanceTo(b.lastPos) < .5) { if (body.onGround) body.vel.y = JUMP_V; b.repathAt = 0; b.path = []; } b.lastPos.copy(pos); b.stuckT = 0; } // onda 6: só pula se está tentando andar (parado de propósito, esperando o time, não fica pulando no lugar)
   moveBody(body, dt);
   if (pos.y < -25) { srvKill(p, null, 'world', false); return; }
   p.pos = [pos.x, pos.y, pos.z]; p.yaw = b.yaw; p.pitch = b.pitch; p.w = wid;
@@ -36059,8 +36072,10 @@ function ctlAcoes() {
   });
   // esperando a tecla: pega antes de tudo (o menu e o jogo não veem); Esc cancela
   addEventListener('keydown', e => { if (!BIND.cap) return; e.preventDefault(); e.stopImmediatePropagation(); /* imediata: o Esc do menu (mesmo alvo) não volta de aba */ if (e.repeat) return; if (e.code === 'Escape') { BIND.cap = null; ctlUI(); return; } ctlCapturou(bindNorm(e.code)); }, true);
-  addEventListener('mousedown', e => { if (!BIND.cap || e.target.closest?.('[data-ctlm]')) return; e.preventDefault(); e.stopPropagation(); BIND.capM = performance.now(); ctlCapturou('Mouse' + e.button); }, true);
-  addEventListener('click', e => { if (performance.now() - (BIND.capM || 0) < 400 && !e.target.closest?.('[data-ctlm]')) { e.preventDefault(); e.stopPropagation(); } }, true); /* o clique que virou tecla não aperta botão nenhum */
+  // onda 6: o clique engolido é só o do mesmo aperto que virou tecla. Antes era qualquer clique nos 400 ms seguintes: depois de marcar um
+  // botão do mouse, o clique rápido em outra casa (Cancelar e logo outra tecla) sumia e a casa não entrava em captura
+  addEventListener('mousedown', e => { if (!BIND.cap || e.target.closest?.('[data-ctlm]')) { BIND.capM = 0; return; } e.preventDefault(); e.stopPropagation(); BIND.capM = performance.now(); BIND.capB = e.button; ctlCapturou('Mouse' + e.button); }, true);
+  addEventListener('click', e => { if (BIND.capM && e.button === BIND.capB && performance.now() - BIND.capM < 1500 && !e.target.closest?.('[data-ctlm]')) { BIND.capM = 0; e.preventDefault(); e.stopPropagation(); } }, true); /* o clique que virou tecla não aperta botão nenhum */
   addEventListener('contextmenu', e => { if (BIND.cap || performance.now() - (BIND.capM || 0) < 600) e.preventDefault(); }, true);
   addEventListener('wheel', e => { if (!BIND.cap || !e.deltaY) return; e.preventDefault(); ctlCapturou(e.deltaY > 0 ? 'WheelDown' : 'WheelUp'); }, { capture: true, passive: false });
 }
