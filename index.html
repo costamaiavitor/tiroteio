@@ -1829,6 +1829,9 @@ const H_STAND = 1.8, H_CROUCH = 1.25, EYE_STAND = 1.62, EYE_CROUCH = 1.08, STEP 
 // para ele essas caixas são paredes até o céu (zHigh). Como em todo o mapa o chão é y = 0, a altura absoluta basta.
 const ZVAULT = JUMP_V * JUMP_V / (2 * GRAV), ZTOP = ZVAULT;
 const zHigh = b => b.maxY > ZTOP || (b.ns && b.minY < .1); // ns + chão = água (o 'inv' da janela começa no peitoril)
+// 12/2026: a água tem 1,2 m e o pulo chega a ~1,21 m (de uma caixa baixa ao lado, bem mais): o jogador pulava e ficava de pé em cima
+// dela, onde o zumbi não chega. Para o jogador num mapa de zumbi, 'inv' do chão (água, grades) é parede até o céu e não tem chão em cima.
+const zAgua = b => b.ns && b.minY < .1 && b.maxY > .1;
 const COLORS = ['#e74c3c', '#3498db', '#2ecc71', '#f1c40f', '#9b59b6', '#e67e22', '#1abc9c', '#ff6fb5'];
 const BOT_NAMES = ['Zé', 'Tião', 'Juca', 'Neide', 'Chico', 'Rosa', 'Biel', 'Cida'];
 
@@ -18247,8 +18250,8 @@ function moveBody(o, dt) {
     for (let k = 0, i = -1; ;) {
       if (lin) { if (++i >= N) break; } else { if (k >= n) break; i = L[k++]; }
       const b = COL[i];
-      const hi = pc && zHigh(b);
-      if (hi ? !(p.x + PR > b.minX && p.x - PR < b.maxX && p.z + PR > b.minZ && p.z - PR < b.maxZ && p.y + o.h > b.minY && p.y < b.maxY - 1e-3) : !overlapBox(p.x, p.y, p.z, o.h, b)) continue;
+      const hi = pc && zHigh(b), ceu = hi && zAgua(b); // água (e 'inv' do chão): parede até o céu, nem por cima (12/2026)
+      if (hi ? !(p.x + PR > b.minX && p.x - PR < b.maxX && p.z + PR > b.minZ && p.z - PR < b.maxZ && p.y + o.h > b.minY && (ceu || p.y < b.maxY - 1e-3)) : !overlapBox(p.x, p.y, p.z, o.h, b)) continue;
       const sh = b.maxY - p.y;
       if (!hi && wasGround && sh > 0 && sh <= STEP && !blockedAt(p.x, b.maxY + .001, p.z, o.h)) { o.stepUp += sh; p.y = b.maxY + .001; continue; }
       if (ax === 'x') p.x = d > 0 ? b.minX - PR - 1e-4 : b.maxX + PR + 1e-4; else p.z = d > 0 ? b.minZ - PR - 1e-4 : b.maxZ + PR + 1e-4;
@@ -18260,13 +18263,13 @@ function moveBody(o, dt) {
   const lin = !(p.x - PR > rx0 && p.x + PR < rx1 && p.z - PR > rz0 && p.z + PR < rz1);
   for (let k = 0, m = lin ? N : n; k < m; k++) {
     const b = COL[lin ? k : L[k]];
-    if (!overlapBox(p.x, p.y, p.z, o.h, b)) continue;
+    if (!overlapBox(p.x, p.y, p.z, o.h, b) || (pc && zAgua(b))) continue; // ninguém fica de pé na água
     if (v.y <= 0) { p.y = b.maxY; o.onGround = true; } else p.y = b.minY - o.h;
     v.y = 0;
   }
   if (!o.onGround && wasGround && v.y <= 0) { // gruda no chão ao descer degraus
     let best = -Infinity;
-    for (let k = 0, m = lin ? N : n; k < m; k++) { const b = COL[lin ? k : L[k]]; if (p.x + PR > b.minX && p.x - PR < b.maxX && p.z + PR > b.minZ && p.z - PR < b.maxZ && b.maxY <= p.y + 1e-3 && b.maxY >= p.y - STEP - .05) best = Math.max(best, b.maxY); }
+    for (let k = 0, m = lin ? N : n; k < m; k++) { const b = COL[lin ? k : L[k]]; if (p.x + PR > b.minX && p.x - PR < b.maxX && p.z + PR > b.minZ && p.z - PR < b.maxZ && b.maxY <= p.y + 1e-3 && b.maxY >= p.y - STEP - .05 && !(pc && zAgua(b))) best = Math.max(best, b.maxY); }
     if (best > -Infinity) { p.y = best; o.onGround = true; v.y = 0; }
   }
 }
