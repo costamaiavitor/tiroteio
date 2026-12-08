@@ -21738,7 +21738,7 @@ function vxBracos(root, P, W2, X) { // troca a malha dos braços (com esqueleto)
     o.parent.add(vm); vm.position.copy(o.position); vm.quaternion.copy(o.quaternion); vm.scale.copy(o.scale); vm.updateMatrixWorld(true);
     vm.bind(o.skeleton, o.bindMatrix.clone().multiply(new THREE.Matrix4().makeScale(c.h, c.h, c.h))); o.visible = false; // posição em unidades de voxel: o passo entra na matriz de amarração
     vm.boundingSphere = c.geo.boundingSphere.clone().applyMatrix4(vm.bindMatrix); if (c.geo.boundingBox) vm.boundingBox = c.geo.boundingBox.clone().applyMatrix4(vm.bindMatrix); /* mem2: na pose de amarração (só ordena o desenho; a conta pelos vértices com os ossos lia 1,5 milhão de vértices e eles não ficam mais na CPU) */
-    avbPoe(vm, nome, o, c); /* avb: os braços do boneco (mesmo esqueleto) entram no lugar quando ficarem prontos */
+    avbPoe(vm, nome, o, c, X?.pose ? avbPose(o, X.pose) : null); /* avb: os braços do boneco (mesmo esqueleto) entram no lugar quando ficarem prontos */
   });
 }
 // ===== avb: braços da primeira pessoa iguais aos do boneco (aba Personagem) =====
@@ -21759,8 +21759,16 @@ function avbWorker() { /* Worker próprio (o dos bonecos fica livre para os bots
     AVB.w = w; } catch (e) { AVB.w = false; }
   return AVB.w;
 }
-function avbPoe(vm, nome, o, c) {
-  Object.assign(vm.userData, { avb0: vm.geometry, avbNome: nome, avbH: c.h, avbOssos: () => ({ bones: o.skeleton.bones.map(b => ({ n: b.name, p: o.skeleton.bones.indexOf(b.parent), inv: Array.from(o.skeleton.boneInverses[o.skeleton.bones.indexOf(b)].elements) })), bm: Array.from(o.bindMatrix.elements) }) });
+// fc3: pose da mão fechada (faca: primeiro quadro do idle) para o gerador sombrear a mão como ela aparece (dedos dobrados uns contra os
+// outros e contra a palma): por osso, a matriz que leva a posição da geometria na amarração à posição na pose (espaço da malha). Tirada
+// na montagem (sempre o mesmo quadro: o cache do arquivo não depende de quando a faca foi para a mão)
+function avbPose(o, poe) {
+  const volta = poe(); o.updateMatrixWorld(true); const Mi = o.matrixWorld.clone().invert(), M = new THREE.Matrix4(), sk = o.skeleton;
+  const r = sk.bones.map((b, i) => Array.from(M.copy(Mi).multiply(b.matrixWorld).multiply(sk.boneInverses[i]).multiply(o.bindMatrix).elements));
+  volta(); return r;
+}
+function avbPoe(vm, nome, o, c, pose = null) {
+  Object.assign(vm.userData, { avb0: vm.geometry, avbNome: nome, avbH: c.h, avbOssos: () => ({ bones: o.skeleton.bones.map(b => ({ n: b.name, p: o.skeleton.bones.indexOf(b.parent), inv: Array.from(o.skeleton.boneInverses[o.skeleton.bones.indexOf(b)].elements) })), bm: Array.from(o.bindMatrix.elements), pose }) });
   if (AVB.vivos.length > 64) AVB.vivos = AVB.vivos.filter(r => r.deref()?.parent); AVB.vivos.push(new WeakRef(vm)); avbAplica(vm);
 }
 function avbAplica(vm) {
@@ -21770,7 +21778,7 @@ function avbAplica(vm) {
   if (cod && avbOn() && e === undefined && !VX2.aq) avbPede(ch, cod, u.avbNome, u.avbOssos()); /* no aquecimento do mapa (faca montada no ócio) não pede: pede quando a arma for para a mão */
 }
 // cache no IndexedDB (arquivo 'VXB3' pronto, por código do boneco + arquivo + versão do gerador): a volta à partida não refaz a conta
-const AVB_VER = 'b3', AVB_IDB = { db: null, max: 8 };
+const AVB_VER = 'b4', AVB_IDB = { db: null, max: 8 };
 function avbIdb() { if (AVB_IDB.db === null) AVB_IDB.db = new Promise(ok => { try { const q = indexedDB.open('dangun-bracos', 1); q.onupgradeneeded = () => q.result.createObjectStore('b'); q.onsuccess = () => ok(q.result); q.onerror = q.onblocked = () => ok(null); } catch { ok(null); } }); return AVB_IDB.db; }
 function avbIdbLe(k) { return avbIdb().then(db => db && new Promise(ok => { try { const q = db.transaction('b').objectStore('b').get(k); q.onsuccess = () => ok(q.result?.buf || null); q.onerror = () => ok(null); } catch { ok(null); } })); }
 function avbIdbPoe(k, buf) { avbIdb().then(db => { if (!db) return; try { const st = db.transaction('b', 'readwrite').objectStore('b'); st.put({ buf, t: Date.now() }, k);
@@ -23154,7 +23162,8 @@ function knBuild(kind, ud, skin) {
   // câmera do pacote → câmera do jogo
   const C = new THREE.Matrix4().lookAt(new V3(...K.eye), new V3(...K.look), new V3(0, 1, 0)).setPosition(new V3(...K.eye));
   const holder = new THREE.Group(); holder.matrixAutoUpdate = false; holder.matrix.makeScale(K.k, K.k, K.k).multiply(C.invert()); holder.add(root);
-  vxBracos(root, null, null, { nome: KN_VXB, k: K.k, f: 1.6, fora: root.getObjectByName('L_arm_02') }); // f: medido, cubo de 1,66 mm na tela como o dos braços das armas // E3: braços da faca em voxel (bloco vxb, mesmo cubo na tela que os das armas, com a luva e a manga do fuzil)
+  vxBracos(root, null, null, { nome: KN_VXB, k: K.k, f: 1.6, fora: root.getObjectByName('L_arm_02'),
+    pose: () => { mixer.clipAction(clips.idle).play(); mixer.update(0); root.updateMatrixWorld(true); return () => { mixer.stopAllAction(); root.updateMatrixWorld(true); }; } }); // f: medido, cubo de 1,66 mm na tela como o dos braços das armas // E3: braços da faca em voxel (bloco vxb, mesmo cubo na tela que os das armas, com a luva e a manga do fuzil)
   const mz = new THREE.Object3D(); root.add(mz);
   Object.assign(ud, { fps2: { holder, root, mixer, clips, act: null, cur: '', P: { hr: 1 }, mz, follow: [], ik: null, aq: new THREE.Quaternion(), ap: new V3(), knife: true, hideL: root.getObjectByName('L_arm_02') }, vm: [-.165, .145, .43], rig: 'fps2', muzzle: new V3() });
   if (wrist) ud.fps2.kf = knFollowInit(ud.fps2, wrist, node, h, kind); // a faca gira com o pacote dentro do punho (a9)

@@ -7,14 +7,15 @@
 // centro vai ao boneco pela média dos mapas dos ossos (pesos do voxel do pacote mais perto) e o campo do boneco (amostrador) diz se é
 // cheio e de que cor. Sai um 'VXB3' (a casca e as faces de cada cubo), com os pesos do pacote: monta no mesmo Worker e liga ao mesmo esqueleto.
 import * as THREE from '../../vendor/three@0.160.0/build/three.module.js';
-import { construir } from './avatar.js';
+import { construir, bracos } from './avatar.js';
 import { amostrador, corPrim, hash3, wp, v } from './nucleo.js';
 
 const V3 = THREE.Vector3;
 const KEY = (i, j, k) => ((i + 4096) * 8192 + (j + 4096)) * 8192 + (k + 4096);
 const VIZ6 = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], V6 = Int8Array.from(VIZ6.flat());
 const V26 = []; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) if (a || b || c) V26.push(a, b, c);
-export const BRACO = { pele: .86, jit: .035, banda: [4, 9], fora: [4, 9], farelo: [400, .05], miolo: [3, 2], folga: [2.5, 4], claro: .35, vinco: { dedo: .38, palma: .6, tom: [1, .86, 1, .86, .94], peso: .15 }, relevo: [.45, 1.5, 1, .35], rDedo: .011, rPol: .0145, mao: .95, rBraco: .085, rAnte: .07 }; /* pele: raio da pele do boneco / raio do braço do pacote; banda: camadas em volta do arquivo em que cada cubo leva os pesos do voxel do pacote mais perto; fora: até quantas camadas da casca do pacote a superfície do boneco vai (depois disso é vazio: o braço não incha nem se abre); farelo: pedaço solto menor que min(n, fração do maior) sai; miolo: margem para dentro do envelope do pacote que é sempre cheia (grossa, fina); folga: além do envelope do pacote (unidades finas); r*: raio máximo em volta do trecho do boneco; vinco: escurecer do cubo de um dedo encostado em outro dedo / na palma, tom de cada dedo (mínimo ao indicador, polegar) e o peso de osso que já conta como dedo; relevo: luminância relativa da cor cozida do pacote na mão [mín, máx, força na luva e roupa, força na pele] */
+export const BRACO = { pele: .86, jit: .035, banda: [4, 9], fora: [4, 9], farelo: [400, .05], miolo: [3, 2], folga: [2.5, 4], claro: .35, vinco: { dedo: .38, palma: .6, tom: [1, .86, 1, .86, .94], peso: .15 }, relevo: [.45, 1.5, 1, .35], rDedo: .011, rPol: .0145, mao: .95, rBraco: .085, rAnte: .07,
+  peleCurva: [.12, .16], pose: { ao: .62, ao0: .12, raio: 15, contato: .5, junta: .74, largura: 1.3 } }; /* pele: raio da pele do boneco / raio do braço do pacote; banda: camadas em volta do arquivo em que cada cubo leva os pesos do voxel do pacote mais perto; fora: até quantas camadas da casca do pacote a superfície do boneco vai (depois disso é vazio: o braço não incha nem se abre); farelo: pedaço solto menor que min(n, fração do maior) sai; miolo: margem para dentro do envelope do pacote que é sempre cheia (grossa, fina); folga: além do envelope do pacote (unidades finas); r*: raio máximo em volta do trecho do boneco; vinco: escurecer do cubo de um dedo encostado em outro dedo / na palma, tom de cada dedo (mínimo ao indicador, polegar) e o peso de osso que já conta como dedo; relevo: luminância relativa da cor cozida do pacote na mão [mín, máx, força na luva e roupa, força na pele]; peleCurva: joelho e inclinação da luminância (linear) da pele, o VXB_PELE do index.html (a pele dos braços pintados pelo shader; sem isso a pele daqui saía quase branca com a luz do mapa); pose (fc3, só com pack.pose: a mão fechada da faca): oclusão (escurece até ao; abaixo de ao0 nada), alcance dela (unidades finas), dedo encostado em outro dedo ou na palma na pose (contato) e a linha das juntas dos dedos e dos nós (junta) */
 
 function le(buf) { /* 'VXB2' -> grossa (unidades 2h) e fina (h) */
   const dv = new DataView(buf); if (buf.byteLength < 16 || dv.getUint32(0, true) !== 0x32425856) return null;
@@ -126,6 +127,8 @@ export function gerarBraco(cfg0, pack) {
   const envBin = (g, x, y, z) => { const E = ENV[g], dx = x - E.P0.x, dy = y - E.P0.y, dz = z - E.P0.z, t = (dx * E.y.x + dy * E.y.y + dz * E.y.z) / E.L, a = dx * E.x.x + dy * E.x.y + dz * E.x.z, c = dx * E.z.x + dy * E.z.y + dz * E.z.z;
     envT = t; const it = Math.max(0, Math.min(NT - 1, Math.floor((t + .4) / 1.8 * NT))), ia = Math.floor((Math.atan2(c, a) / (2 * Math.PI) + .5) * NA) % NA; envR = Math.hypot(a, c); return it * NA + ia; };
   let envR = 0, envT = 0;
+  const temPose = Array.isArray(pack.pose) && pack.pose.length === nb;
+  const JS = new Array(nb).fill(null); /* falange do pacote: [junta de cima, junta de baixo, a de baixo é junta (não a ponta)] (fc3: linha das juntas) */
   const DEDO = new Int8Array(nb).fill(-1); /* vinco: palma 0, dedos 1-4 (do mínimo ao indicador), polegar 5; -1 fora da mão */
   const H0 = {}, MB = new Array(nb).fill(null), CK = new Array(nb).fill(null), info = { lados: {} }; /* CK: onde o ponto levado pode cair (falange: perto do trecho do dedo do boneco; mão: fora dos dedos dobrados do boneco) */
   for (const s in L) {
@@ -176,7 +179,7 @@ export function gerarBraco(cfg0, pack) {
         const p = new V3(F.I[t] + .5, F.J[t] + .5, F.K[t] + .5), d = J[q2 + 1].clone().sub(J[q2]), e = Math.max(0, Math.min(1, p.clone().sub(J[q2]).dot(d) / d.lengthSq())); if (e < .2 || e > .8) continue; rp += p.distanceTo(J[q2].clone().addScaledVector(d, e)); np++; }
       const ra = raio(JA[0], JA[2], .5, pele), rr = np > 20 && ra ? Math.min(radH * 1.8, Math.max(radH * .5, ra / (BRACO.mao * rp / np))) : radH;
       for (let q = 0; q < 3; q++) { const Fp = quadro(J[q], J[q + 1], FhP[0]), Fa = quadro(JA[q], JA[q + 1], FhA[0], esp); seg.push(mapa(J[q], J[q + 1], Fp, JA[q], JA[q + 1], Fa, rr)); }
-      c.forEach((b, q) => { GR[b] = envNovo(J[q], J[q + 1], FhP[0]); MB[b] = seg[q]; CK[b] = { t: 1, a: JA[q], b: JA[q + 1], r: (poli.length === 3 ? BRACO.rPol : BRACO.rDedo) + infL }; }); };
+      c.forEach((b, q) => { JS[b] = [J[q], J[q + 1], q < 2]; GR[b] = envNovo(J[q], J[q + 1], FhP[0]); MB[b] = seg[q]; CK[b] = { t: 1, a: JA[q], b: JA[q + 1], r: (poli.length === 3 ? BRACO.rPol : BRACO.rDedo) + infL }; }); };
     X.dedos.forEach((c, n) => falange(c, dedA[n]));
     if (X.pol) falange(X.pol, polA);
     for (const b of X.sub) if (!fal.has(b)) DEDO[b] = 0; X.dedos.forEach((c, n) => { for (const b of c) DEDO[b] = n + 1; }); if (X.pol) for (const b of X.pol) DEDO[b] = 5;
@@ -276,7 +279,7 @@ export function gerarBraco(cfg0, pack) {
         let l = mao > .5 ? 0 : -1, mw = V.peso; for (let d = 1; d < 6; d++) if (ac[d] >= mw) { mw = ac[d]; l = d; } return l; }; /* dedo com peso >= V.peso (o nó do dedo, que o pacote pesa mais na palma, entra no dedo) */
       for (const h of saida) LB[h] = lab(SRC[h]);
       saida.forEach((h0, n) => { const d = LB[h0]; if (d < 0) return; const i = KI(h0), j = KJ(h0), k = KK(h0); let m = d > 0 ? V.tom[d - 1] : 1;
-        for (let q = 0; q < 78; q += 3) { const g = acha(i + V26[q], j + V26[q + 1], k + V26[q + 2]); if (g < 0 || !FO[g]) continue; const f = LB[g]; if (f >= 0 && f !== d && (d > 0 || f > 0)) m = Math.min(m, d > 0 && f > 0 ? V.dedo : V.palma); }
+        if (!temPose) for (let q = 0; q < 78; q += 3) { const g = acha(i + V26[q], j + V26[q + 1], k + V26[q + 2]); if (g < 0 || !FO[g]) continue; const f = LB[g]; if (f >= 0 && f !== d && (d > 0 || f > 0)) m = Math.min(m, d > 0 && f > 0 ? V.dedo : V.palma); } /* fc3: com a pose, o contato é o da mão fechada (sombraPose); o daqui (mão aberta) riscava o dorso da mão */
         vc[n] = m; }); }
     for (const h0 of saida) { const i = KI(h0), j = KJ(h0), k = KK(h0); let mk = 0;
       for (let q = 0, f = 0; q < 18; q += 3, f++) { const g = cel(i + V6[q], j + V6[q + 1], k + V6[q + 2], SRC[h0], DD[h0] + 1); if (!cheio(g) || !quer(SRC[g])) mk |= 1 << f; } res.push(i, j, k, SRC[h0] * 64 + mk); }
@@ -285,18 +288,72 @@ export function gerarBraco(cfg0, pack) {
   info.tPrep = Math.round((typeof performance !== 'undefined' ? performance : Date).now() - t0);
   const Vc = grade(2, BRACO.banda[0], BRACO.fora[0], src => pmao(src) <= .5), Vf = grade(1, BRACO.banda[1], BRACO.fora[1], src => pmao(src) > .5);
   info.tGrade = Math.round((typeof performance !== 'undefined' ? performance : Date).now() - t0);
+  // ---- fc3: sombra da mão na pose em que ela aparece (pack.pose: a mão fechada da faca). Na amarração a mão do pacote é aberta: o vinco
+  // acima só via os dedos que já se tocam abertos, e a mão fechada no cabo ficava um bloco liso da cor da pele. Cada cubo vai à pose pelos
+  // mesmos pesos (como no jogo) e, lá: oclusão (raios na meia esfera da normal numa grade das células ocupadas: o vão entre os dedos dobrados,
+  // a dobra entre os dedos e a palma, o polegar sobre o indicador), contato (cubo de um dedo a até 2 células de outro dedo ou da palma: a linha
+  // que separa os dedos) e, na amarração, a junta (perto do plano de cada junta de cada dedo: as falanges e a linha dos nós). Só a cor muda: a casca, as faces e a contagem de cubos são as mesmas
+  const sombraPose = (Vc, Vf) => {
+    const P0 = BRACO.pose, SM = new Float64Array(nb * 16); for (let b = 0; b < nb; b++) { const m = pack.pose[b]; if (!m || m.length !== 16) return null; SM.set(m, b * 16); }
+    const lado0 = L.R || L[Object.keys(L)[0]], e = lado0.H * 16, det = SM[e] * (SM[e + 5] * SM[e + 10] - SM[e + 9] * SM[e + 6]) - SM[e + 4] * (SM[e + 1] * SM[e + 10] - SM[e + 9] * SM[e + 2]) + SM[e + 8] * (SM[e + 1] * SM[e + 6] - SM[e + 5] * SM[e + 2]);
+    const kz = 1 / (hf * Math.cbrt(Math.abs(det))); if (!isFinite(kz) || kz <= 0) return null; /* a pose sai em unidades finas (o espaço da malha pode ter outra escala) */
+    const posa = (x, y, z, src, o, n, nx, ny, nz) => { const gx = x * hf, gy = y * hf, gz = z * hf; let a = 0, b = 0, c = 0, d = 0, f = 0, g = 0;
+      for (let q = 0; q < 4; q++) { const w = SBW[src * 4 + q]; if (!(w > 0)) continue; const m = SBI[src * 4 + q] * 16;
+        a += w * (SM[m] * gx + SM[m + 4] * gy + SM[m + 8] * gz + SM[m + 12]); b += w * (SM[m + 1] * gx + SM[m + 5] * gy + SM[m + 9] * gz + SM[m + 13]); c += w * (SM[m + 2] * gx + SM[m + 6] * gy + SM[m + 10] * gz + SM[m + 14]);
+        if (n) { d += w * (SM[m] * nx + SM[m + 4] * ny + SM[m + 8] * nz); f += w * (SM[m + 1] * nx + SM[m + 5] * ny + SM[m + 9] * nz); g += w * (SM[m + 2] * nx + SM[m + 6] * ny + SM[m + 10] * nz); } }
+      o[0] = a * kz; o[1] = b * kz; o[2] = c * kz; if (n) { const l = Math.hypot(d, f, g) || 1; n[0] = d / l; n[1] = f / l; n[2] = g / l; } };
+    const nf = Vf.length / 4, QP = new Float32Array(nf * 3), QN = new Float32Array(nf * 3), LBf = new Int8Array(nf), o3 = [0, 0, 0], n3 = [0, 0, 0];
+    const labD = src => { const ac = [0, 0, 0, 0, 0, 0]; let mao = 0; for (let q = 0; q < 4; q++) { const d = DEDO[SBI[src * 4 + q]], w = SBW[src * 4 + q]; if (d >= 0) { mao += w; ac[d] += w; } }
+      let l = mao > .5 ? 0 : -1, mw = BRACO.vinco.peso; for (let d = 1; d < 6; d++) if (ac[d] >= mw) { mw = ac[d]; l = d; } return l; };
+    const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+    for (let t = 0; t < nf; t++) { const x = t * 4, src = Math.floor(Vf[x + 3] / 64), mk = Vf[x + 3] % 64; let nx = 0, ny = 0, nz = 0; for (let f = 0; f < 6; f++) if (mk >> f & 1) { nx += VIZ6[f][0]; ny += VIZ6[f][1]; nz += VIZ6[f][2]; }
+      posa(Vf[x] + .5, Vf[x + 1] + .5, Vf[x + 2] + .5, src, o3, n3, nx, ny, nz); if (!(nx || ny || nz)) n3[0] = n3[1] = n3[2] = 0;
+      for (let c = 0; c < 3; c++) { QP[t * 3 + c] = o3[c]; QN[t * 3 + c] = n3[c]; if (o3[c] < lo[c]) lo[c] = o3[c]; if (o3[c] > hi[c]) hi[c] = o3[c]; } LBf[t] = labD(src); }
+    const MG = P0.raio + 4, X0 = Math.floor(lo[0]) - MG, Y0 = Math.floor(lo[1]) - MG, Z0 = Math.floor(lo[2]) - MG, NX = Math.ceil(hi[0]) + MG - X0, NY = Math.ceil(hi[1]) + MG - Y0, NZ = Math.ceil(hi[2]) + MG - Z0;
+    if (!(NX > 0 && NY > 0 && NZ > 0) || NX * NY * NZ > 6e7) return null;
+    const G = new Uint8Array(NX * NY * NZ), cela = (x, y, z) => { const a = Math.floor(x) - X0, b = Math.floor(y) - Y0, c = Math.floor(z) - Z0; return a < 0 || b < 0 || c < 0 || a >= NX || b >= NY || c >= NZ ? -1 : (a * NY + b) * NZ + c; };
+    const marca = (x, y, z, v) => { for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) for (let c = 0; c < 2; c++) { const h = cela(x - .5 + a, y - .5 + b, z - .5 + c); if (h >= 0 && (v > 1 || !G[h])) G[h] = v; } }; /* 1 = braço (grossa); mão: 3 + rótulo (o do vinco: -1 fora da mão, 0 palma, 1-5 dedos) */
+    for (let x = 0; x < Vc.length; x += 4) { const src = Math.floor(Vc[x + 3] / 64); for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) for (let c = 0; c < 2; c++) { posa(Vc[x] * 2 + a + .5, Vc[x + 1] * 2 + b + .5, Vc[x + 2] * 2 + c + .5, src, o3); marca(o3[0], o3[1], o3[2], 1); } }
+    for (let t = 0; t < nf; t++) marca(QP[t * 3], QP[t * 3 + 1], QP[t * 3 + 2], LBf[t] + 3);
+    // direções (espiral na esfera) e passos dos raios
+    const ND = 32, DIR = new Float32Array(ND * 3); for (let q = 0; q < ND; q++) { const y = 1 - 2 * (q + .5) / ND, r = Math.sqrt(1 - y * y), th = q * 2.399963; DIR[q * 3] = Math.cos(th) * r; DIR[q * 3 + 1] = y; DIR[q * 3 + 2] = Math.sin(th) * r; }
+    const PAS = []; for (let t = 2; t <= P0.raio; t *= 1.45) PAS.push(t);
+    const OFS = []; for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) for (let c = -2; c <= 2; c++) { const d2 = a * a + b * b + c * c; if (d2 && d2 <= 4) OFS.push((a * NY + b) * NZ + c); }
+    // junta: na amarração, o cubo da falange a até BRACO.pose.largura (unidades finas) do plano de uma junta (perpendicular ao osso): a linha
+    // dos nós (a junta de cima da primeira falange) e as das outras juntas, uma por junta
+    const osso = src => { let bw = -1, b = 0; for (let q = 0; q < 4; q++) if (SBW[src * 4 + q] > bw) { bw = SBW[src * 4 + q]; b = SBI[src * 4 + q]; } return b; };
+    const naJunta = (b, x, y, z) => { const j = JS[b]; if (!j) return false; const [a, c, fim] = j, dx = c.x - a.x, dy = c.y - a.y, dz = c.z - a.z, l = Math.hypot(dx, dy, dz) || 1, e = ((x - a.x) * dx + (y - a.y) * dy + (z - a.z) * dz) / l;
+      return Math.abs(e) < P0.largura || fim && Math.abs(l - e) < P0.largura; };
+    const so = new Float32Array(nf), HI = new Uint32Array(10); let aoS = 0, nC = 0, nJ = 0;
+    for (let t = 0; t < nf; t++) {
+      let m = 1; const px = QP[t * 3], py = QP[t * 3 + 1], pz = QP[t * 3 + 2], nx = QN[t * 3], ny = QN[t * 3 + 1], nz = QN[t * 3 + 2];
+      if (nx || ny || nz) { let oc = 0, wt = 0; const sx = px + nx * 1.5, sy = py + ny * 1.5, sz = pz + nz * 1.5;
+        for (let q = 0; q < ND; q++) { const dx = DIR[q * 3], dy = DIR[q * 3 + 1], dz = DIR[q * 3 + 2], cs = dx * nx + dy * ny + dz * nz; if (cs < .15) continue; wt += cs;
+          for (const s2 of PAS) { const h = cela(sx + dx * s2, sy + dy * s2, sz + dz * s2); if (h >= 0 && G[h]) { oc += cs * (1 - .5 * s2 / P0.raio); break; } } }
+        const ao = wt ? oc / wt : 0; aoS += ao; HI[Math.min(9, Math.floor(ao * 10))]++; m *= 1 - P0.ao * Math.max(0, (ao - P0.ao0) / (1 - P0.ao0)); } /* ao0: o que a superfície lisa já dá (raios rasantes na grade) não escurece */
+      const d = LBf[t]; if (d >= 0) { const h = cela(px, py, pz); if (h >= 0) for (const o of OFS) { const f = G[h + o] - 3; if (f >= 0 && f !== d && (d > 0 || f > 0)) { m *= P0.contato; nC++; break; } } }
+      const x = t * 4; if (naJunta(osso(Math.floor(Vf[x + 3] / 64)), Vf[x] + .5, Vf[x + 1] + .5, Vf[x + 2] + .5)) { m *= P0.junta; nJ++; }
+      so[t] = m; }
+    info.pose = { ao: +(aoS / Math.max(1, nf)).toFixed(3), hist: Array.from(HI), contato: nC, junta: nJ, grade: [NX, NY, NZ] };
+    return so;
+  };
+  const SO = temPose ? sombraPose(Vc, Vf) : null; if (SO) Vf.so = SO;
+  info.tPose = Math.round((typeof performance !== 'undefined' ? performance : Date).now() - t0);
   // ---- cor (sRGB 0..255, chuvisco do voxel fino) e pesos
   const lin = x => Math.pow(x, 2.2), srgb = x => Math.pow(x, 1 / 2.2);
   // relevo do pacote na mão: a cor cozida do arquivo (costuras e dobras da luva do pacote, que marcam os dedos) multiplica a do boneco
   // pela luminância relativa (a média da mão = 1); na pele à mostra entra fraco (as costuras são da luva)
+  // pele: a curva do VXB_PELE (index.html) pela cor da pele do boneco (um fator só: o chuvisco e o relevo continuam), como nos braços
+  // pintados pelo shader; antes a pele daqui ficava sem ela e saía quase branca (a faca, num braço de frente para a luz, mais)
+  const fPele = (() => { const h = /^#?([0-9a-f]{6})$/i.exec(String(bracos(cfg).pele || '')); if (!h) return 1; const n = parseInt(h[1], 16), cl = [n >> 16 & 255, n >> 8 & 255, n & 255].map(y => lin(y / 255)), Lp = .2126 * cl[0] + .7152 * cl[1] + .0722 * cl[2], [kp, sp] = BRACO.peleCurva; return Lp > kp ? (kp + (Lp - kp) * sp) / Lp : 1; })();
   let luM = 0, luN = 0; for (let t = 0; t < NS; t++) if (pmao(t) > .5) { luM += SLU[t]; luN++; } luM = luN ? luM / luN : 1;
-  const fecha = (V, st) => { const r = [], vc = V.vc;
+  const fecha = (V, st) => { const r = [], vc = V.vc, so = V.so;
     for (let x = 0; x < V.length; x += 4) { const i = V[x], j = V[x + 1], k = V[x + 2], src = Math.floor(V[x + 3] / 64), mk = V[x + 3] % 64, rm = leva((i + .5) * st, (j + .5) * st, (k + .5) * st, src); amo(pa[0], pa[1], pa[2], rm * st, out);
       let c = corPrim(PA, out.O, out.PT, pa[0], pa[1], pa[2]); if (!c) { amo(pa[0], pa[1], pa[2], .06, out); c = corPrim(PA, out.O, out.PT, pa[0], pa[1], pa[2]) || [.5, .5, .5]; }
       const pele = (out.PT >= 0 ? PA[out.PT] : PA[out.O])?.tag === 'pele', jt = 1 + (hash3(i, j, k) - .5) * 2 * BRACO.jit; c = [c[0] * jt, c[1] * jt, c[2] * jt];
-      if (pele) { const l = c[0] * .3 + c[1] * .59 + c[2] * .11; if (l > .75) c = c.map(y => y * .75 / l); }
+      if (pele) { if (fPele !== 1) c = c.map(y => srgb(lin(Math.max(0, y)) * fPele)); else { const l = c[0] * .3 + c[1] * .59 + c[2] * .11; if (l > .75) c = c.map(y => y * .75 / l); } }
       else { const cl = c.map(y => lin(Math.min(1, Math.max(0, y)))), mm = .2126 * cl[0] + .7152 * cl[1] + .0722 * cl[2]; if (mm > BRACO.claro) c = cl.map(y => srgb(y * BRACO.claro / mm)); }
-      if (st === 1) { let m = vc ? vc[x / 4] : 1; if (pmao(src) > .5 && luM > 0) { const z = Math.min(BRACO.relevo[1], Math.max(BRACO.relevo[0], SLU[src] / luM)); m *= 1 + (z - 1) * (pele ? BRACO.relevo[3] : BRACO.relevo[2]); } if (m !== 1) c = c.map(y => y * m); }
+      if (st === 1) { let m = (vc ? vc[x / 4] : 1) * (so ? so[x / 4] : 1); if (pmao(src) > .5 && luM > 0) { const z = Math.min(BRACO.relevo[1], Math.max(BRACO.relevo[0], SLU[src] / luM)); m *= 1 + (z - 1) * (pele ? BRACO.relevo[3] : BRACO.relevo[2]); } if (m !== 1) c = c.map(y => y * m); }
       const bi = [], bw = []; let tot = 0; for (let q = 0; q < 4; q++) { bi.push(SBI[src * 4 + q]); const w = Math.round(SBW[src * 4 + q] * 255); bw.push(w); tot += w; } bw[0] += 255 - tot;
       r.push({ i, j, k, mk, c: c.map(y => Math.round(Math.min(1, Math.max(0, y)) * 255)), bi, bw }); }
     return r; };

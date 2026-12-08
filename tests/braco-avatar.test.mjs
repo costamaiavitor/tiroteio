@@ -99,3 +99,22 @@ for (const arma of ['ak47', 'knife']) for (const b of BONECOS) {
       assert.ok(h.caixa >= .85 && h.caixa <= 1.2, `braço ${s} fora do tamanho do pacote: ${txt}`); }
   });
 }
+
+// fc3: a faca manda a pose da mão fechada (primeiro quadro do idle) e o gerador sombreia a mão nela (oclusão entre os dedos dobrados,
+// contato de um dedo com outro e com a palma, juntas). Só a cor muda: com e sem a pose, os mesmos cubos com as mesmas faces (a casca
+// fechada e a contagem de cubos, o custo na tela, continuam). A pele da mão nua passa a variar de tom (antes: um bloco liso) e a média
+// dela fica na pele do boneco com a curva do VXB_PELE (não quase branca)
+test('faca: mão fechada sombreada na pose, mesma casca', { timeout: 300000 }, () => {
+  const pk = PACOTES.knife; assert.ok(pk?.pose, 'a faca manda a pose da mão (avbOssos().pose)');
+  const cfg = decodificar(codificar(normalizar({ tronco: 'camiseta', luvas: 'nenhuma', pele: 'media' })));
+  const com = gerarBraco(cfg, { vx: pk.vx.slice(0), bones: pk.bones, bm: pk.bm, pose: pk.pose }), sem = gerarBraco(cfg, { vx: pk.vx.slice(0), bones: pk.bones, bm: pk.bm });
+  assert.ok(com.info.pose && com.info.pose.contato > 1000 && com.info.pose.junta > 500, 'sombra da pose: ' + JSON.stringify(com.info.pose));
+  assert.equal(com.buf.byteLength, sem.buf.byteLength, 'mesma contagem de cubos');
+  const A = new Uint8Array(com.buf), B = new Uint8Array(sem.buf), nc = new DataView(com.buf).getUint32(8, true), n = nc + new DataView(com.buf).getUint32(12, true), lum = [];
+  for (let t = 0, o = 16; t < n; t++, o += 18) {
+    for (const d of [0, 1, 2, 3, 4, 5, 9, 10, 11, 12, 17]) if (A[o + d] !== B[o + d]) assert.fail(`cubo ${t}: posição, ossos ou faces mudaram com a pose`);
+    if (t >= nc) lum.push(.2126 * A[o + 6] + .7152 * A[o + 7] + .0722 * A[o + 8]); }
+  lum.sort((a, b) => a - b); const q = f => lum[Math.floor(lum.length * f)];
+  assert.ok(q(.9) - q(.1) > 40, `mão da faca lisa demais (p10 ${q(.1)}, p90 ${q(.9)})`);
+  assert.ok(q(.5) < 190, `pele da mão quase branca (mediana ${q(.5)})`);
+});
