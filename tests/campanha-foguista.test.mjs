@@ -218,6 +218,7 @@ test('morte: lacaios e comuns caem sem pontos, +500 e 2 drops, objetivo feito, a
   const r = await rodar((T, arg, H) => {
     const { p, CH, poe, quieto, limpa, pronto, livre } = H; quieto(); limpa(); const z = pronto(); CH.fase = 2; const [cx, cz] = livre(6); z.body.pos.set(cx, 0, cz); poe(p, cx, cz + 5); p.dwEnd = 1e12;
     T.campChefeLacaios({ tipo: 0, n: 2, max: 9 }); { T.Z.toSpawn++; T.zSpawnOne(); } T.Z.toSpawn = 3;
+    T.Z.dropsRound = 4; // sem o power-up aleatório (2%) dos comuns: só contam os drops garantidos do chefe
     const d0 = (T.Z.drops || T.Z.pw || []).length;
     z.hp = 10; const m0 = p.money; T.zHit(p, z.id, 100, 'body', 'm1911', false);
     const o = { zs: T.Z.zs.size, ts: T.Z.toSpawn, obj: T.campEstado().obj['C2.1']?.st, ch: T.CAMP_CH.z, srv: T.FGSRV.z, pts: p.money - m0, drops: (T.Z.drops || T.Z.pw || []).length - d0 };
