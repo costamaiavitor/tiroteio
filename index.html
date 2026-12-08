@@ -26309,6 +26309,7 @@ function srvHandle(pid, m) {
     case 'team': srvSwitchTeam(p, m.tm); break;
     case 'ready': if (S.lobby && !p.isBot) { const r = !!m.r; if (p.ready !== r) { p.ready = r; lobbySync(); } } break; // lobby: "Pronto" de quem entrou (o host começa quando quiser)
     case 'vote': srvVote(p, m.k); break;
+    case 'ctl': p.ctlW = 0; break; // assumiu o controle (travou o mouse vivo): a proteção do spawn passa a correr (ver CTL_MAX)
     case 'suicide': if (p.alive && !p.downed && S.phase !== 'over') srvKill(p, null, 'world', false); break; // caído nos zumbis não pula o sangramento
   }
 }
@@ -26392,7 +26393,8 @@ function srvSpawnDM(p) {
   const pr = p.pref;
   p.inv = dmv() === 2 ? ggInv(p) : { primary: pr.primary || (p.isBot ? ['ak47', 'm4', 'p90', 'awp', 'nova', 'mp5'][Math.floor(Math.random() * 6)] : 'ak47'), secondary: pr.secondary || 'deagle', he: dmv() === 3 ? 0 : 1, smoke: 0 };
   p.armor = 100; p.helmet = dmv() !== 3; p.prot = now + 2;
-  srvSpawn(p, pickSpawn(null, [], p), true);
+  const s = pickSpawn(null, [], p); p.ctlW = p.isBot ? 0 : now; p.ctlP = s; // ver CTL_MAX: protegido até assumir o controle
+  srvSpawn(p, s, true);
 }
 function syncBots() {
   const bots = [...S.players.values()].filter(p => p.isBot);
@@ -26704,9 +26706,22 @@ function srvSeguraCarga(dt) {
   if (S.st.mode === 'dm') { if (S.phase === 'live') { S.phaseEnd += dt; for (const id of ids) { const p = S.players.get(id); if (p?.alive) p.prot = Math.max(p.prot || 0, now + 2); } } return; }
   if (S.phase === 'freeze') S.phaseEnd += dt;
 }
+// Quem nasce (ou renasce) no Mata-mata com o "Clique para jogar" na tela (mouse solto) ficava só os 2 s normais protegido: um bot
+// matava o novato antes do primeiro clique. Até assumir o controle depois do spawn (o cliente manda 'ctl' ao travar o mouse vivo;
+// atirar, esfaquear, granada ou andar 1,5 m também contam), a proteção não vence; depois corre a janela normal de 2 s. Só vale
+// antes do primeiro controle depois de cada spawn (sair da tela no meio da luta não protege) e no máximo CTL_MAX segundos.
+const CTL_MAX = 10;
+function srvSeguraCtl() {
+  for (const p of S.players.values()) {
+    if (!p.ctlW) continue;
+    if (!p.alive || !(p.prot > now) || now - p.ctlW > CTL_MAX || !p.ctlP || Math.hypot(p.pos[0] - p.ctlP[0], p.pos[2] - p.ctlP[2]) > 1.5) { p.ctlW = 0; continue; }
+    p.prot = Math.max(p.prot, now + 2);
+  }
+}
 function srvTick(dt) {
   srvCheckTimeouts();
   srvSeguraCarga(dt);
+  if (S.st.mode === 'dm' && S.phase === 'live') srvSeguraCtl();
   if (S.st.mode === 'zombies') { zTick(dt); S.stateT -= dt; if (S.stateT <= 0) { S.stateT = .25; srvState(); } return; }
   S.botT = (S.botT || 0) - dt; S.botEnv = S.botT <= 0; if (S.botEnv) S.botT = Math.max(0, S.botT + 1 / 20); // R1: um relógio só de 20 Hz para os bots (as posições de todos saem no mesmo pacote)
   for (const p of S.players.values()) if (p.isBot) botThink(p, dt);
@@ -34829,7 +34844,7 @@ function onMsgInner(m) {
       break;
     }
     case 'spawn':
-      if (m.id === C.myId) { localSpawn(m); C.protEnd = finN(m.pt) && m.pt > 0 ? now + Math.min(m.pt, 5) : 0; }
+      if (m.id === C.myId) { localSpawn(m); C.protEnd = finN(m.pt) && m.pt > 0 ? now + Math.min(m.pt, 5) : 0; C.protW = C.protEnd && C.st?.mode === 'dm' ? now : 0; if (locked()) sendToHost({ t: 'ctl' }); } // ver CTL_MAX
       else { const rp = getRemote(m.id); rp.sq = m.sq; rp.alive = true; rp.dead = false; rp.downed = false; rp.buf = [{ t: now - .2, p: m.p, y: m.y, pi: 0, c: 0 }]; rp.pos.set(m.p[0], m.p[1], m.p[2]); rp.xt = false; rp.eo?.set(0, 0, 0); rp.last.copy(rp.pos); }
       break;
     // ----- modo zumbis -----
@@ -35384,6 +35399,7 @@ function updateHud(dt) {
     else if (st.mode === 'dm') spec += `<br>Renascendo...`;
     else if (C.phase === 'live' || C.phase === 'end') spec += spec ? '' : 'Aguardando a próxima rodada';
   }
+  if (C.protW) { if (!me.alive || !(C.protEnd > now) || locked() || now - C.protW > CTL_MAX) C.protW = 0; else C.protEnd = Math.max(C.protEnd, now + 2); } // ver CTL_MAX: o relógio da proteção só corre depois do clique
   if (me.alive && inGame && C.protEnd > now) spec = `<b>PROTEGIDO</b> · ${Math.ceil(C.protEnd - now)} s (atirar tira a proteção)`;
   setHTML('spec', spec);
   if (now > toastT) $('#toast').style.opacity = 0;
@@ -35874,7 +35890,7 @@ function requestLock() {
 }
 document.addEventListener('pointerlockchange', () => {
   if (!inGame) return;
-  if (locked()) { $('#pause').classList.add('hidden'); $('#click').classList.add('hidden'); }
+  if (locked()) { $('#pause').classList.add('hidden'); $('#click').classList.add('hidden'); if (me.alive) sendToHost({ t: 'ctl' }); } // ver CTL_MAX
   else if (C.buyOpen || CAMPO.painel) { for (const k in keys) keys[k] = false; mouseDown = false; G.adsHold = false; } // loja aberta: o mouse fica solto para clicar
   else if (!C.chatOpen) { showPause(); for (const k in keys) keys[k] = false; mouseDown = false; G.adsHold = false; }
 });
