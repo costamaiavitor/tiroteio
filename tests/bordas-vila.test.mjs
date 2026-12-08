@@ -4,6 +4,7 @@
 // muros dos distritos e dos corredores até eles (VILA_TAMPA).
 //  - alcance (conta estática exagerada de _bordas.mjs, 9,5 m/s): do chão das áreas não se cai fora
 //  - física: um pulo artificial de 4,6 m colado no muro externo (lados reto e diagonal), indo para fora, não passa por cima dele
+//  - entre áreas: com as portas fechadas, subindo nas coisas não se chega em outra área (pularia uma porta paga)
 // Rodar: node --test tests/bordas-vila.test.mjs
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,6 +19,22 @@ test('Vila: do chão das áreas não se sai do mapa subindo em nada', { timeout:
   const r = await noJogo(J.page, (T, a) => { const A = (0, eval)('(' + a + ')')(T, 9.5); return { saidas: A.saidas, alc: A.alc, dentro: A.dentro }; }, alcance.toString());
   assert.deepEqual(r.saidas, [], 'sai do mapa');
   assert.ok(r.alc > 100 && r.dentro > 20, `a conta quase não andou: ${JSON.stringify(r)}`);
+  assert.deepEqual(J.erros, []);
+});
+
+// entre áreas (12/2026): com as portas fechadas, de nenhum pedaço de chão se chega no de outra área subindo nas coisas e pulando muro
+// (o muro do meio de 3,4 m, as sebes, as grades e os muros dos cantos), o que pularia uma porta paga. A mesma conta exagerada, mas na
+// passagem para outro pedaço (caixa -> caixa e caixa -> chão) o caminho tem de estar livre (nada mais alto que o pulo no meio). Medido:
+// nada até 12 m/s; a 14 m/s aparece o telhado da casa do Cemitério (D -> I, B...) e a 16 m/s os muros de 3,6 m dos cantos.
+// Controle: uma escada de mentira (caixas de 1,1 e 2,3 m) encostada no muro do meio na Igreja (B) tem de ser achada (B -> F).
+test('Vila: de uma área não se chega em outra sem passar pela porta (deslize a 9,5 m/s); com uma escada no muro do meio, acha', { timeout: 600000 }, async () => {
+  const r = await noJogo(J.page, (T, a) => { const f = (0, eval)('(' + a + ')'), A = f(T, 9.5, { areas: true }), COL = T.COL();
+    const esc = [{ minX: -1, maxX: 1, minY: 0, maxY: 1.1, minZ: -46, maxZ: -45 }, { minX: -1, maxX: 1, minY: 0, maxY: 2.3, minZ: -49.9, maxZ: -48.9 }]; COL.push(...esc);
+    let B; try { B = f(T, 9.5, { areas: true }); } finally { COL.splice(COL.length - esc.length, esc.length); }
+    return { areas: A.areas, zonas: A.zonas.length, com: B.areas.map(o => o.k), n: COL.length }; }, alcance.toString());
+  assert.deepEqual(r.areas, [], 'pula uma porta paga');
+  assert.ok(r.zonas >= 17, `pedaços de chão com área: ${r.zonas}`);
+  assert.ok(r.com.includes('B->F'), `com a escada a conta devia achar B -> F: ${r.com.join(' ')}`);
   assert.deepEqual(J.erros, []);
 });
 

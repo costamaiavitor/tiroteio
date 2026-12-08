@@ -17,3 +17,10 @@ test('Sanatório: do chão das áreas não se sai do mapa subindo em nada', { ti
   assert.ok(r.alc > 100 && r.dentro > 10, `a conta quase não andou: ${JSON.stringify(r)}`);
   assert.deepEqual(J.erros, []);
 });
+
+test('Sanatório: de uma área não se chega em outra sem passar pela porta (portas fechadas, 9,5 m/s)', { timeout: 300000 }, async () => {
+  const r = await noJogo(J.page, (T, a) => { const A = (0, eval)('(' + a + ')')(T, 9.5, { areas: true }); return { areas: A.areas, zonas: A.zonas.length }; }, alcance.toString());
+  assert.deepEqual(r.areas, [], 'pula uma porta paga');
+  assert.ok(r.zonas >= 10, `pedaços de chão com área: ${r.zonas}`);
+  assert.deepEqual(J.erros, []);
+});
