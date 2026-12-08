@@ -18049,7 +18049,7 @@ function b04Itens(k, items, seen) { // malhas do glTF k, com a cena e a câmera 
   B04.feito.add(k); const alvos = k[0] === 'm' ? [[camera, scene]] : [[vmCam, vmScene]]; // modelo: a mão dos outros (bots trocam de arma a cada vida); pacote: a própria mão
   FPC[k].scene.traverse(o => {
     if (!o.isMesh || !o.material) return; const ga = o.geometry?.attributes || {};
-    for (const [cam, g] of alvos) { const kk = [o.material].flat().map(m => m.uuid).join() + o.type + !!ga.color + !!ga.tangent + g.uuid; if (!seen.has(kk)) { seen.add(kk); items.push([o, cam, g]); } }
+    for (const [cam, g] of alvos) { const kk = [o.material].flat().map(m => m.uuid).join() + o.type + !!ga.color + !!ga.tangent + g.uuid; if (!seen.has(kk)) { seen.add(kk); items.push([o, cam, g]); tp6Pede(o, g); } }
   });
 }
 function b04Aquecer() { B04.feito.clear(); B04.fila.length = 0; if (b04PvP()) b04Agenda(); } // mapa novo (luzes e névoa podem mudar a chave): refaz a lista
@@ -18174,6 +18174,22 @@ function tp1Espera(W, fim) {
   olha();
 }
 // ===== TP1 fim =====
+// ===== TP6: armas baixadas (glTF) desenhadas uma vez atrás da câmera antes do 1º uso =====
+// O O1-B04 compila os programas das armas baixadas (a dos bots que renascem com outra arma, os pacotes da mão) no ócio, mas não
+// desenha: o pipeline do ANGLE (programa + formatos + estado) nascia no 1º desenho de verdade, no meio da partida (medido no teste
+// tests/carga-acoes.test.mjs: as peças da P90 de um bot). Agora cada malha delas entra num quadro, inteira, num grupo posto atrás da
+// câmera (todos os vértices ficam fora do recorte: a placa monta o pipeline e não pinta nada), e sai no fim do quadro. Também no
+// quadro final do aquecimento.
+const TP6 = { fila: [], g: null, gv: null, por: 12, n: 0, v: new V3() };
+function tp6Pede(o, g) { if (o.isMesh && !o.isSkinnedMesh && !o.isInstancedMesh) TP6.fila.push([o, g === vmScene]); }
+function tp6Quadro() { // antes do desenho: até TP6.por malhas da fila
+  if (!TP6.fila.length || (WARM && !cullTodo)) return;
+  if (!TP6.g) { TP6.g = new THREE.Group(); TP6.gv = new THREE.Group(); scene.add(TP6.g); vmScene.add(TP6.gv); }
+  for (const [o, vm] of TP6.fila.splice(0, cullTodo ? TP6.fila.length : TP6.por)) { const m = new THREE.Mesh(o.geometry, o.material); m.frustumCulled = false; m.castShadow = m.receiveShadow = false; (vm ? TP6.gv : TP6.g).add(m); }
+  for (const [g, c] of [[TP6.g, camera], [TP6.gv, vmCam]]) { c.getWorldDirection(TP6.v); g.position.copy(c.position).addScaledVector(TP6.v, -50); g.updateMatrixWorld(true); } // 50 m atrás de cada câmera
+}
+function tp6Limpa() { if (TP6.g && (TP6.g.children.length || TP6.gv.children.length)) { TP6.n += TP6.g.children.length + TP6.gv.children.length; TP6.g.clear(); TP6.gv.clear(); } }
+// ===== TP6 fim =====
 // ===== TP2: formatos das malhas de voxel no aquecimento =====
 // Medido (SwiftShader, Arena): a 1ª troca de arma (pistola, faca) travava 4-17 s sem programa novo nenhum: o pipeline do ANGLE também
 // depende do formato de cada atributo e do tipo do índice, e as malhas de voxel vêm em três formatos (Worker: posição int16, normal int8,
@@ -37955,9 +37971,10 @@ function zSombraQuadro() {
   }
 }
 function renderScene() {
+  tp6Quadro(); // TP6
   sky.position.copy(camera.position); if (CULL.length) zCull(); b10Quadro(); vjQuadro(); // O1-B10, O4-D04
   if (CFG.gfx === 'alto') { zSombraQuadro(); gradePass.uniforms.time.value = now % 100; g01Composer(); composer.render(); } // 6-g01
-  else { renderer.clear(); renderer.render(scene, camera); renderer.clearDepth(); renderer.render(vmScene, vmCam); akPassada(() => renderer.render(vmScene, vmCam)); if (posLeve()) gradeMedio(); } // Médio no Sanatório: cor da área com cópia; na Vila ela vem no shader dos materiais (O1-B10)
+  else { renderer.clear(); renderer.render(scene, camera); renderer.clearDepth(); renderer.render(vmScene, vmCam); akPassada(() => renderer.render(vmScene, vmCam)); if (posLeve()) gradeMedio(); } tp6Limpa(); // TP6; Médio no Sanatório: cor da área com cópia; na Vila ela vem no shader dos materiais (O1-B10)
 }
 function tick(dt) {
   if (!window.__simLock) vxQuadro(); // vx2: a fila de voxels anda mesmo sem ócio
@@ -38778,7 +38795,7 @@ if (DEBUG) Object.assign(window.__T, { c4Maos, maoBuild, vmScene, MAO, fpIK }); 
 if (DEBUG) Object.assign(window.__T, { vxbAvatar, vxbRegiao, VXB, AVB, VXBL, avbTodos, skinsChanged }); /* L1: braços com a luva e a manga do boneco */
 if (DEBUG) Object.assign(window.__T, { VX2, vxObj, vx3, vxAquecer, knBuild, vxDrena: () => { const t = performance.now(); while (VX2.fila.length) vxPasso(null, 1e9); return performance.now() - t; }, RGUN, remoteGunTpl, setRemoteGun, c4Maos, cloneShared, DROPM, vxBHAND: () => BHAND, vxWarm: () => !!WARM }); // vx2: medição
 if (DEBUG) Object.assign(window.__T, { R1, R1enc, R1dec, r1PosH, r1PosC, r1FastDec }); // R1: ganchos de teste do formato de fio
-if (DEBUG) Object.assign(window.__T, { RMM, drawMinimap, TP1, vxFormatos }); // TP: testes da 1ª partida (minimapa em canvas de CPU)
+if (DEBUG) Object.assign(window.__T, { RMM, drawMinimap, TP1, vxFormatos, TP6 }); // TP: testes da 1ª partida (minimapa em canvas de CPU)
 // ===== O2-C01: ganchos de teste para a auditoria de itens (tools/itens/auditoria.mjs); só leitura e as funções do próprio jogo, nada de gameplay =====
 if (DEBUG) Object.assign(window.__T, { zBuildWalk, footFreeR, segClearR, zRoomAt, zActive, zDoorOpen, zBoxPlace, zHigh, colQuery, ffCell, ZPERKS, ZTRAP, ZMAXPERKS, ZWEAP, PR, STEP, ZVAULT, ZTOP });
 // ===== FIM O2-C01 =====
