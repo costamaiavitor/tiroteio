@@ -18404,7 +18404,7 @@ const SCP = {
 const SCAT = {};
 for (const [cat, L] of Object.entries({
   arma: { pistol: .85, silenced: .55, silenced2: .6, deagle: 1.15, revolver: 1.15, smg: .8, rifle: 1.1, rifle2: 1.05, mg: 1.1, shotgun: 1.25, sniper: 1.25, awp: 1.4, ray: .75, thunder: .8, launcher: .7, waffe: .85, frost: .8, xbow: .7 },
-  boom: { boom: 1.6, c4: .9, molotov: .9, flash: .8, lightning: .9, slam: .9 },
+  boom: { boom: 1.6, c4: .6, molotov: .9, flash: .8, lightning: .9, slam: .9 }, // c4 .9 → .6: a 10 m dava -10 dB RMS (300 ms), 15 dB acima de um fuzil à mesma distância e o limitador esmagando 2 s; a granada fica ~12 dB acima
   passo: { step: .35, land: .4, jump: .25 },
   foley: { magout: .55, magin: .6, bolt: .6, slide: .6, pump: .65, shellin: .5, shell: .3, draw: .45, empty: .5, knife: .4, stab: .8, reload: .5, bounce: .55, throw: .8, plant: .8, defuse: .8, fogo: .45, smoke: .7, whiz: 1.2, beep: .9, hammer: .6, crack: .7, door: .7, cymbal: .7, dive: .8, zap: .7 },
   ui: { hit: .5, hs: .6, kill: .5, buy: .9, chat: 1, kaching: .5, round: .8, win: .8, perk: .5, pwr: .5, zumbido: .5, hurt: .7, death: .45, breath: .5, drop: .5, revive: .5, down: .6 },
@@ -36415,8 +36415,9 @@ function musStop() {
   Object.assign(MUS, { url: '', kind: '', el: null, ctl: null, spAt: null, spSeek: 0, spPaused: undefined });
 }
 const ytCmd = (func, args = []) => { try { MUS.el?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args }), 'https://www.youtube-nocookie.com'); } catch (e) { } };
-function musicVol() {
-  const v = Math.max(0, Math.min(1, CFG.mvol ?? .5));
+function musicVol() { // a música tema também passa pelo "Volume geral" (antes tocava por fora dele: com 50% e o geral em 60% uma faixa masterizada
+  // ficava ~6 dB acima de um tiro de fuzil, e abaixar o volume geral não a abaixava)
+  const v = Math.max(0, Math.min(1, (CFG.mvol ?? .5) * (CFG.vol ?? .6)));
   if (MUS.kind === 'audio') MUS.el.volume = v;
   else if (MUS.kind === 'yt') ytCmd('setVolume', [Math.round(v * 100)]);
 }
