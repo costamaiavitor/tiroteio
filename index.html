@@ -2083,7 +2083,9 @@ MAPS.armazem = { name: 'Armazém', desc: 'contêineres empilhados, estantes, esc
   spawns: [[-24, -8], [-12, -16], [4, -16.5], [24, -16], [24, -1], [-8.5, -1.5]] };
 MAPS.favela = { name: 'Favela', desc: 'casas coloridas, becos, laje com escada e a pracinha', w: 60, d: 48, sky: 0x8ec5f0, skyTop: 0x2c74c4, fog: [50, 160],
   theme: { floor: ['asphalt', 0x6f6f6f], wall: ['brick', 0xb5553c], house: ['plaster', 0xffffff], brick: ['brick', 0xa8543a], metal: ['metal', 0x7a7f86], stone: ['concrete', 0xaaaaaa], crate: ['crate', 0xb07d45], roof: ['metal', 0x8a8f96] },
-  boxes: () => [floor(60, 48), ...border(60, 48, 6), B(0, 0, 3, 3, .9, 'brick'), ...mir([
+  // a laje das casas azuis (5,6 m + telhado = 5,9 m) fica a 0,75 m da borda de 6 m: dava para subir no muro (degrau de 0,1 m) e sair do
+  // mapa. O colisor invisível ('col') em cima da borda segura até 12 m
+  boxes: () => [floor(60, 48), ...border(60, 48, 6), ...border(60, 48, 6, 'col').map(b => ({ ...b, y: 6 })), B(0, 0, 3, 3, .9, 'brick'), ...mir([
     ...casa(-22, -19, 10, 8, 3.2, { s: [[-2, 'p', 1.8], [3, 'j', 1.6]], e: [[0, 'j', 1.4]], c: 0xe8a33d }),
     ...casa(-10.5, -20, 8, 6, 5.6, { s: [[0, 'p', 1.8]], w: [[0, 'j', 1.4]], e: [[0, 'j', 1.4]], c: 0x4fa3d1 }),
     ...casa(0, -18, 8, 10, 3.2, { s: [[-2, 'p', 1.8]], w: [[2, 'j', 1.4]], n: [[0, 'j', 1.4]], c: 0xd95f5f }), ...stairs(5.2, -13.4, 0, -1, 8, 3.5, .7, 1.6, 'stone'), // escada para a laje
