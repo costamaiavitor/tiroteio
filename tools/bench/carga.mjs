@@ -9,7 +9,10 @@
 //  - primeiros SEG segundos de jogo com o loop real e ações roteirizadas (tiro, mira, recarga, troca de arma, faca, granada,
 //    e no Zumbi a rodada correndo, zumbis de vários tipos nascendo e morrendo): quadro mais longo, p99 e os programas NOVOS que
 //    apareceram (nome e o que tinha acabado de acontecer), que são os picos de "primeira vez".
-// Sem --gpu usa SwiftShader (o mesmo dos testes; sem KHR_parallel_shader_compile). Com --gpu 1 usa a placa da máquina.
+// Variáveis: DETALHE=1 (picos, pipelines e passos da carga em JSON), LISTA=pref (programas de cada mapa em pref-mapa.json),
+// PERFIL=pref (perfil de CPU .cpuprofile), TRACO=pref (traço do Chromium), SEMACAO=1 (sem o roteiro), BISECT='código' (roda com T no
+// "jogável"), CHECAGEM=1 (mantém a checagem de erro dos shaders).
+// Sem CHECAGEM=1 desliga renderer.debug.checkShaderErrors, como no site. Sem --gpu usa SwiftShader (o mesmo dos testes; sem KHR_parallel_shader_compile). Com --gpu 1 usa a placa da máquina.
 import fs from 'node:fs';
 import { chromium } from 'playwright';
 import { iniciarServidor } from '../../tests/servidor.mjs';
@@ -38,8 +41,8 @@ export async function medirMapa(url, mapa, { gfx = GFX, seg = SEG, log = true } 
     if (process.env.BISECT) await pg.evaluate(`window.__bisect = T => { ${process.env.BISECT} }`);
     if (process.env.TRACO) await br.startTracing(pg, { path: process.env.TRACO + '-' + mapa + '.json', categories: ['gpu', 'toplevel', 'viz', 'cc', 'blink', 'v8.execute', 'disabled-by-default-gpu.service', 'disabled-by-default-gpu.device', 'angle'] });
     let cdp = null; if (process.env.PERFIL) { cdp = await ctx.newCDPSession(pg); await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 1000 }); await cdp.send('Profiler.start'); }
-    const r = await pg.evaluate(async ({ seg, semAcao, bisect }) => {
-      const T = window.__T, R = T.renderer, nomes = () => R.info.programs.map(p => p.name + '|' + p.cacheKey.length);
+    const r = await pg.evaluate(async ({ seg, semAcao, checagem }) => {
+      const T = window.__T, R = T.renderer; if (!checagem) R.debug.checkShaderErrors = false; // como no site (em localhost o jogo liga a checagem, que espera o log de cada programa)
       const progMenu = R.info.programs.length;
       // 1º desenho de verdade (com vértices) de cada combinação programa + geometria + estado: no SwiftShader/ANGLE é onde o pipeline nasce
       const DZ = window.__dz = { vistos: new Set(), quadro: [], on: true }; const rbd = R.renderBufferDirect;
@@ -92,7 +95,7 @@ export async function medirMapa(url, mapa, { gfx = GFX, seg = SEG, log = true } 
       const ex = window.__extra, pipes = (DZ.todos || []).slice(DZ.pos);
       return { pipes: pipes.length, pipesL: pipes.map(k => k.slice(0, 160)), extra: ex instanceof Map ? [...ex].map(([k, v]) => [k, JSON.stringify(v)]) : ex, prim, progMenu, jogavelMs: Math.round(jogavelMs), progJogavel, progFim: R.info.programs.length, quadros: dts.length, maxMs: Math.round(pior[0]), maxEm: [+pior[1].toFixed(2), pior[2]],
         p99: Math.round(so[Math.floor(so.length * .99)]), mediana: Math.round(so[so.length >> 1]), picos, novos, carga, lista, zumbis: T.ZC.on ? T.ZC.zs.size : undefined };
-    }, { seg, semAcao: !!process.env.SEMACAO, bisect: process.env.BISECT || '' });
+    }, { seg, semAcao: !!process.env.SEMACAO, checagem: !!process.env.CHECAGEM });
     const out = { mapa, gfx, abrirMs, ...r, erros };
     if (process.env.TRACO) await br.stopTracing();
     if (cdp) { const { profile } = await cdp.send('Profiler.stop'); fs.writeFileSync(process.env.PERFIL + '-' + mapa + '.cpuprofile', JSON.stringify(profile)); }
