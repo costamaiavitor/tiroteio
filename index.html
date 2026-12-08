@@ -26744,6 +26744,13 @@ function srvTick(dt) {
 
 // ---------- bots ----------
 function botWeapon(p) { return p.inv.primary || p.inv.secondary || 'knife'; }
+// onda 6: o bot que chegou onde viu o inimigo por último ficava ali até os 8 s passarem: o caminho acabava, refazia para o mesmo
+// ponto a cada quadro e a checagem de "preso" o fazia pular no lugar. Chegou (1,5 m): esse avistamento não serve mais de destino
+function botNoUltimo(b, pos) {
+  if (b.lsOk === b.lastSeenT) return true;
+  if (Math.hypot(pos.x - b.lastSeen[0], pos.z - b.lastSeen[1]) > 1.5) return false;
+  b.lsOk = b.lastSeenT; return true;
+}
 function botThink(p, dt) {
   if (!p.alive) return;
   const b = p.bot, body = b.body, pos = body.pos, D = BOT_DIFF[S.st.diff | 0] || BOT_DIFF[1];
@@ -26781,7 +26788,7 @@ function botThink(p, dt) {
     if (b.alertYaw != null) { b.yaw += clamp(angDiff(b.yaw, b.alertYaw), -6 * dt, 6 * dt); if (Math.abs(angDiff(b.yaw, b.alertYaw)) < .1) b.alertYaw = null; }
     if (now >= b.repathAt || !b.path.length) {
       let goal = null;
-      if (b.lastSeen && now - b.lastSeenT < 8) goal = b.lastSeen;
+      if (b.lastSeen && now - b.lastSeenT < 8 && !botNoUltimo(b, pos)) goal = b.lastSeen;
       else if (isR() && S.bomb && S.phase === 'live') goal = botObj(p);
       else { const en = [...S.players.values()].filter(q => q !== p && q.alive); if (en.length && Math.random() < .8) { const e = en[Math.floor(Math.random() * en.length)]; goal = [e.pos[0] + rand(-6, 6), e.pos[2] + rand(-6, 6)]; } else if (NAV?.nodes.length) { const nd = NAV.nodes[Math.floor(Math.random() * NAV.nodes.length)]; goal = [nd.x, nd.z]; } }
       if (goal) b.path = navPath(pos.x, pos.z, goal[0], goal[1]);
@@ -26799,7 +26806,7 @@ function botThink(p, dt) {
   const spd = RUN * (w.speed || 1) * (tgt && wid !== 'knife' ? .55 : .9);
   const k = Math.min(1, dt * 10); body.vel.x += (wish.x * spd - body.vel.x) * k; body.vel.z += (wish.z * spd - body.vel.z) * k;
   b.stuckT += dt;
-  if (b.stuckT > 1) { if (!tgt && !frozen && pos.distanceTo(b.lastPos) < .5) { if (body.onGround) body.vel.y = JUMP_V; b.repathAt = 0; b.path = []; } b.lastPos.copy(pos); b.stuckT = 0; }
+  if (b.stuckT > 1) { if (!tgt && !frozen && wish.lengthSq() > .01 && pos.distanceTo(b.lastPos) < .5) { if (body.onGround) body.vel.y = JUMP_V; b.repathAt = 0; b.path = []; } b.lastPos.copy(pos); b.stuckT = 0; } // onda 6: só pula se está tentando andar (parado de propósito, esperando o time, não fica pulando no lugar)
   moveBody(body, dt);
   if (pos.y < -25) { srvKill(p, null, 'world', false); return; }
   p.pos = [pos.x, pos.y, pos.z]; p.yaw = b.yaw; p.pitch = b.pitch; p.w = wid;
