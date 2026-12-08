@@ -26574,7 +26574,7 @@ function srvStartMatch() {
   if (S.st.mode === 'zombies') { S.st.bots = 0; syncBots(); for (const c of NET.conns.values()) if (c.pid) c.carga = performance.now(); zStartGame(); return; } // QA onda 4: no recomeço todos remontam o mapa (zreset) e avisam com o 'carregou'
   Z.on = false;
   syncBots();
-  S.round = 0; S.winner = null; S.morteSubita = 0; S.left = new Map(); /* partida nova: quem voltar não traz os pontos da anterior */ S.tdmLeft = { t: 0, ct: 0 }; S.pre = 0; S.half = false; S.ot = 0; S.touts = {}; S.pauseNext = 0; S.hist = []; S.score = { t: 0, ct: 0 }; S.loss = { t: 0, ct: 0 }; S.bomb = null;
+  S.round = 0; S.winner = null; S.morteSubita = 0; S.left = new Map(); /* partida nova: quem voltar não traz os pontos da anterior */ S.tdmLeft = { t: 0, ct: 0 }; S.pre = 0; S.half = false; S.trocas = 0; /* trocas de lado na partida: na volta ao lobby, ímpar desfaz */ S.ot = 0; S.touts = {}; S.pauseNext = 0; S.hist = []; S.score = { t: 0, ct: 0 }; S.loss = { t: 0, ct: 0 }; S.bomb = null;
   if (teamMode()) for (const p of [...S.players.values()].sort((a, b) => a.isBot - b.isBot)) setTeam(p, p.team === 't' || p.team === 'ct' ? p.team : teamPick()); // mantém os times do lobby
   else for (const p of S.players.values()) if (p.team) { p.team = undefined; p.color = COLORS[S.colorI++ % COLORS.length]; }
   for (const p of S.players.values()) p.gg = 0;
@@ -26590,7 +26590,7 @@ function srvStartRound() {
   let txt = 'RODADA ' + S.round, sub = 'Compre com B';
   if (S.half) { // intervalo (troca de lado, $800) e prorrogação (MR3, $10.000; troca de lado a cada 3 rodadas)
     const k = S.half; S.half = false;
-    if (k !== 'ot') { for (const p of S.players.values()) setTeam(p, p.team === 't' ? 'ct' : 't'); S.score = { t: S.score.ct, ct: S.score.t }; }
+    if (k !== 'ot') { for (const p of S.players.values()) setTeam(p, p.team === 't' ? 'ct' : 't'); S.score = { t: S.score.ct, ct: S.score.t }; S.trocas = (S.trocas | 0) + 1; }
     for (const p of S.players.values()) { p.money = k === 'half' ? 800 : RC.otMoney; p.alive = false; }
     S.loss = { t: 0, ct: 0 };
     if (k === 'half') { txt = 'INTERVALO'; sub = 'Troca de lado · $800 para todos'; }
@@ -36580,7 +36580,8 @@ function lobbySync() {
 function srvAfterMatch() { if (S.fromLobby) backToLobby(); else srvStartMatch(); }
 function backToLobby() { // fim da partida: todo mundo volta ao lobby (o host troca modo, mapa e times e começa de novo)
   S.lobby = true; LB.on = true; S.phase = 'warmup';
-  for (const p of [...S.players.values()]) { if (p.isBot) { S.players.delete(p.id); broadcast({ t: 'bye', id: p.id }); } else { p.alive = false; p.ready = false; } }
+  const vira = isR() && S.trocas % 2 === 1; S.trocas = 0; // Rodadas/Wingman: a partida acabou com os lados trocados (intervalo); no lobby cada um volta ao time que escolheu antes
+  for (const p of [...S.players.values()]) { if (p.isBot) { S.players.delete(p.id); broadcast({ t: 'bye', id: p.id }); } else { p.alive = false; p.ready = false; if (vira && (p.team === 't' || p.team === 'ct')) setTeam(p, p.team === 't' ? 'ct' : 't'); } }
   broadcast({ t: 'tolobby' }); lobbySync();
 }
 function toMenu() {
