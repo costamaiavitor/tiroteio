@@ -27,8 +27,8 @@ await ctx.addInitScript(() => {
     if (T?.MSQ?.ok) marca('palco', T.MSQ.ok);
     if (s?.g?.visible) marca('bonecoNaTela');
     if (s?.e) marca('boneco_' + s.e.nivel);
-    const gh = s?.g?.userData?.gh, vis = gh && gh.visible !== false && gh.children.length > 0, gt = s?.gunT;
-    const k = !vis ? 'nada' : (gt?.userData?.dl ? 'baixada' : 'codigo') + (gt?.userData?.rk ? '|' + gt.userData.rk : '');
+    const gh = s?.g?.userData?.gh, vis = gh && s.g.visible && gh.children.length > 0, gt = s?.gunT;
+    const k = !vis ? 'nada' : gh.children[0].userData.msqVox ? 'pacote|' + s.gw : (gt?.userData?.dl ? 'baixada' : 'codigo') + (gt?.userData?.vx ? '-voxel' : '') + (gt?.userData?.rk ? '|' + gt.userData.rk : '');
     if (M.arma.at(-1)?.[1] !== k) M.arma.push([t(), k]);
     if (s && s.pronto) marca('palcoPronto');
   };

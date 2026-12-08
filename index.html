@@ -1070,6 +1070,7 @@ body.dsintro #click::before{display:none}
 #pgInfo{position:absolute;right:24px;bottom:76px;font-size:11px;color:#6c7682;letter-spacing:1px;text-transform:uppercase;z-index:2;pointer-events:none}
 .pgzoom{position:absolute;right:24px;bottom:96px;display:flex;flex-direction:column;gap:6px;z-index:2}
 #charPane .pgzoom button{width:38px;height:38px;padding:0;border-radius:50%;background:rgba(14,17,23,.86);border:1px solid rgba(255,255,255,.16);color:#fff;font-size:22px;line-height:1}
+.arLd::after{content:'Carregando';position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);font-family:Teko,Rajdhani,sans-serif;font-size:24px;letter-spacing:3px;color:var(--acc);text-transform:uppercase;pointer-events:none;animation:pgpis 1s ease-in-out infinite alternate}
 #pgLoad{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);font-family:Teko,Rajdhani,sans-serif;font-size:24px;letter-spacing:3px;color:var(--acc);text-transform:uppercase;pointer-events:none;z-index:1;animation:pgpis 1s ease-in-out infinite alternate}
 @keyframes pgpis{from{opacity:.35}to{opacity:1}}
 @media(min-width:761px){#pgLoad{left:calc(50% + 200px)}}
@@ -1184,6 +1185,7 @@ body.dsintro #click::before{display:none}
 .msqT .lv{font-family:Teko,Rajdhani,sans-serif;font-size:21px;color:#9fc3e6;line-height:1}
 .msqT .rk{width:12px;height:17px;color:#d8dde2}
 .msqT.eu .nm{color:var(--mg)}
+.msqT.ld .ln{animation:pgpis 1s ease-in-out infinite alternate}
 #menu .msqI{position:absolute;left:0;top:0;pointer-events:auto;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;background:none;border:0;color:rgba(255,255,255,.6);font-family:Teko,Rajdhani,sans-serif;letter-spacing:1.5px;text-transform:uppercase;padding:0;cursor:pointer;opacity:.7;transition:opacity .2s,color .2s;will-change:transform}
 #menu .msqI:hover{opacity:1;color:var(--mg);background:none}
 .msqI svg{opacity:.3}
@@ -20111,7 +20113,8 @@ function dlGun(g, id, M) {
   const fw = fpw3(id), D = fw?.m && FPM[fw.m], key = D && 'm:' + fw.m;
   if (!D) return;
   if (!fpReady(key)) { if (!FPC[key]) fpPedeMundo(key); return; } // mem1: na fila; o molde é refeito quando chegar
-  if (B08.gate && !b08Ok('c|' + key)) { b08Pedir('c|' + key); return; } // O1-B08: na mão dos outros só entra pronta (programas e texturas)
+  const menu = B08.gate && !B08.mapa && !inGame && !b08Ok('c|' + key); // mn2: no menu (antes do 1º mapa) entra direto; o palco do menu prepara os programas dele (msqPronto) e o molde é refeito no aquecimento do mapa ('menu' deixa de valer)
+  if (B08.gate && !menu && !b08Ok('c|' + key)) { b08Pedir('c|' + key); return; } // O1-B08: na mão dos outros só entra pronta (programas e texturas)
   const ms = SkeletonUtils.clone(FPC[key].scene);
   ms.traverse(o => { if (o.isMesh && D.hide?.includes(o.name)) o.visible = false; }); ms.updateMatrixWorld(true);
   const pts = fpPts(ms, () => true), Mf = fpFit(D, pts, new THREE.Matrix4()), Mi = Mf.clone().invert(), t = fpTips(pts.map(p => p.applyMatrix4(Mi))), sc = D.L / t.L;
@@ -20121,7 +20124,7 @@ function dlGun(g, id, M) {
   h.matrix.copy(F).multiply(Mi);
   g.traverse(o => { if (o.isMesh) o.visible = false; });
   ms.traverse(o => { if (o.isMesh) { o.castShadow = true; o.material = o.material.clone(); } });
-  if (B08.gate) { b08Leves(ms); ud.b08 = 'c|' + key; } // O1-B08: texturas reduzidas
+  if (menu) ud.b08 = 'menu'; else if (B08.gate) { b08Leves(ms); ud.b08 = 'c|' + key; } // O1-B08: texturas reduzidas
   if (M) fpSkin(ms, { a: M.metal, b: M.polymer }, t.L, D.lens);
   if (D.lens) ms.traverse(o => { if (o.isMesh && D.lens.includes(o.material.name)) Object.assign(o.material, { roughness: .08, metalness: .4 }).color?.set(0x14232c); });
   h.add(ms); g.add(h); ud.muzzle = t.muzzle.clone().applyMatrix4(F); ud.dl = true;
@@ -21053,7 +21056,7 @@ const FP_ESPERA = 8; // s: até quanto a arma da mão fica escondida esperando o
 const B08 = { mapa: 0, ok: new Map(), job: new Map(), fila: [], tm: 0, gate: false, n: 0, aq: new Set(), leve: new WeakMap(), mat: new WeakMap() };
 const B08_BOTS = { dm: ['m4', 'p90', 'awp', 'mp5', 'deagle'], rounds: ['awp', 'm4', 'mp5', 'scout', 'deagle', 'glock'] }; // armas com modelo baixado que os bots usam (srvSpawnDM; botBuy e o inventário padrão)
 const B08_ESPERA = 4e3; // ms (desde o início do aquecimento): depois disso a partida começa e o que falta fica pronto no ócio
-const b08Ok = id => B08.ok.get(id) === B08.mapa;
+const b08Ok = id => B08.ok.get(id) === B08.mapa; B08.ok.set('menu', 0); // mn2: o molde feito no menu vale só até o 1º mapa (B08.mapa 0)
 function b08Leve(g) { // versão reduzida (para a mão dos outros) de cada textura grande do glTF (só das armas pedidas para a mão dos outros)
   const L = []; if (!window.createImageBitmap) return g;
   g.scene.traverse(o => { if (o.isMesh) for (const m of [o.material].flat()) for (const k in m) { const t = m[k], im = t?.isTexture && t.image;
@@ -37183,16 +37186,46 @@ function msqLimpa(i) {
   const s = MSQ.slots[i]; if (!s) return; MSQ.sc.remove(s.g); avtDespir(s.g); const gh = s.g.userData.gh; while (gh.children.length) gh.remove(gh.children[0]); disposeGroup(s.g); MSQ.slots[i] = null;
 }
 function msqSombra(g) { const on = CFG.gfx !== 'baixo'; g.traverse(o => { if (o.isMesh) o.castShadow = on; }); }
+// mn2: o boneco do menu só mostra arma definitiva: primeiro o molde da 3ª pessoa já pronto como na partida (o modelo baixado e, com o
+// voxel ligado, em voxel, com a skin equipada); com o boneco na tela, a do Arsenal e da 1ª pessoa (o pacote em voxel com a skin: arVox,
+// clonado, a montagem fica no cache do Arsenal) entra no lugar dela, posta na mão pelo gatilho e com o comprimento da arma da 3ª pessoa
+// (o pacote é pesado de baixar e montar: só depois do boneco na tela; também adianta o da 1ª pessoa da partida). Antes aparecia a arma feita
+// no código (cinza/branca, sem detalhe; a AK nem tem modelo baixado de 3ª pessoa) e, nas outras, o molde só era refeito com o modelo
+// baixado dentro da partida (b08Fim); a troca de skin no Arsenal também não chegava ao boneco (a chave era só a arma).
+// Até a definitiva ficar pronta a mão fica vazia; e o boneco inteiro só entra com o avatar e a arma prontos (MSQ_ESPERA: depois disso
+// entra assim mesmo, sem arma se ela não chegou, nunca com a do código, e com o boneco antigo só se o avatar falhou).
+const MSQ_ESPERA = 25e3;
+function msqFinal(t, w) { const u = t.userData, m = fpw3(w)?.m; if (!u.dl && m && FPM[m]) return false; return !u.vxN || !!u.vx || VX2.cache.get(u.vxN) === null; } // null: o voxel falhou (fica liso)
+function msqVox(t, g) { // a arma do Arsenal (g: cano -z, topo +y, gatilho g.userData.trig) na mão do boneco, no lugar do molde t
+  const M = g.userData.msq ||= { T: g.userData.trig, L: Math.max(.05, arCaixa(g).getSize(new V3()).z) };
+  const b = new THREE.Box3(); t.updateMatrixWorld(true); t.traverseVisible(o => { if (o.isMesh) b.expandByObject(o); }); // o molde tem a escala da mão (1,1)
+  const s = t.scale.x, Lp = b.isEmpty() ? M.L : b.max.z - b.min.z, k = Lp / M.L, Tp = (t.userData.rh || new V3(0, -.04, .05)).clone().add(new V3(0, .05, -.04)).multiplyScalar(s);
+  const h = new THREE.Group(), c = cloneShared(g); h.add(c); h.scale.setScalar(k); h.position.copy(Tp).addScaledVector(M.T, -k); h.userData.msqVox = 1;
+  c.traverse(o => { if (o.isMesh) o.frustumCulled = false; }); // malha com ossos: a caixa dela é a da pose de repouso
+  return h;
+}
 function msqArma(s, w) { // mn1: a cópia nova só entra na mão quando os programas dela ficarem prontos (msqPasso)
-  const t0 = s.novo?.t || s.gunT; if (s.w === w && (!t0 || RGUN.get(t0.userData.rk) === t0)) return; // o molde mudou (modelo baixado / voxel pronto): troca
+  const sk = (s.eu ? PROF.data?.equipped?.[w] : null) || null, gw = w + '|' + sk; let t, v;
+  try { t = remoteGunTpl(w, sk); v = s.gvox || (s.g.visible && thMenuLivre()) ? arVox(w, sk) : null; } catch (e) { console.warn('menu: arma', e); return; } // o pacote (download e montagem pesados) só depois do boneco na tela
+  if (v === 'espera') v = null;
+  const k = v ? v.uuid : t.uuid + (t.userData.vx ? '|vx' : '');
+  if (k === (s.novo?.k ?? s.gk) || (!v && s.gw === gw && s.gvox)) return; // a do pacote já na mão não volta para o molde (cache do Arsenal refazendo)
+  if (!v && !msqFinal(t, w)) { // mn2: ainda não é a definitiva: a mão não mostra a arma velha (outra arma/skin) nem a do código
+    s.novo = null; if (s.gw !== gw) { const gh = s.g.userData.gh; while (gh.children.length) gh.remove(gh.children[0]); s.gk = null; s.gw = null; s.gvox = false; s.gunT = null; s.tp = tpInfo(t, w); }
+    return;
+  }
   s.w = w;
-  try { const sk = s.eu ? PROF.data?.equipped?.[w] : null, t = remoteGunTpl(w, sk), c = cloneShared(t); c.traverse(o => { if (o.isMesh) o.castShadow = CFG.gfx !== 'baixo'; }); s.novo = { t, c, w }; }
-  catch (e) { s.novo = null; s.gunT = null; s.tp = null; console.warn('menu: arma', e); }
+  try { const c = v ? msqVox(t, v) : cloneShared(t); c.traverse(o => { if (o.isMesh) o.castShadow = CFG.gfx !== 'baixo'; }); s.novo = { t, c, w, k, gw, vox: !!v }; }
+  catch (e) { s.novo = null; console.warn('menu: arma', e); }
 }
 function msqPasso(s) { // mn1: a cada quadro, um passo da peça nova do boneco (arma, avatar, o próprio boneco); true: gastou o passo
-  if (s.novo) { if (!msqPronto(s.novo.c)) return true; const { t, c, w } = s.novo, gh = s.g.userData.gh; s.novo = null; while (gh.children.length) gh.remove(gh.children[0]); gh.add(c); s.gunT = t; s.tp = tpInfo(t, w); return true; }
+  if (s.novo) { if (!msqPronto(s.novo.c)) return true; const { t, c, w, k, gw, vox } = s.novo, gh = s.g.userData.gh; s.novo = null; while (gh.children.length) gh.remove(gh.children[0]); gh.add(c); s.gunT = t; s.gk = k; s.gw = gw; s.gvox = vox; s.tp = tpInfo(t, w); return true; }
   if (s.eN) { if (!msqPronto(MSQ.avp ||= new THREE.Mesh(AVT.vazio ||= new THREE.BufferGeometry(), avtMat()))) return true; avtVestir(s.g, s.eN, false); s.e = s.eN; s.eN = null; msqSombra(s.g); return true; }
-  if (!s.g.visible) { if (!msqPronto(s.g)) return true; s.g.visible = true; return true; }
+  if (!s.g.visible) {
+    const tarde = performance.now() - s.t0 > MSQ_ESPERA; // mn2: avatar e arma definitiva, ou o prazo
+    if (!tarde && (!(s.e || AVT.falhou) || !s.gk)) return false;
+    if (!msqPronto(s.g)) return true; s.g.visible = true; return true;
+  }
   return false;
 }
 function msqGrupo() { // 4x por segundo: quem está no grupo, avatar, arma, rótulos e contador
@@ -37205,7 +37238,7 @@ function msqGrupo() { // 4x por segundo: quem está no grupo, avatar, arma, rót
     const m = L[i]; let s = MSQ.slots[i];
     if (s && (!m || s.id !== m.id || s.n !== m.n)) { msqLimpa(i); s = null; }
     if (!m) continue;
-    if (!s) { const g = playerModel('#5d6447'); g.userData.pmM = []; g.traverse(o => { if (o.isMesh) g.userData.pmM.push(o); }); g.visible = false; MSQ.sc.add(g); msqSombra(g); s = MSQ.slots[i] = { g, id: m.id, n: m.n, eu: m.eu, e: null, w: null, tp: null }; } // mn1: entra pronto (msqPasso)
+    if (!s) { const g = playerModel('#5d6447'); g.userData.pmM = []; g.traverse(o => { if (o.isMesh) g.userData.pmM.push(o); }); g.visible = false; MSQ.sc.add(g); msqSombra(g); s = MSQ.slots[i] = { g, id: m.id, n: m.n, eu: m.eu, e: null, w: null, tp: null, t0: performance.now() }; } // mn1: entra pronto (msqPasso)
     const cod = m.av || (AVT.mod ? AVT.mod.codificar(AVT.mod.aleatorio(AVT.mod.hashTxt('menu:' + m.n))) : null);
     if (!cod) { if (!AVT.falhou) avtMod(); }
     else if (!AVT.falhou) {
@@ -37294,7 +37327,7 @@ function msqQuadro(dt) {
   for (let i = 0; i < 4; i++) {
     const el = MSQ.lbl[i]; if (!el) continue; const P = MSQ_POS[i], y = msqAlt(P[0], P[1]);
     MSQV.set(P[0], y + (MSQ.slots[i] ? 2.08 : 0), P[1]).project(cam); const sx = (MSQV.x + 1) / 2 * w, sy = (1 - MSQV.y) / 2 * h;
-    if (MSQ.slots[i]) { el.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px) translate(-50%,-100%)`; continue; }
+    if (MSQ.slots[i]) { el.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px) translate(-50%,-100%)`; const ld = !MSQ.slots[i].g.visible; if (el.classList.contains('ld') !== ld) el.classList.toggle('ld', ld); continue; } // mn2: boneco ainda montando: o rótulo pisca
     MSQV.set(P[0], y + 1.8, P[1]).project(cam); const alt = Math.max(40, sy - (1 - MSQV.y) / 2 * h) | 0;
     if (el.dataset.h !== String(alt)) { el.dataset.h = alt; el.innerHTML = MSQ_SVG.pes(alt) + '<b>+ Convidar</b>'; }
     el.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px) translate(-50%,-100%) translateY(30px)`;
@@ -37514,7 +37547,7 @@ function arVox(w, f, list = []) {
   F.root.traverse(o => { if (o.isMesh && (o.name === 'voxBraco' || fpArm(o) || o.material?.name === '12ge')) o.visible = false; });
   g = new THREE.Group(); const gq = new THREE.Group(); gq.quaternion.copy(F.aq); gq.add(h); g.add(gq); g.updateMatrixWorld(true); /* ar3: o giro do aq num grupo de dentro: o espaço do g é o da arma reta (cano para -z, topo +y), o mesmo da caixa e das âncoras (antes as âncoras ficavam no espaço da tela de antes do giro: na pistola, girada ~17°, os pontos caíam fora das peças) */
   const ms = new THREE.Matrix4().multiplyMatrices(F.body.matrixWorld, F.C), T = new V3().setFromMatrixPosition(ms), mz = new V3().setFromMatrixPosition(F.mz.matrixWorld);
-  g.userData = { arVox: 1, muzzle: mz, sight: F.sl.clone().applyMatrix4(F.body.matrixWorld), anc: arVoxAnc(g, T, mz, F.P.view === 'pistol') };
+  g.userData = { arVox: 1, trig: T.clone(), muzzle: mz, sight: F.sl.clone().applyMatrix4(F.body.matrixWorld), anc: arVoxAnc(g, T, mz, F.P.view === 'pistol') };
   ARVX.cache.set(k, g); for (const [kk, x] of ARVX.cache) { if (ARVX.cache.size <= ARVX.max) break; if (!x.parent) ARVX.cache.delete(kk); }
   return g;
 }
@@ -37551,8 +37584,12 @@ function arModel() {
   const key = [w, f, att, list.join()].join('|'); if (ARV.key === key) { arTags(); return; } ARV.key = key;
   while (ARV.pivot.children.length) { const c = ARV.pivot.children[0]; ARV.pivot.remove(c); if (!c.userData.arVox) c.traverse(o => o.geometry?.dispose()); }
   let g = arVox(w, f, list), box;
-  if (g === 'espera') setTimeout(() => { if (ARV?.key === key) { ARV.key = null; arModel(); } }, 500); // o pacote chega: troca
-  if (g && g !== 'espera') { g.position.set(0, 0, 0); box = arCaixa(g); }
+  $('#arCv').parentElement.classList.toggle('arLd', g === 'espera');
+  if (g === 'espera') { // mn2: o pacote da arma ainda baixa: o palco fica vazio ("Carregando") e não mostra a arma feita no código no lugar dela
+    setTimeout(() => { if (ARV?.key === key) { ARV.key = null; arModel(); } }, 500); // o pacote chega: troca
+    ARV.gun = null; ARV.anc = null; ARV.r.clear(); arTags(); return;
+  }
+  if (g) { g.position.set(0, 0, 0); box = arCaixa(g); }
   else {
     GM_PROC = att; try { g = gunModel(w, true, f); } finally { GM_PROC = false; } // sem pacote: a arma feita no código, com as peças
     g.updateMatrixWorld(true); box = new THREE.Box3().setFromObject(g); // medida sem as peças (o feixe do laser tem 2,5 m)
@@ -37721,10 +37758,10 @@ function thDepois() { // loja fechada na partida: tenta de novo no próximo óci
 // skin, e na 1ª o contexto WebGL dela) só começa depois que o palco do menu e o seu boneco já estão na tela e passou THMENU.ms da
 // abertura; antes começava 2 s depois da abertura e disputava a abertura com o palco (3 a 5 tarefas de 0,5 a 1,8 s nos primeiros 30 s,
 // a 1ª com o contexto WebGL dela, ~1 s). Com o Arsenal ou a loja abertos não espera; na 2ª sessão em diante elas vêm do IndexedDB.
-const THMENU = { ms: 30e3 };
+const THMENU = { ms: 30e3, parado: 5e3 };
 function thMenuLivre() {
   if (C.buyOpen || !$('#arsenalPane').classList.contains('hidden')) return true;
-  if (performance.now() < THMENU.ms) return false;
+  if (performance.now() < THMENU.ms || performance.now() - B11M.t < THMENU.parado) return false; // e a pessoa parada há THMENU.parado
   const mn = $('#menu'); if (mn.classList.contains('hidden') || mn.dataset.tab !== 'play' || window.__semFundo3d) return true; // sem palco: só o prazo
   const s = MSQ.slots[0]; return !!(MSQ.ok && s && s.g.visible && !s.novo && !s.eN);
 }
@@ -37745,8 +37782,7 @@ function thPump() {
     THP.criar = Math.round(performance.now() - t0); setTimeout(thPump, 10); return; // a 1ª vez é um passo só dela; a miniatura vem no próximo
   }
   const [w, f] = k.split(':'); let g; TP8.th++; try { g = arVox(w, f || null); } finally { TP8.th--; } // TP8: os pacotes que a miniatura pedir são só da loja
-  if (g === 'espera' && (TH.n[k] = (TH.n[k] || 0) + 1) < 60) { thQ.push(thQ.shift()); setTimeout(thPump, thQ.length > 1 ? 10 : 300); return; } // a da mão: o pacote baixando (até ~60 voltas; depois fica a do código); enquanto isso as outras da fila andam
-  const semPacote = g === 'espera'; // desistiu de esperar o pacote: a do código fica só nesta sessão (não vai para o IndexedDB)
+  if (g === 'espera') { const n = TH.n[k] = (TH.n[k] || 0) + 1; thQ.push(thQ.shift()); setTimeout(thPump, n > 60 ? 2000 : thQ.length > 1 ? 10 : 300); return; } // a da mão: o pacote baixando; enquanto isso as outras da fila andam. mn2: não desiste para a feita no código (o cartão fica vazio até o pacote chegar; depois de ~60 voltas, olha a cada 2 s)
   const vx = g && g !== 'espera', par = vx ? g.parent : null, p0 = vx ? g.position.clone() : null; if (!vx) g = gunModel(w, true, f || null); else { par?.remove(g); g.position.set(0, 0, 0); }
   const box = vx ? arCaixa(g) : new THREE.Box3().setFromObject(g), ctr = box.getCenter(new V3()), sz = box.getSize(new V3());
   g.position.sub(ctr); TH.sc.add(g);
@@ -37755,7 +37791,7 @@ function thPump() {
   THP.ocup = true; let ms = performance.now() - t0; const ms0 = Math.round(ms);
   const solta = () => { TH.sc.remove(g); if (vx) { g.position.copy(p0); par?.add(g); } else g.traverse(o => o.geometry?.dispose()); }; // a da mão é do cache (e pode estar no Armeiro)
   const passo = (fn, nome) => () => { const t = performance.now(); try { fn(); } catch (e) { console.warn('miniatura', k, e); THP.ocup = false; if (g.parent === TH.sc) solta(); const i = thQ.indexOf(k); if (i >= 0) thQ.splice(i, 1); if (thQ.length) setTimeout(thPump, 10); } const d = performance.now() - t; ms += d; est[nome] = Math.round(d); };
-  const done = (url, b) => { THP.ocup = false; THP.log.push([k, Math.round(ms), Math.round(performance.now() - t0), est]); thPronta(k, url); if (!semPacote) thDbGuarda(k, b); if (thQ.length) setTimeout(thPump, 10); };
+  const done = (url, b) => { THP.ocup = false; THP.log.push([k, Math.round(ms), Math.round(performance.now() - t0), est]); thPronta(k, url); thDbGuarda(k, b); if (thQ.length) setTimeout(thPump, 10); };
   let pend = []; const est = { monta: ms0 }; // est: ms de cada passo no fio principal (monta, desenha, png); quanto esperou a compilação (prog) e a placa (gpu), e se a espera acabou no prazo (THP.max)
   if (TH.par) try { for (const m of TH.r.compile(TH.sc, TH.cam)) { const pg = TH.r.properties.get(m).currentProgram; if (pg) pend.push(pg); } } catch (e) { pend = []; }
   const copia = passo(() => { // sem leitura pronta (WebGL1 / contexto perdido): o caminho antigo, que espera a placa parado
