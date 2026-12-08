@@ -53,8 +53,7 @@ test('bot que chega onde viu o inimigo por último segue andando (não fica pula
     b.lastSeen = [n0.x + .3, n0.z + .2]; b.lastSeenT = T.NOW; T.S.phaseEnd = T.NOW + 600; // já está no ponto do avistamento, que vale por mais 8 s
     const L = []; let pulos = 0, ar = false;
     for (let i = 0; i < 24; i++) { T.sim(.25); const y = b.body.pos.y; if (y > .3 && !ar) pulos++; ar = y > .3; L.push([b.body.pos.x, b.body.pos.z]); }
-    const fim = L[L.length - 1];
-    return { andou: Math.hypot(fim[0] - n0.x, fim[1] - n0.z), pulos };
+    return { andou: Math.max(...L.map(([x, z]) => Math.hypot(x - n0.x, z - n0.z))), pulos }; // o maior afastamento: o destino sorteado depois pode trazê-lo de volta
   });
   assert.ok(r.andou > 4, 'o bot sai do ponto ' + JSON.stringify(r));
   assert.equal(r.pulos, 0, 'sem pular no lugar ' + JSON.stringify(r));
