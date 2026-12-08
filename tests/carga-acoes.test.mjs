@@ -9,7 +9,8 @@ let J, P0, solta;
 before(async () => {
   J = await abrirJogo();
   // os braços do boneco (AVB) saem de um Worker segundos depois de a arma ir para a mão; numa placa rápida o aquecimento acaba antes
-  // (TP3). Aqui o script do Worker só chega depois do aquecimento, como lá.
+  // (TP3). Aqui o script do Worker só chega depois do aquecimento, como lá: é solto ~3 s antes da 1ª troca para a faca, para os braços
+  // chegarem no meio das trocas (TP7; com a máquina carregada era assim que a faca chegava a 5-8 s).
   const liberado = new Promise(r => { solta = r; });
   await J.ctx.route(/js\/avatar\/trabalhador\.js/, async r => { await liberado; r.continue(); });
   // pipeline do ANGLE: programa + formato de cada atributo + tipo do índice + estado de desenho + alvo; o 1º desenho com vértices de
@@ -28,7 +29,6 @@ before(async () => {
   await criarSala(J.page, { mode: 'dm', map: 'arena', bots: 1 });
   await J.page.waitForFunction(() => !document.getElementById('warmMsg'), null, { timeout: 300000, polling: 500 }); // fim do aquecimento
   P0 = await noJogo(J.page, T => { window.__pipes.fim = true; return T.renderer.info.programs.map(p => p.name + '#' + p.id); });
-  solta();
 }, { timeout: 600000 });
 after(async () => { await J?.fechar(); });
 
@@ -53,10 +53,12 @@ test('Arena: as primeiras ações (e a 1ª troca de arma) não compilam programa
   await passo(T => { T.inputUp('Mouse0'); T.inputDown('Mouse2'); });
   await passo(T => { T.inputDown('Mouse0'); });
   await passo(T => { T.inputUp('Mouse0'); T.inputUp('Mouse2'); T.inputDown('KeyR'); }, 3);
-  const base = []; for (let i = 0; i < 5; i++) base.push(await custo(() => { }));
+  // quadro comum sem subida no ócio (TP7: os braços do boneco que chegam sobem um atributo por quadro; esses quadros não são "comuns")
+  const base = []; for (let i = 0; i < 5; i++) { await J.page.waitForFunction(() => !window.__T.TP5.fila?.length, null, { timeout: 120000, polling: 100 }); base.push(await custo(() => { })); }
   await troca('pistola', T => { T.inputDown('Digit2'); });
   await passo(T => { T.inputDown('Mouse0'); });
   await passo(T => { T.inputUp('Mouse0'); });
+  solta(); await J.page.waitForTimeout(3000); // os braços do boneco começam a chegar
   await troca('faca', T => { T.inputDown('Digit3'); });
   await passo(T => { T.inputDown('Mouse0'); });
   await passo(T => { T.inputUp('Mouse0'); });
@@ -64,7 +66,7 @@ test('Arena: as primeiras ações (e a 1ª troca de arma) não compilam programa
   await passo(T => { T.inputDown('Mouse0'); });
   await passo(T => { T.inputUp('Mouse0'); }, 3); // a granada cai e explode
   await troca('primária', T => { T.inputDown('Digit1'); });
-  const b0 = base.sort((x, y) => x - y)[2], limite = 1500 + 15 * b0;
+  const b0 = base.sort((x, y) => x - y)[2], limite = 1500 + 15 * Math.min(b0, 100); // o quadro comum entra no limite até 100 ms (máquina carregada), não mais
   console.log('# 1ª troca (ms, js + 2 quadros com finish):', JSON.stringify(TROCAS), 'quadro comum', b0);
   for (const [k, ms] of Object.entries(TROCAS)) assert.ok(ms <= limite, `1ª troca para ${k}: ${ms} ms (quadro comum ${b0} ms, limite ${limite}): ${JSON.stringify(TROCAS)}`);
   await J.page.waitForFunction(() => [...window.__T.AVB.ent.values()].some(e => e?.geo), null, { timeout: 180000, polling: 500 }); // os braços do boneco chegaram

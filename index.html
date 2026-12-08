@@ -18097,6 +18097,7 @@ function warmUp(M) {
     const k = [o.material].flat().map(m => m.uuid).join() + o.type + !!o.isInstancedMesh + !!o.instanceColor + !!ga.color + !!ga.tangent + !!o.morphTargetInfluences; // 6-g07: isInstancedMesh
     if (!seen.has(k)) { seen.add(k); items.push([o, cam, g]); }
   });
+  { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(9), 3)); g.setIndex([0, 1, 2]); const o = new THREE.Mesh(g, tp5Mat()); o.frustumCulled = false; vmWarm.add(o); items.push([o, vmCam, vmScene]); } // TP7: o material das subidas de índice
   warmBracos(items, seen); tp3Pele(items, vmWarm); // 6-g07; TP3
   b08Aquecer(M); // O1-B08: pede as armas baixadas da partida (bots e inventário)
   const sombraMats = warmSombras(items, warm); // 6-g06
@@ -18183,8 +18184,8 @@ function tp1Espera(W, fim) {
 // na mão (vmSetWeapon) e a cena da arma é desenhada uma vez (1 triângulo por malha, como no TP1: sobe malhas e texturas, compila e
 // monta os pipelines), atrás da tela de carga; depois volta a arma da mão. As montadas ficam no cache da arma (VMC, até 6; a faca e as
 // granadas são remontadas na troca, mas as malhas em voxel delas ficam na placa). Os braços do boneco (AVB) dessas armas, que chegam
-// do Worker depois, sobem num quadro de ócio (tp5Sobe: malha com material invisível, o three sobe sem desenhar) e não na troca.
-const TP5 = { g: null, inv: null, n: 0, ult: null }; // n: malhas subidas por tp5Sobe; ult: armas montadas no último aquecimento (testes)
+// do Worker depois, sobem no ócio (tp5Sobe, TP7: material invisível, o three sobe sem desenhar) antes de entrar nos braços.
+const TP5 = { g: null, inv: null, n: 0, ult: null, fila: [], folga: .5, troca: -1e9, folgaMs: 1500 }; // n: pedaços subidos por tp5Sobe; fila: [atributo, fim, índice?]; folga/folgaMs: tempo de jogo/de relógio depois da troca (vmSetWeapon marca troca); ult: armas montadas no último aquecimento (testes)
 function tp5Ids() {
   const L = [G.inv.primary, G.inv.secondary, G.inv.third, 'knife'], nade = ['he', 'flash', 'smoke', 'molotov', 'inc', 'decoy', 'semtex', 'monkey', 'clay'].find(k => G.inv[k] > 0);
   if (nade) L.push(nade); return [...new Set(L.filter(id => id && hasW(id)))];
@@ -18202,10 +18203,30 @@ function tp5Armas() {
   } catch (e) { console.warn('TP5', e); }
   finally { if (feitas.length) vmSetWeapon(cur); TP5.ult = feitas; }
 }
-function tp5Sobe(geo) { // sobe a malha no próximo desenho da cena da arma, sem desenhar (material invisível: o three sobe e não põe na lista)
-  if (!geo) return; if (!TP5.g) { TP5.g = new THREE.Group(); TP5.inv = new THREE.MeshBasicMaterial({ visible: false }); vmScene.add(TP5.g); }
-  const m = new THREE.Mesh(geo, TP5.inv); m.frustumCulled = false; TP5.g.add(m);
+// TP7: a subida dos braços do boneco que chegam do Worker é feita aos pedaços: um atributo (ou o índice) por quadro, cada um numa
+// geometria provisória que só aponta para aquele atributo (o three sobe por atributo; a provisória nunca é descartada, para não apagar o
+// buffer), e nunca perto de uma troca de arma (G.switchEnd no tempo do jogo e TP5.troca no relógio). A malha nova só entra nos braços
+// (AVB.ent + avbTodos) depois de subir inteira (fim). Medido (tests/carga-acoes.test.mjs com o Worker lento, SwiftShader): os braços
+// do fuzil chegavam bem na 1ª troca para a faca e eram trocados na hora; a malha inteira (~35 MB) subia no quadro da troca e, com a
+// placa ocupada, o bufferData esperava 5-9 s. E o índice nunca subia pelo material invisível (o three só sobe o índice no desenho):
+// ia no 1º desenho dos braços, na troca para a granada (1,3-6,6 s).
+function tp5Sobe(geo, fim) {
+  if (!geo || !inGame) { fim?.(); return; }
+  for (const a of Object.values(geo.attributes)) TP5.fila.push([a, null, false]);
+  if (geo.index) TP5.fila.push([geo.index, null, true]); TP5.fila.push([null, fim || null]);
 }
+function tp5Quadro() { // antes do desenho: no máximo um atributo por quadro, fora das trocas de arma
+  if (!TP5.fila.length || WARM || now < (G.switchEnd || 0) + TP5.folga || performance.now() - TP5.troca < TP5.folgaMs) return;
+  if (!TP5.g) { TP5.g = new THREE.Group(); TP5.inv = new THREE.MeshBasicMaterial({ visible: false }); vmScene.add(TP5.g); }
+  while (TP5.fila.length && !TP5.fila[0][0]) { const f = TP5.fila.shift()[1]; try { f?.(); } catch (e) { console.warn('TP5', e); } } // fim de uma malha: entra
+  const it = TP5.fila.shift(); if (!it) return; const a = it[0], g = new THREE.BufferGeometry();
+  // atributo: material invisível (o three sobe no projectObject e não desenha). Índice: o three só sobe o índice no desenho
+  // (bindingStates.setup), então ele vai num desenho de 0 vértices (drawRange 0: sobe e o ANGLE não desenha nada) com um material
+  // básico já compilado no aquecimento (tp5Mat)
+  if (it[2]) { g.setIndex(a); g.setDrawRange(0, 0); } else g.setAttribute('p', a);
+  const m = new THREE.Mesh(g, it[2] ? tp5Mat() : TP5.inv); m.frustumCulled = false; TP5.g.add(m);
+}
+function tp5Mat() { return TP5.mat ||= new THREE.MeshBasicMaterial({ name: 'tp5' }); }
 function tp5Limpa() { if (TP5.g?.children.length) { TP5.n += TP5.g.children.length; TP5.g.clear(); } } // depois do quadro desenhado
 // ===== TP5 fim =====
 // ===== TP6: armas baixadas (glTF) desenhadas uma vez atrás da câmera antes do 1º uso =====
@@ -21895,7 +21916,7 @@ function avbPede(ch, cod, nome, ossos) {
     .then(vx => new Promise((ok, erro) => { const w = avbWorker(); if (!w) return erro('sem Worker'); const id = ++AVB.n; AVB.cb.set(id, d => d.err ? erro(d.err) : ok(d.r)); w.postMessage({ id, tipo: 'braco', cod, vx, ...ossos }, [vx]); }))
     .then(r => { avbIdbPoe(kdb, r.buf.slice(0)); return r; }))
     .then(r => { AVB.info = r.info; return vxwPede('bracos', r.buf, false); })
-    .then(r => { const e = vxEnt('bracos', r); if (!e) throw 'vazio'; if (AVB.ent.get(ch)?.p !== 1) { e.geo.dispose(); return; } e.ms = Math.round(performance.now() - t0); AVB.ent.set(ch, e); avbTodos(); tp5Sobe(e.geo); }) // TP5: sobe já (a arma guardada no cache que trocou de malha não espera a troca)
+    .then(r => { const e = vxEnt('bracos', r); if (!e) throw 'vazio'; if (AVB.ent.get(ch)?.p !== 1) { e.geo.dispose(); return; } e.ms = Math.round(performance.now() - t0); tp5Sobe(e.geo, () => { if (AVB.ent.get(ch)?.p !== 1) { e.geo.dispose(); return; } AVB.ent.set(ch, e); avbTodos(); }); }) // TP5/TP7: sobe aos pedaços no ócio e só então entra nos braços
     .catch(x => { console.warn('avb', nome, x); if (AVB.ent.get(ch)?.p === 1) AVB.ent.set(ch, null); });
 }
 function avbTodos() { /* troca do boneco (ou malha pronta): todos os braços vivos; as malhas de outro boneco saem */
@@ -23320,6 +23341,7 @@ function knCurl(R) { for (let i = 0; i < 3; i++) R.idx[i].quaternion.copy(R.mid[
 // antebraço seguem por IK (o ombro avança se o braço não alcança)
 const _kn = { m: new THREE.Matrix4(), p: new V3(), q: new THREE.Quaternion(), s: new V3(), t: new V3(), c: new V3() };
 function vmSetWeapon(id) {
+  TP5.troca = performance.now(); // TP7: as subidas do ócio esperam a troca assentar
   if (vmGun) { vmRoot.remove(vmGun); if (!VMC.dono.has(vmGun)) vmGun.traverse(o => { if (!o.geometry?.userData.keep) o.geometry?.dispose(); o.skeleton?.dispose(); }); } // 6-w17: a guardada no cache fica inteira; esqueleto: a textura dos ossos de cada cópia do pacote (SkeletonUtils.clone) ficava na placa a cada troca
   if (ARMS.knife) { ARMS.knife.removeFromParent(); ARMS.knife = null; } // a faca antiga sai do soquete dos braços
   if (ARMS.gunC) { ARMS.gunC.removeFromParent(); ARMS.gunC.visible = true; } // (w3: a espera do pacote escondia)
@@ -38006,7 +38028,7 @@ function zSombraQuadro() {
   }
 }
 function renderScene() {
-  tp6Quadro(); // TP6
+  tp5Quadro(); tp6Quadro(); // TP7, TP6
   sky.position.copy(camera.position); if (CULL.length) zCull(); b10Quadro(); vjQuadro(); // O1-B10, O4-D04
   if (CFG.gfx === 'alto') { zSombraQuadro(); gradePass.uniforms.time.value = now % 100; g01Composer(); composer.render(); } // 6-g01
   else { renderer.clear(); renderer.render(scene, camera); renderer.clearDepth(); renderer.render(vmScene, vmCam); akPassada(() => renderer.render(vmScene, vmCam)); if (posLeve()) gradeMedio(); } tp5Limpa(); tp6Limpa(); // TP5, TP6; Médio no Sanatório: cor da área com cópia; na Vila ela vem no shader dos materiais (O1-B10)
