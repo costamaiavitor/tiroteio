@@ -130,6 +130,7 @@ export function gerarBraco(cfg0, pack) {
   const temPose = Array.isArray(pack.pose) && pack.pose.length === nb;
   const JS = new Array(nb).fill(null); /* falange do pacote: [junta de cima, junta de baixo, a de baixo é junta (não a ponta)] (fc3: linha das juntas) */
   const DEDO = new Int8Array(nb).fill(-1); /* vinco: palma 0, dedos 1-4 (do mínimo ao indicador), polegar 5; -1 fora da mão */
+  const MAOL = new Int8Array(nb); /* pm2: de que mão é o osso (0 ou 1): na pose da pistola as duas mãos se tocam e o contato entre elas também marca */
   const H0 = {}, MB = new Array(nb).fill(null), CK = new Array(nb).fill(null), info = { lados: {} }; /* CK: onde o ponto levado pode cair (falange: perto do trecho do dedo do boneco; mão: fora dos dedos dobrados do boneco) */
   for (const s in L) {
     const X = L[s], sa = ladoAv[s], H = k['hd' + sa], Sa = k['S' + sa], Ea = k['E' + sa], Wa = k['W' + sa];
@@ -182,6 +183,7 @@ export function gerarBraco(cfg0, pack) {
       c.forEach((b, q) => { JS[b] = [J[q], J[q + 1], q < 2]; GR[b] = envNovo(J[q], J[q + 1], FhP[0]); MB[b] = seg[q]; CK[b] = { t: 1, a: JA[q], b: JA[q + 1], r: (poli.length === 3 ? BRACO.rPol : BRACO.rDedo) + infL }; }); };
     X.dedos.forEach((c, n) => falange(c, dedA[n]));
     if (X.pol) falange(X.pol, polA);
+    for (const b of X.sub) MAOL[b] = s === 'L' ? 1 : 0;
     for (const b of X.sub) if (!fal.has(b)) DEDO[b] = 0; X.dedos.forEach((c, n) => { for (const b of c) DEDO[b] = n + 1; }); if (X.pol) for (const b of X.pol) DEDO[b] = 5;
     info.lados[s] = { avatar: sa, espelho: esp, palma: ex, rUP, rFP, rUA, rFA, radU, radF, radH, syU, syF, syH, dedos: X.dedos.length, pol: !!X.pol, S: X.S.toArray().map(x => +x.toFixed(1)), E: X.E.toArray().map(x => +x.toFixed(1)), W: X.W.toArray().map(x => +x.toFixed(1)) };
   }
@@ -303,8 +305,9 @@ export function gerarBraco(cfg0, pack) {
         if (n) { d += w * (SM[m] * nx + SM[m + 4] * ny + SM[m + 8] * nz); f += w * (SM[m + 1] * nx + SM[m + 5] * ny + SM[m + 9] * nz); g += w * (SM[m + 2] * nx + SM[m + 6] * ny + SM[m + 10] * nz); } }
       o[0] = a * kz; o[1] = b * kz; o[2] = c * kz; if (n) { const l = Math.hypot(d, f, g) || 1; n[0] = d / l; n[1] = f / l; n[2] = g / l; } };
     const nf = Vf.length / 4, QP = new Float32Array(nf * 3), QN = new Float32Array(nf * 3), LBf = new Int8Array(nf), o3 = [0, 0, 0], n3 = [0, 0, 0];
+    const osso = src => { let bw = -1, b = 0; for (let q = 0; q < 4; q++) if (SBW[src * 4 + q] > bw) { bw = SBW[src * 4 + q]; b = SBI[src * 4 + q]; } return b; };
     const labD = src => { const ac = [0, 0, 0, 0, 0, 0]; let mao = 0; for (let q = 0; q < 4; q++) { const d = DEDO[SBI[src * 4 + q]], w = SBW[src * 4 + q]; if (d >= 0) { mao += w; ac[d] += w; } }
-      let l = mao > .5 ? 0 : -1, mw = BRACO.vinco.peso; for (let d = 1; d < 6; d++) if (ac[d] >= mw) { mw = ac[d]; l = d; } return l; };
+      let l = mao > .5 ? 0 : -1, mw = BRACO.vinco.peso; for (let d = 1; d < 6; d++) if (ac[d] >= mw) { mw = ac[d]; l = d; } return l < 0 ? l : l + 6 * MAOL[osso(src)]; }; /* pm2: rótulo + 6 na outra mão */
     const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
     for (let t = 0; t < nf; t++) { const x = t * 4, src = Math.floor(Vf[x + 3] / 64), mk = Vf[x + 3] % 64; let nx = 0, ny = 0, nz = 0; for (let f = 0; f < 6; f++) if (mk >> f & 1) { nx += VIZ6[f][0]; ny += VIZ6[f][1]; nz += VIZ6[f][2]; }
       posa(Vf[x] + .5, Vf[x + 1] + .5, Vf[x + 2] + .5, src, o3, n3, nx, ny, nz); if (!(nx || ny || nz)) n3[0] = n3[1] = n3[2] = 0;
@@ -312,7 +315,7 @@ export function gerarBraco(cfg0, pack) {
     const MG = P0.raio + 4, X0 = Math.floor(lo[0]) - MG, Y0 = Math.floor(lo[1]) - MG, Z0 = Math.floor(lo[2]) - MG, NX = Math.ceil(hi[0]) + MG - X0, NY = Math.ceil(hi[1]) + MG - Y0, NZ = Math.ceil(hi[2]) + MG - Z0;
     if (!(NX > 0 && NY > 0 && NZ > 0) || NX * NY * NZ > 6e7) return null;
     const G = new Uint8Array(NX * NY * NZ), cela = (x, y, z) => { const a = Math.floor(x) - X0, b = Math.floor(y) - Y0, c = Math.floor(z) - Z0; return a < 0 || b < 0 || c < 0 || a >= NX || b >= NY || c >= NZ ? -1 : (a * NY + b) * NZ + c; };
-    const marca = (x, y, z, v) => { for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) for (let c = 0; c < 2; c++) { const h = cela(x - .5 + a, y - .5 + b, z - .5 + c); if (h >= 0 && (v > 1 || !G[h])) G[h] = v; } }; /* 1 = braço (grossa); mão: 3 + rótulo (o do vinco: -1 fora da mão, 0 palma, 1-5 dedos) */
+    const marca = (x, y, z, v) => { for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) for (let c = 0; c < 2; c++) { const h = cela(x - .5 + a, y - .5 + b, z - .5 + c); if (h >= 0 && (v > 1 || !G[h])) G[h] = v; } }; /* 1 = braço (grossa); mão: 3 + rótulo (o do vinco: -1 fora da mão, 0 palma, 1-5 dedos; + 6 na mão esquerda) */
     for (let x = 0; x < Vc.length; x += 4) { const src = Math.floor(Vc[x + 3] / 64); for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) for (let c = 0; c < 2; c++) { posa(Vc[x] * 2 + a + .5, Vc[x + 1] * 2 + b + .5, Vc[x + 2] * 2 + c + .5, src, o3); marca(o3[0], o3[1], o3[2], 1); } }
     for (let t = 0; t < nf; t++) marca(QP[t * 3], QP[t * 3 + 1], QP[t * 3 + 2], LBf[t] + 3);
     // direções (espiral na esfera) e passos dos raios
@@ -321,20 +324,19 @@ export function gerarBraco(cfg0, pack) {
     const OFS = []; for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) for (let c = -2; c <= 2; c++) { const d2 = a * a + b * b + c * c; if (d2 && d2 <= 4) OFS.push((a * NY + b) * NZ + c); }
     // junta: na amarração, o cubo da falange a até BRACO.pose.largura (unidades finas) do plano de uma junta (perpendicular ao osso): a linha
     // dos nós (a junta de cima da primeira falange) e as das outras juntas, uma por junta
-    const osso = src => { let bw = -1, b = 0; for (let q = 0; q < 4; q++) if (SBW[src * 4 + q] > bw) { bw = SBW[src * 4 + q]; b = SBI[src * 4 + q]; } return b; };
     const naJunta = (b, x, y, z) => { const j = JS[b]; if (!j) return false; const [a, c, fim] = j, dx = c.x - a.x, dy = c.y - a.y, dz = c.z - a.z, l = Math.hypot(dx, dy, dz) || 1, e = ((x - a.x) * dx + (y - a.y) * dy + (z - a.z) * dz) / l;
       return Math.abs(e) < P0.largura || fim && Math.abs(l - e) < P0.largura; };
-    const so = new Float32Array(nf), HI = new Uint32Array(10); let aoS = 0, nC = 0, nJ = 0;
+    const so = new Float32Array(nf), HI = new Uint32Array(10); let aoS = 0, nC = 0, nJ = 0, nM = 0;
     for (let t = 0; t < nf; t++) {
       let m = 1; const px = QP[t * 3], py = QP[t * 3 + 1], pz = QP[t * 3 + 2], nx = QN[t * 3], ny = QN[t * 3 + 1], nz = QN[t * 3 + 2];
       if (nx || ny || nz) { let oc = 0, wt = 0; const sx = px + nx * 1.5, sy = py + ny * 1.5, sz = pz + nz * 1.5;
         for (let q = 0; q < ND; q++) { const dx = DIR[q * 3], dy = DIR[q * 3 + 1], dz = DIR[q * 3 + 2], cs = dx * nx + dy * ny + dz * nz; if (cs < .15) continue; wt += cs;
           for (const s2 of PAS) { const h = cela(sx + dx * s2, sy + dy * s2, sz + dz * s2); if (h >= 0 && G[h]) { oc += cs * (1 - .5 * s2 / P0.raio); break; } } }
         const ao = wt ? oc / wt : 0; aoS += ao; HI[Math.min(9, Math.floor(ao * 10))]++; m *= 1 - P0.ao * Math.max(0, (ao - P0.ao0) / (1 - P0.ao0)); } /* ao0: o que a superfície lisa já dá (raios rasantes na grade) não escurece */
-      const d = LBf[t]; if (d >= 0) { const h = cela(px, py, pz); if (h >= 0) for (const o of OFS) { const f = G[h + o] - 3; if (f >= 0 && f !== d && (d > 0 || f > 0)) { m *= P0.contato; nC++; break; } } }
+      const d = LBf[t]; if (d >= 0) { const h = cela(px, py, pz); if (h >= 0) for (const o of OFS) { const f = G[h + o] - 3; if (f >= 0 && (f >= 6) !== (d >= 6) || f >= 0 && f !== d && (d % 6 > 0 || f % 6 > 0)) { m *= P0.contato; nC++; if ((f >= 6) !== (d >= 6)) nM++; break; } /* pm2: a outra mão sempre marca */ } }
       const x = t * 4; if (naJunta(osso(Math.floor(Vf[x + 3] / 64)), Vf[x] + .5, Vf[x + 1] + .5, Vf[x + 2] + .5)) { m *= P0.junta; nJ++; }
       so[t] = m; }
-    info.pose = { ao: +(aoS / Math.max(1, nf)).toFixed(3), hist: Array.from(HI), contato: nC, junta: nJ, grade: [NX, NY, NZ] };
+    info.pose = { ao: +(aoS / Math.max(1, nf)).toFixed(3), hist: Array.from(HI), contato: nC, maos: nM, junta: nJ, grade: [NX, NY, NZ] };
     return so;
   };
   const SO = temPose ? sombraPose(Vc, Vf) : null; if (SO) Vf.so = SO;
