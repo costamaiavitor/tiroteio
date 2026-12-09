@@ -19121,15 +19121,11 @@ const SKINS = [
   { id: 'areia', name: 'Areia', r: 0, pat: 'solid', c: ['#b59d74'], m: .2, rg: .7 },
   { id: 'oceano', name: 'Oceano', r: 1, pat: 'digital', c: ['#1d4e7a', '#2d6fa8', '#0f2d4a', '#6aa6d6'] },
   { id: 'cereja', name: 'Cereja', r: 1, pat: 'solid', c: ['#a3141f'], m: .75, rg: .28 },
-  { id: 'carbono', name: 'Carbono', r: 1, pat: 'carbon', c: ['#1b1c1f', '#34363b'], m: .4, rg: .35 },
-  { id: 'artico', name: 'Ártico', r: 1, pat: 'camo', c: ['#e4e8ec', '#a9b1ba', '#6d7580', '#ffffff'] },
   { id: 'tigre', name: 'Tigre', r: 2, pat: 'tiger', c: ['#e07a1c', '#1a1208'] },
   { id: 'colmeia', name: 'Colmeia', r: 2, pat: 'hex', c: ['#0f3b3a', '#35e0c8', '#156c64'], m: .6, rg: .35 },
   { id: 'crepusculo', name: 'Crepúsculo', r: 2, pat: 'fade', c: ['#ff7a2e', '#d8327a', '#4a2a8a'], m: .7, rg: .25 },
   { id: 'damasco', name: 'Damasco', r: 2, pat: 'damascus', c: ['#9a9da4', '#3c3f45'], m: .95, rg: .22 },
-  { id: 'neon', name: 'Neon', r: 3, pat: 'circuit', c: ['#0b0b12', '#39e6ff', '#ff4fd8'], glow: 1 },
   { id: 'lava', name: 'Lava', r: 3, pat: 'lava', c: ['#1d0f0b', '#ff5a14'], glow: 1 },
-  { id: 'asiimov', name: 'Asiimov', r: 3, pat: 'asiimov', c: ['#eef0f2', '#ff7a1a', '#1a1a1c'], m: .2, rg: .5 },
   { id: 'esmeralda', name: 'Esmeralda', r: 3, pat: 'fade', c: ['#063024', '#1fd18a', '#0b5a3a'], m: .9, rg: .18 },
   { id: 'ouro', name: 'Ouro', r: 4, pat: 'gold', c: ['#d9a93e', '#8a6420'], m: 1, rg: .16 },
   { id: 'dragao', name: 'Dragão', r: 4, pat: 'dragon', c: ['#7a0c0c', '#e8b440', '#ff3a10'], m: .6, rg: .3, glow: 1 },
@@ -19142,17 +19138,22 @@ const SKINS = [
   { id: 'xadrez', name: 'Xadrez', r: 1, pat: 'checker', c: ['#141416', '#e6e6e8'], m: .3, rg: .4 },
   { id: 'marinha', name: 'Marinha', r: 1, pat: 'camo', c: ['#1d2a44', '#2e4470', '#0f1626', '#5a74a8'] },
   { id: 'respingo', name: 'Respingo', r: 2, pat: 'splatter', c: ['#f2f2f2', '#ff2f6a', '#1fb6ff', '#ffd21f'], m: .2, rg: .5 },
-  { id: 'marmore', name: 'Mármore', r: 2, pat: 'marble', c: ['#ece8e2', '#7a7066'], m: .25, rg: .2 },
   { id: 'zebra', name: 'Zebra', r: 2, pat: 'tiger', c: ['#f0f0f0', '#101010'] },
   { id: 'aurora', name: 'Aurora', r: 2, pat: 'fade', c: ['#0a6a5a', '#2ae0b0', '#6a3aff'], m: .7, rg: .25 },
-  { id: 'veneno', name: 'Veneno', r: 3, pat: 'circuit', c: ['#08120a', '#4aff4a', '#c8ff2a'], glow: 1 },
-  { id: 'obsidiana', name: 'Obsidiana', r: 3, pat: 'marble', c: ['#0c0c10', '#6a3aff'], m: .8, rg: .12 },
   { id: 'gelo', name: 'Gelo Eterno', r: 3, pat: 'lava', c: ['#0a1a2e', '#7ae0ff'], glow: 1 },
   { id: 'rubi', name: 'Rubi', r: 3, pat: 'fade', c: ['#3a0010', '#e0103a', '#ff6a8a'], m: .95, rg: .15 },
-  { id: 'platina', name: 'Platina', r: 4, pat: 'gold', c: ['#d8dde4', '#7a8290'], m: 1, rg: .12 },
   { id: 'fenix', name: 'Fênix', r: 4, pat: 'dragon', c: ['#2a0a00', '#ffd040', '#ff7a10'], m: .6, rg: .3, glow: 1 },
 ];
 const SKIN_BY = Object.fromEntries(SKINS.map(s => [s.id, s]));
+// sk1 (09/12): skins tiradas do catálogo, vistas uma a uma na AK em voxel do Arsenal. Ficaram de fora as que na arma em voxel parecem
+// ruído ou a arma sem acabamento: Neon e Veneno (traços finos soltos de "circuito" e texto espelhado), Carbono (trama de 8 px vira
+// chiado cinza), Ártico, Mármore e Platina (claras e lisas: parecem a arma cinza de reserva), Obsidiana (preta com veios quase
+// invisíveis: igual à arma sem skin) e Asiimov (desenho para UV do CS: na projeção da arma vira blocos brancos e pretos soltos).
+// Quem tinha: a skin vira a parecida da MESMA raridade nessa arma (equipada continua equipada); se já tinha essa, vira o XP de uma
+// repetida da raridade (DUP_XP), como na Caixa. cleanProf faz a troca ao ler o perfil (local e nuvem) e quem lê salva logo.
+// [raridade antiga, substituta]
+const SKIN_FORA = { neon: [3, 'gelo'], veneno: [3, 'esmeralda'], obsidiana: [3, 'gelo'], asiimov: [3, 'lava'], carbono: [1, 'xadrez'], artico: [1, 'marinha'], marmore: [2, 'zebra'], platina: [4, 'ouro'] };
+const SKM = { n: 0 }; // sk1: quantas skins o último cleanProf trocou (quem lê o perfil salva de novo)
 // armas que podem ter skin (as armas maravilha ficam de fora: já têm visual próprio)
 const knifeModelOf = (id, eq) => id === 'knife' && (CAMPO.on && CAMPO.faca && eq === PROF.data?.equipped ? CAMPO.faca : eq?._faca) === 'karambit' ? 'karambit' : id; // qual faca a pessoa escolheu (no campo de tiro: a da estação)
 const SKIN_WEAPONS = () => Object.keys(W).filter(k => k === 'knife' || k === 'karambit' || (W[k].model && ['primary', 'secondary'].includes(W[k].slot) && !W[k].pap && !W[k].ls && !W[k].wonder && !['raygun', 'thundergun'].includes(k)));
@@ -19173,23 +19174,20 @@ function skinTex(f) {
       case 'camo': for (let k = 1; k < C.length; k++) for (let i = 0; i < 14; i++) { const x = R(0, S), y = R(0, S); for (let j = 0; j < 4; j++) blob(g, x + R(-18, 18), y + R(-12, 12), R(10, 26), R(6, 16), C[k]); } noise(g, 14); break;
       case 'digital': { const q = 8; for (let k = 1; k < C.length; k++) for (let i = 0; i < 22; i++) { let x = Math.floor(R(0, S / q)) * q, y = Math.floor(R(0, S / q)) * q; for (let j = 0; j < 7; j++) { g.fillStyle = C[k]; g.fillRect((x + S) % S, (y + S) % S, q * 2, q); x += (Math.floor(R(-1, 2))) * q; y += (Math.floor(R(-1, 2))) * q; } } noise(g, 8); break; }
       case 'tiger': g.fillStyle = C[1]; for (let i = 0; i < 16; i++) { const x0 = R(0, S), w = R(4, 12); g.beginPath(); g.moveTo(x0, -10); for (let y = 0; y <= S + 10; y += 16) g.lineTo(x0 + Math.sin(y / 30 + i) * 14 + R(-4, 4), y); for (let y = S + 10; y >= -10; y -= 16) g.lineTo(x0 + w * (.4 + Math.sin(y / 40) * .6) + Math.sin(y / 30 + i) * 14, y); g.fill(); } noise(g, 12); break;
-      case 'fade': { const gr = g.createLinearGradient(0, 0, S, S); C.forEach((c, i) => gr.addColorStop(i / (C.length - 1), c)); g.fillStyle = gr; g.fillRect(0, 0, S, S); noise(g, 6); wear(g); break; }
+      case 'fade': { const gr = g.createLinearGradient(0, 0, S, 0); C.forEach((c, i) => { gr.addColorStop(i / (C.length - 1) / 2, c); gr.addColorStop(1 - i / (C.length - 1) / 2, c); }); g.fillStyle = gr; g.fillRect(0, 0, S, S); noise(g, 6); wear(g); break; } // sk1: ida e volta (emenda sem degrau: a textura repete na projeção da arma)
       case 'hex': { const r = 14, h = r * Math.sqrt(3); g.lineWidth = 2; for (let row = -1; row < S / h + 1; row++) for (let col = -1; col < S / (r * 1.5) + 1; col++) { const cx = col * r * 1.5, cy = row * h + (col % 2 ? h / 2 : 0); g.beginPath(); for (let k = 0; k < 6; k++) g.lineTo(cx + Math.cos(k * Math.PI / 3) * (r - 1.5), cy + Math.sin(k * Math.PI / 3) * (r - 1.5)); g.closePath(); if (Math.random() < .18) { g.fillStyle = C[2]; g.fill(); } g.strokeStyle = C[1]; g.stroke(); } noise(g, 8); break; }
-      case 'carbon': for (let y = 0; y < S; y += 8) for (let x = 0; x < S; x += 8) { const on = ((x + y) / 8) % 2, gr = on ? g.createLinearGradient(x, y, x + 8, y) : g.createLinearGradient(x, y, x, y + 8); gr.addColorStop(0, C[0]); gr.addColorStop(.5, C[1]); gr.addColorStop(1, C[0]); g.fillStyle = gr; g.fillRect(x, y, 8, 8); } break;
       case 'damascus': for (let i = 0; i < 60; i++) { const y0 = i * S / 60; g.strokeStyle = i % 2 ? C[1] : C[0]; g.lineWidth = 3.2; g.beginPath(); for (let x = 0; x <= S; x += 4) g.lineTo(x, y0 + Math.sin(x / 22 + i * .3) * 9 + Math.sin(x / 9) * 2); g.stroke(); } noise(g, 10); break;
       case 'stripes': g.fillStyle = C[1]; g.fillRect(S * .36, 0, S * .1, S); g.fillRect(S * .54, 0, S * .1, S); g.fillStyle = C[2]; g.fillRect(S * .46, 0, S * .08, S); noise(g, 8); wear(g); break;
       case 'checker': { const q = 16; g.fillStyle = C[1]; for (let y = 0; y < S; y += q) for (let x = 0; x < S; x += q) if (((x + y) / q) % 2) g.fillRect(x, y, q, q); noise(g, 10); wear(g); break; }
-      case 'marble': g.strokeStyle = C[1]; for (let i = 0; i < 26; i++) { let x = R(0, S), y = R(0, S), a = R(0, 7); g.lineWidth = R(.5, 2.4); g.globalAlpha = R(.3, .8); g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 14; k++) { a += R(-.5, .5); x += Math.cos(a) * 10; y += Math.sin(a) * 10; g.lineTo(x, y); } g.stroke(); } g.globalAlpha = 1; noise(g, 6); break;
       case 'splatter': for (let k = 1; k < C.length; k++) for (let i = 0; i < 18; i++) { const x = R(0, S), y = R(0, S), r = R(3, 14); blob(g, x, y, r, r * R(.6, 1), C[k]); for (let j = 0; j < 6; j++) blob(g, x + R(-26, 26), y + R(-26, 26), R(1, 3), R(1, 3), C[k]); } noise(g, 8); break;
-      case 'circuit': case 'lava': case 'galaxy': case 'dragon': break; // desenho abaixo (junto com o brilho)
-      case 'asiimov': g.fillStyle = C[2]; g.fillRect(0, S * .62, S, S * .38); g.fillStyle = C[1]; g.beginPath(); g.moveTo(0, S * .5); g.lineTo(S * .55, S * .5); g.lineTo(S * .7, S * .62); g.lineTo(0, S * .62); g.fill(); g.fillRect(S * .75, S * .2, S * .25, S * .08); g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(0, S * .49, S, 2); noise(g, 6); break;
+      case 'lava': case 'galaxy': case 'dragon': break; // desenho abaixo (junto com o brilho)
       case 'gold': { const gr = g.createLinearGradient(0, 0, 0, S); gr.addColorStop(0, C[0]); gr.addColorStop(.5, '#f6d67a'); gr.addColorStop(1, C[0]); g.fillStyle = gr; g.fillRect(0, 0, S, S); g.globalAlpha = .08; for (let y = 0; y < S; y += 2) { g.fillStyle = Math.random() < .5 ? '#fff' : C[1]; g.fillRect(0, y, S, 1); } g.globalAlpha = 1; break; }
     }
   });
   // acabamento de verdade (todas as skins): variação de cor, sujeira, riscos, tinta lascada mostrando o metal e detalhes gráficos
   { const g = map.image.getContext('2d'), DECO = { urbano: 'stencil', floresta: 'stencil', deserto: 'stencil', selva: 'stencil', marinha: 'stencil', cinzas: 'stencil', oliva: 'stencil',
-      corrida: 'race', xadrez: 'race', asiimov: 'hazard', tigre: 'claw', zebra: 'claw', carbono: 'serial', grafite: 'serial', cereja: 'serial', areia: 'serial', artico: 'stencil',
-      colmeia: 'tech', neon: 'tech', veneno: 'tech', gelo: 'tech', ouro: 'engrave', platina: 'engrave', damasco: 'engrave', dragao: 'emblem', fenix: 'emblem', galaxia: 'stars', lava: 'emblem', obsidiana: 'engrave', rubi: 'engrave', esmeralda: 'engrave', crepusculo: 'stars', aurora: 'stars', respingo: 'serial', marmore: 'engrave', oceano: 'stencil' };
+      corrida: 'race', xadrez: 'race', tigre: 'claw', zebra: 'claw', grafite: 'serial', cereja: 'serial', areia: 'serial', 
+      colmeia: 'tech', gelo: 'tech', ouro: 'engrave', damasco: 'engrave', dragao: 'emblem', fenix: 'emblem', galaxia: 'stars', lava: 'emblem', rubi: 'engrave', esmeralda: 'engrave', crepusculo: 'stars', aurora: 'stars', respingo: 'serial', oceano: 'stencil' };
     const tint = (alpha, col) => { g.globalAlpha = alpha; g.fillStyle = col; };
     // manchas grandes de tom (a tinta não é uniforme) e sujeira nas "bordas"
     for (let i = 0; i < 8; i++) { tint(.028, Math.random() < .5 ? '#000' : '#fff'); blob(g, R(0, S), R(0, S), R(40, 90), R(30, 70), g.fillStyle); }
@@ -19203,7 +19201,6 @@ function skinTex(f) {
     if (kind === 'stencil') { txt('DAN GUN', R(20, 120), R(40, 230), 15, Math.random() < .5 ? light : '#111', .45); txt('Nº ' + (100 + (f.id.length * 37) % 900), R(20, 160), R(30, 240), 10, light, .5); }
     if (kind === 'serial') { txt('DG-' + f.id.toUpperCase().slice(0, 4) + '-' + (1000 + f.id.length * 271 % 9000), 12, S * .78, 11, light, .55); g.fillStyle = light; g.globalAlpha = .35; g.fillRect(12, S * .8, 90, 1.5); g.globalAlpha = 1; }
     if (kind === 'race') { txt(String(7 + f.id.length % 90), S * .62, S * .55, 64, C[C.length > 2 ? 2 : 1], .9); g.globalAlpha = .9; g.fillStyle = C[1]; g.fillRect(0, S * .1, S, 5); g.fillRect(0, S * .1 + 9, S, 2); g.globalAlpha = 1; }
-    if (kind === 'hazard') { g.save(); g.beginPath(); g.rect(0, S * .82, S, 18); g.clip(); for (let x = -40; x < S + 40; x += 18) { g.fillStyle = (x / 18) % 2 ? '#111' : C[1]; g.beginPath(); g.moveTo(x, S * .82 + 18); g.lineTo(x + 9, S * .82); g.lineTo(x + 18, S * .82); g.lineTo(x + 9, S * .82 + 18); g.fill(); } g.restore(); txt('ASIIMOV // DG', 14, S * .42, 13, '#1a1a1c', .7); }
     if (kind === 'claw') { g.strokeStyle = ink; g.lineCap = 'round'; for (let k = 0; k < 2; k++) { const x0 = R(30, 200), y0 = R(30, 200); for (let i = 0; i < 3; i++) { g.lineWidth = 4 - i; g.globalAlpha = .55; g.beginPath(); g.moveTo(x0 + i * 10, y0); g.quadraticCurveTo(x0 + i * 10 + 14, y0 + 30, x0 + i * 10 + 6, y0 + 60); g.stroke(); } } g.globalAlpha = 1; }
     if (kind === 'tech') { g.strokeStyle = C[1] || light; g.lineWidth = 1; g.globalAlpha = .5; for (let i = 0; i < 6; i++) { const x = R(10, 220), y = R(10, 220); g.strokeRect(x, y, R(14, 34), R(8, 18)); g.beginPath(); g.moveTo(x, y); g.lineTo(x - 12, y - 12); g.stroke(); } g.globalAlpha = 1; txt('SYS.' + f.id.slice(0, 3).toUpperCase(), 16, S * .9, 10, C[1] || light, .7); }
     if (kind === 'engrave') { g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 1; for (let i = 0; i < 3; i++) { const cx = R(40, 220), cy = R(40, 220); for (let a = 0; a < 6.3; a += .35) { g.beginPath(); g.arc(cx + Math.cos(a) * 14, cy + Math.sin(a) * 14, 9, a, a + 2.2); g.stroke(); } } g.strokeStyle = 'rgba(255,255,255,.25)'; for (let y = 0; y < S; y += 64) { g.beginPath(); for (let x = 0; x <= S; x += 4) g.lineTo(x, y + Math.sin(x / 12) * 4); g.stroke(); } }
@@ -19217,7 +19214,6 @@ function skinTex(f) {
     const G = document.createElement('canvas'); G.width = G.height = S * 2; const gg = G.getContext('2d'); gg.setTransform(2, 0, 0, 2, 0, 0); gg.fillStyle = '#000'; gg.fillRect(0, 0, S, S);
     const g = map.image.getContext('2d');
     for (const ctx of [g, gg]) ctx.lineCap = 'round';
-    if (f.pat === 'circuit') for (let i = 0; i < 18; i++) { const col = i % 2 ? C[1] : C[2]; let x = R(0, S), y = R(0, S); const pts = [[x, y]]; for (let k = 0; k < 5; k++) { if (Math.random() < .5) x += R(-60, 60); else y += R(-60, 60); pts.push([x, y]); } lines.push([col, 2, pts]); }
     if (f.pat === 'lava') for (let i = 0; i < 14; i++) { let x = R(0, S), y = R(0, S), a = R(0, 7); const pts = [[x, y]]; for (let k = 0; k < 10; k++) { a += R(-.8, .8); x += Math.cos(a) * R(6, 16); y += Math.sin(a) * R(6, 16); pts.push([x, y]); } lines.push([C[1], R(1.5, 3.5), pts]); }
     if (f.pat === 'dragon') { g.fillStyle = C[0]; g.fillRect(0, 0, S, S); for (let y = 0; y < S + 16; y += 16) for (let x = 0; x < S + 16; x += 16) { const ox = (y / 16) % 2 ? 8 : 0; g.strokeStyle = C[1]; g.lineWidth = 1.5; g.beginPath(); g.arc(x + ox, y, 9, 0, Math.PI); g.stroke(); } for (let i = 0; i < 8; i++) { let x = R(0, S), y = R(0, S), a = R(0, 7); const pts = [[x, y]]; for (let k = 0; k < 8; k++) { a += R(-.6, .6); x += Math.cos(a) * 14; y += Math.sin(a) * 14; pts.push([x, y]); } lines.push([C[2], 2, pts]); } }
     if (f.pat === 'galaxy') { const gr = g.createRadialGradient(S * .4, S * .5, 10, S * .5, S * .5, S * .7); gr.addColorStop(0, C[1]); gr.addColorStop(.5, C[2]); gr.addColorStop(1, C[0]); g.fillStyle = gr; g.fillRect(0, 0, S, S); for (let i = 0; i < 140; i++) { const x = R(0, S), y = R(0, S), r = Math.random() < .1 ? 1.6 : .8; for (const ctx of [g, gg]) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); } } }
@@ -36443,18 +36439,23 @@ function cleanSk(sk) { const o = {}; if (sk && typeof sk === 'object') for (cons
 function cleanProf(d) {
   const p = newProfile(0); if (!d || typeof d !== 'object') return p;
   p.xp = Math.max(0, +d.xp || 0); p.cases = Math.max(0, Math.floor(+d.cases || 0)); p.opened = Math.max(0, Math.floor(+d.opened || 0));
-  p.items = Array.isArray(d.items) ? [...new Set(d.items.filter(it => typeof it === 'string' && Object.hasOwn(W, it.split(':')[0]) && Object.hasOwn(SKIN_BY, it.split(':')[1] ?? '')))] : [];
+  // sk1: skin tirada do catálogo vira a substituta (SKIN_FORA) ou, se já tinha a substituta nessa arma, XP de repetida
+  SKM.n = 0; let volta = 0; const its0 = Array.isArray(d.items) ? d.items.filter(it => typeof it === 'string') : [], tem = new Set(its0), troca = it => { const [w, f] = it.split(':'), x = Object.hasOwn(SKIN_FORA, f ?? '') ? SKIN_FORA[f] : null; return x ? w + ':' + x[1] : it; };
+  const its = []; for (const it of its0) { const [w, f] = it.split(':'), x = Object.hasOwn(SKIN_FORA, f ?? '') ? SKIN_FORA[f] : null; if (!x) { its.push(it); continue; } if (!Object.hasOwn(W, w)) continue; SKM.n++; const n = w + ':' + x[1]; if (tem.has(n)) volta += DUP_XP[x[0]]; else { tem.add(n); its.push(n); } }
+  p.items = [...new Set(its.filter(it => Object.hasOwn(W, it.split(':')[0]) && Object.hasOwn(SKIN_BY, it.split(':')[1] ?? '')))];
+  if (volta) { p.xp += Math.min(volta, 9 * XP_CASE); while (p.xp >= XP_CASE) { p.xp -= XP_CASE; p.cases++; } } // firestore.rules: até +10 caixas por gravação e xp < 300
   if (d.cx && typeof d.cx === 'object') for (const k of ['r', 'e', 'l']) p.cx[k] = Math.max(0, Math.min(1e5, Math.floor(+d.cx[k] || 0))); // caixas de raridade (perfil antigo: zero)
   p.st = {}; if (d.st && typeof d.st === 'object') for (const k of STK) p.st[k] = Math.max(0, Math.floor(+d.st[k] || 0));
   p.txp = Math.min(1e9, Math.max(+d.txp || 0, xpStats(p.st))); /* XP total do nível; perfil antigo: estimado pelas estatísticas */
   if (d.wxp && typeof d.wxp === 'object') for (const [k, v] of Object.entries(d.wxp)) if (Object.hasOwn(W, k) && +v > 0) p.wxp[k] = Math.min(1e7, Math.floor(+v)); // nível das armas (Armeiro)
   if (d.att && typeof d.att === 'object') for (const [k, v] of Object.entries(d.att)) if (Object.hasOwn(W, k) && Array.isArray(v)) { const a = [], sl = new Set(); for (const x of v.slice(0, 20)) if (typeof x === 'string' && Object.hasOwn(ATT, x) && !sl.has(ATT[x].slot) && a.length < ATT_MAX) { sl.add(ATT[x].slot); a.push(x); } if (a.length) p.att[k] = a; }
-  p.equipped = cleanSk(d.equipped); for (const [w, f] of Object.entries(p.equipped)) if (w !== '_faca' && !p.items.includes(w + ':' + f)) delete p.equipped[w];
+  const eq0 = d.equipped && typeof d.equipped === 'object' ? { ...d.equipped } : {}; for (const [w, f] of Object.entries(eq0)) if (typeof f === 'string' && Object.hasOwn(SKIN_FORA, f)) eq0[w] = SKIN_FORA[f][1]; // sk1: equipada continua equipada (a substituta)
+  p.equipped = cleanSk(eq0); for (const [w, f] of Object.entries(p.equipped)) if (w !== '_faca' && !p.items.includes(w + ':' + f)) delete p.equipped[w];
   delete p.equipped._av; delete p.equipped._lv; delete p.equipped._w; p.av = avtLimpa(d.av) || avtLimpa(load('avatar', null)) || ''; // avatar (aba Personagem); a cópia em 'avatar' cobre a conta na nuvem
   return p;
 }
 const profKey = () => 'prof.' + (PROF.uid || 'guest');
-function profLoadLocal() { const d = load(profKey(), null); PROF.data = d ? cleanProf(d) : newProfile(); }
+function profLoadLocal() { const d = load(profKey(), null); PROF.data = d ? cleanProf(d) : newProfile(); if (d && SKM.n) save(profKey(), PROF.data); } // sk1: perfil com skin tirada: grava já trocado
 const TXP_NUVEM = false; // o XP total (nível) só vai para a nuvem depois de publicar o firestore.rules com o campo txp; até lá fica no localStorage e as estatísticas (que já sobem) dão o piso
 const AV_NUVEM = false; // o avatar só vai para a nuvem depois de publicar o firestore.rules com o campo av (senão a gravação inteira é recusada)
 function profSave(now_) {
@@ -36495,14 +36496,14 @@ async function profOnUser(u) {
   try {
     const snap = await FB.F.getDoc(ref);
     PROF.user = (snap.exists() && normUser(snap.data().username)) || PROF.claimed?.[u.uid] || null;
-    if (snap.exists()) { PROF.txpNuvem = Math.max(0, +snap.data().txp || 0); PROF.data = cleanProf(snap.data()); const loc = load(profKey(), null); PROF.data.txp = Math.max(PROF.data.txp, Math.min(1e9, +loc?.txp || 0)); } /* o nível guardado neste navegador não regride */
+    let mig = 0; if (snap.exists()) { PROF.txpNuvem = Math.max(0, +snap.data().txp || 0); PROF.data = cleanProf(snap.data()); mig = SKM.n; const loc = load(profKey(), null); PROF.data.txp = Math.max(PROF.data.txp, Math.min(1e9, +loc?.txp || 0)); } /* o nível guardado neste navegador não regride */
     else { // conta nova: leva junto o que foi ganho como convidado neste navegador
       const guest = load('prof.guest', null);
       PROF.data = guest ? cleanProf(guest) : newProfile();
       const { txp, ...ini } = PROF.data; await FB.F.setDoc(ref, { ...ini, ...(TXP_NUVEM ? { txp: (PROF.txpNuvem = Math.min(txp || 0, 5000)) } : {}), name: PROF.name, created: FB.F.serverTimestamp() }, { merge: true });
       if (guest) save('prof.guest', newProfile(0));
     }
-    PROF.cloud = true; PROF.status = ''; save(profKey(), PROF.data); nameSync(); frStart();
+    PROF.cloud = true; PROF.status = ''; save(profKey(), PROF.data); nameSync(); frStart(); if (mig) profSave(true); // sk1: a nuvem também fica sem as skins tiradas
     if (OWNERS.includes((u.email || '').toLowerCase())) grantAllSkins(); // conta do dono: todas as skins
   } catch (e) {
     console.warn('ler conta', e); profLoadLocal();
@@ -37734,7 +37735,7 @@ function thFilaLoja(todas) { // as miniaturas da loja (com a skin escolhida) ent
 }
 // cache entre sessões: o PNG de cada miniatura fica no IndexedDB (chave versão|arma:skin); da 2ª vez em diante já abre pronta.
 // THV sobe com o PROTO (armas mudaram) ou à mão quando o desenho das miniaturas mudar.
-const THV = PROTO + '.1', THDB = { pr: null };
+const THV = PROTO + '.2', THDB = { pr: null }; // .2: catálogo de skins novo (sk1)
 function thDb() {
   return THDB.pr ||= new Promise(res => { try { const rq = indexedDB.open('dangun-miniaturas', 1); rq.onupgradeneeded = () => rq.result.createObjectStore('th'); rq.onsuccess = () => res(rq.result); rq.onerror = rq.onblocked = () => res(null); } catch (e) { res(null); } });
 }
@@ -39070,7 +39071,7 @@ if (DEBUG) Object.assign(window.__T, { srvSpawn, srvSpawnDM, pickSpawn, inSite, 
 if (DEBUG) Object.assign(window.__T, { vxbAvatar, vxbRegiao, VXB, AVB, VXBL, avbTodos, skinsChanged }); /* L1: braços com a luva e a manga do boneco */
 if (DEBUG) Object.assign(window.__T, { VX2, vxObj, vx3, vxAquecer, knBuild, vxDrena: () => { const t = performance.now(); while (VX2.fila.length) vxPasso(null, 1e9); return performance.now() - t; }, RGUN, remoteGunTpl, setRemoteGun, c4Maos, cloneShared, DROPM, vxBHAND: () => BHAND, vxWarm: () => !!WARM }); // vx2: medição
 if (DEBUG) Object.assign(window.__T, { R1, R1enc, R1dec, r1PosH, r1PosC, r1FastDec }); // R1: ganchos de teste do formato de fio
-if (DEBUG) Object.assign(window.__T, { RMM, drawMinimap, TP1, vxFormatos, TP5, tp5Ids, TP6, THP, thFilaLoja, THMENU, msqPronto }); // TP: testes da 1ª partida (minimapa em canvas de CPU)
+if (DEBUG) Object.assign(window.__T, { RMM, drawMinimap, TP1, vxFormatos, TP5, tp5Ids, TP6, THP, thFilaLoja, THMENU, msqPronto, SKINS, SKIN_BY, SKIN_FORA, SKM, cleanProf, cleanSk, profLoadLocal, rollItem, profKey, skinTex }); // TP: testes da 1ª partida (minimapa em canvas de CPU)
 // ===== O2-C01: ganchos de teste para a auditoria de itens (tools/itens/auditoria.mjs); só leitura e as funções do próprio jogo, nada de gameplay =====
 if (DEBUG) Object.assign(window.__T, { zBuildWalk, footFreeR, segClearR, zRoomAt, zActive, zDoorOpen, zBoxPlace, zHigh, colQuery, ffCell, ZPERKS, ZTRAP, ZMAXPERKS, ZWEAP, PR, STEP, ZVAULT, ZTOP });
 // ===== FIM O2-C01 =====

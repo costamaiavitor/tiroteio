@@ -33,11 +33,11 @@ test('boneco do menu entra com o avatar e a arma definitiva (nunca a do código 
 });
 
 test('skin equipada no Arsenal chega ao boneco do menu, sem mostrar a de antes no meio', { timeout: 200000 }, async () => {
-  await noJogo(J.page, T => { const d = T.PROF.data; if (!d.items.includes('ak47:carbono')) d.items.push('ak47:carbono'); window.__vis.length = 0; d.equipped.ak47 = 'carbono'; });
-  await J.page.waitForFunction(() => window.__vis.some(k => k === 'avatar pacote|ak47|carbono'), null, { timeout: 180000, polling: 500 });
+  await noJogo(J.page, T => { const d = T.PROF.data; if (!d.items.includes('ak47:xadrez')) d.items.push('ak47:xadrez'); window.__vis.length = 0; d.equipped.ak47 = 'xadrez'; });
+  await J.page.waitForFunction(() => window.__vis.some(k => k === 'avatar pacote|ak47|xadrez'), null, { timeout: 180000, polling: 500 });
   const vis = await J.page.evaluate(() => window.__vis);
   while (vis[0] === 'avatar pacote|ak47|null') vis.shift(); // o que estava na mão até o próximo olhar do grupo (4x por segundo)
-  for (const k of vis) assert.ok(k === 'avatar vazia' || k === 'avatar final|ak47|carbono' || k === 'avatar pacote|ak47|carbono', 'só vazia ou a nova: ' + vis.join(', '));
+  for (const k of vis) assert.ok(k === 'avatar vazia' || k === 'avatar final|ak47|xadrez' || k === 'avatar pacote|ak47|xadrez', 'só vazia ou a nova: ' + vis.join(', '));
 });
 
 test('Arsenal: com o pacote baixando o palco fica vazio (Carregando), nunca a arma do código', { timeout: 200000 }, async () => {
