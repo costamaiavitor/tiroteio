@@ -19,7 +19,7 @@ before(async () => {
   try {
     await J.page.evaluate(() => { window.__semAvb = true; }); /* o gerador roda no teste; o Worker do jogo não precisa rodar junto */
     await noJogo(J.page, T => T.abrirCampoTiro({ arma: 'ak47' }));
-    for (const arma of ['ak47', 'knife']) {
+    for (const arma of ['ak47', 'knife', 'glock']) {
       if (arma !== 'ak47') await noJogo(J.page, (T, a) => { const w = T.W[a]; T.G.inv[w.slot] = a; T.G.ammo[a] = { mag: w.mag, res: 90 }; T.equip(a, true); T.G.switchEnd = 0; }, arma);
       await J.page.waitForFunction(a => { const T = window.__T; if (!(T.CAMPO?.on && T.me?.alive && T.G.cur === a)) return false; let ok = false; T.vmGun?.traverse(o => { if (o.name === 'voxBraco' && o.userData.avbOssos) ok = true; }); return ok; }, arma, { timeout: 240000 });
       const pk = await noJogo(J.page, T => { let vm = null; T.vmGun.traverse(o => { if (o.name === 'voxBraco' && o.userData.avbOssos) vm = o; }); return { nome: vm.userData.avbNome, ...vm.userData.avbOssos() }; });
@@ -117,4 +117,18 @@ test('faca: mão fechada sombreada na pose, mesma casca', { timeout: 300000 }, (
   lum.sort((a, b) => a - b); const q = f => lum[Math.floor(lum.length * f)];
   assert.ok(q(.9) - q(.1) > 40, `mão da faca lisa demais (p10 ${q(.1)}, p90 ${q(.9)})`);
   assert.ok(q(.5) < 190, `pele da mão quase branca (mediana ${q(.5)})`);
+});
+
+// pm2: a pistola manda a pose da pegada com as duas mãos (a esquerda em concha por fora da direita) e o gerador sombreia as duas mãos nela:
+// o contato entre uma mão e a outra também marca (sem isso a mão nua virava um bloco só da cor da pele, as duas mãos uma coisa só). A
+// pistola usa o mesmo arquivo dos braços do fuzil e só a cor muda (mesmos cubos e faces: a casca fechada e as mãos inteiras são as do fuzil)
+test('pistola: as duas mãos sombreadas na pegada nova, mesma casca', { timeout: 300000 }, () => {
+  const pk = PACOTES.glock; assert.ok(pk?.pose, 'a pistola manda a pose das mãos (avbOssos().pose)');
+  assert.equal(pk.nome, PACOTES.ak47.nome, 'mesmo arquivo de voxels dos braços do fuzil');
+  const cfg = decodificar(codificar(normalizar({ tronco: 'camiseta', luvas: 'nenhuma', pele: 'media' })));
+  const com = gerarBraco(cfg, { vx: pk.vx.slice(0), bones: pk.bones, bm: pk.bm, pose: pk.pose }), sem = gerarBraco(cfg, { vx: pk.vx.slice(0), bones: pk.bones, bm: pk.bm });
+  assert.ok(com.info.pose && com.info.pose.maos > 300 && com.info.pose.contato > 1000, 'contato entre as mãos na pose: ' + JSON.stringify(com.info.pose));
+  assert.equal(com.buf.byteLength, sem.buf.byteLength, 'mesma contagem de cubos');
+  const A = new Uint8Array(com.buf), B = new Uint8Array(sem.buf), nc = new DataView(com.buf).getUint32(8, true), n = nc + new DataView(com.buf).getUint32(12, true);
+  for (let t = 0, o = 16; t < n; t++, o += 18) for (const d of [0, 1, 2, 3, 4, 5, 9, 10, 11, 12, 17]) if (A[o + d] !== B[o + d]) assert.fail(`cubo ${t}: posição, ossos ou faces mudaram com a pose`);
 });

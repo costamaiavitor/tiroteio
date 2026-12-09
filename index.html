@@ -20925,7 +20925,7 @@ const FSYN = { off: /[?&]syn=0\b/.test(location.search), bracos: { smg: { ombro:
 if (!FSYN.off) for (const [p, l] of Object.entries({ pistol: 'fiveseven b23r c96 raygun2 tec9', smg: 'ppsh thompson spectre kiparis uzi pm63 mac10', ak: 'stg44 mg42 stoner psg1 g3sg1 scar20',
   rifle: 'm16 aug famas g11 enfield law crossbow wunderwaffe wintershowl', pump: 'trench hs10 ks23 sawedoff', sniper: 'kar98k' })) for (const id of l.split(' ')) FPW[id] = { pack: p, syn: 1 };
 if (!FSYN.off) FPW.dmach = { pack: 'ak', syn: 1 }; /* chk1: a Máquina da Morte (poder do Zumbi, modelo 'lmg' do código como a MG42 e a Stoner) ficava com as mãos velhas (lisas, cor de pele fixa, sem as cores do boneco e quase fora da tela); agora nos braços em voxel do pacote */
-if (DEBUG) { const ganchos = () => window.__T ? Object.assign(window.__T, { FSYN, FPK, FPM }) : setTimeout(ganchos, 50); setTimeout(ganchos, 0); } // testes (enquadramento da mira)
+if (DEBUG) { const ganchos = () => window.__T ? Object.assign(window.__T, { FSYN, FPK, FPM, PMAO }) : setTimeout(ganchos, 50); setTimeout(ganchos, 0); } // testes (enquadramento da mira)
 FSYN.mira.kar98k = [FSYN.adsZ.sniper || 0, 1]; /* a4: Kar98k (sniper sem luneta): na mira o braço esquerdo cobria metade da tela; os braços saem como na trench */
 function fpSyn(id, ud, gun) { // modelo "baixado" sintético: origem no gatilho, cano para -Z, metros (escala 1)
   const D = { syn: 1, T: [null, 0, 0], fwd: '-z', up: '+y', L: 1, noMag2: 1, gun, ud, parts: {} };
@@ -21920,7 +21920,7 @@ function vxBracos(root, P, W2, X) { // troca a malha dos braços (com esqueleto)
     o.parent.add(vm); vm.position.copy(o.position); vm.quaternion.copy(o.quaternion); vm.scale.copy(o.scale); vm.updateMatrixWorld(true);
     vm.bind(o.skeleton, o.bindMatrix.clone().multiply(new THREE.Matrix4().makeScale(c.h, c.h, c.h))); o.visible = false; // posição em unidades de voxel: o passo entra na matriz de amarração
     vm.boundingSphere = c.geo.boundingSphere.clone().applyMatrix4(vm.bindMatrix); if (c.geo.boundingBox) vm.boundingBox = c.geo.boundingBox.clone().applyMatrix4(vm.bindMatrix); /* mem2: na pose de amarração (só ordena o desenho; a conta pelos vértices com os ossos lia 1,5 milhão de vértices e eles não ficam mais na CPU) */
-    avbPoe(vm, nome, o, c, X?.pose ? avbPose(o, X.pose) : null); /* avb: os braços do boneco (mesmo esqueleto) entram no lugar quando ficarem prontos */
+    avbPoe(vm, nome, o, c, X?.pose ? avbPose(o, X.pose) : null, X?.tag); /* avb: os braços do boneco (mesmo esqueleto) entram no lugar quando ficarem prontos */
   });
 }
 // ===== avb: braços da primeira pessoa iguais aos do boneco (aba Personagem) =====
@@ -21949,18 +21949,18 @@ function avbPose(o, poe) {
   const r = sk.bones.map((b, i) => Array.from(M.copy(Mi).multiply(b.matrixWorld).multiply(sk.boneInverses[i]).multiply(o.bindMatrix).elements));
   volta(); return r;
 }
-function avbPoe(vm, nome, o, c, pose = null) {
-  Object.assign(vm.userData, { avb0: vm.geometry, avbNome: nome, avbH: c.h, avbOssos: () => ({ bones: o.skeleton.bones.map(b => ({ n: b.name, p: o.skeleton.bones.indexOf(b.parent), inv: Array.from(o.skeleton.boneInverses[o.skeleton.bones.indexOf(b)].elements) })), bm: Array.from(o.bindMatrix.elements), pose }) });
+function avbPoe(vm, nome, o, c, pose = null, tag = '') {
+  Object.assign(vm.userData, { avb0: vm.geometry, avbNome: nome, avbTag: tag || '', avbH: c.h, avbOssos: () => ({ bones: o.skeleton.bones.map(b => ({ n: b.name, p: o.skeleton.bones.indexOf(b.parent), inv: Array.from(o.skeleton.boneInverses[o.skeleton.bones.indexOf(b)].elements) })), bm: Array.from(o.bindMatrix.elements), pose }) });
   if (AVB.vivos.length > 64) AVB.vivos = AVB.vivos.filter(r => r.deref()?.parent); AVB.vivos.push(new WeakRef(vm)); avbAplica(vm);
 }
 function avbAplica(vm) {
-  const u = vm.userData, cod = avtLimpa(PROF.data?.av) || '', ch = cod + '|' + u.avbNome, e = cod && avbOn() ? AVB.ent.get(ch) : null;
+  const u = vm.userData, cod = avtLimpa(PROF.data?.av) || '', ch = cod + '|' + u.avbNome + (u.avbTag || ''), e = cod && avbOn() ? AVB.ent.get(ch) : null;
   if (e?.geo && e.h === u.avbH) { if (vm.geometry !== e.geo) { vm.geometry = e.geo; vm.material = avbMat(); if (!AVB.vivos.some(r => r.deref()?.geometry === u.avb0)) vxbSoltaCpu(u.avb0); } return; } /* mem2: a malha do pacote que ninguém desenha sai da CPU (volta sozinha se precisar) */
   if (vm.geometry !== u.avb0) { vm.geometry = u.avb0; vm.material = vxbMat(); }
   if (cod && avbOn() && e === undefined && !VX2.aq) avbPede(ch, cod, u.avbNome, u.avbOssos()); /* no aquecimento do mapa (faca montada no ócio) não pede: pede quando a arma for para a mão */
 }
 // cache no IndexedDB (arquivo 'VXB3' pronto, por código do boneco + arquivo + versão do gerador): a volta à partida não refaz a conta
-const AVB_VER = 'b4', AVB_IDB = { db: null, max: 8 };
+const AVB_VER = 'b5', AVB_IDB = { db: null, max: 8 };
 function avbIdb() { if (AVB_IDB.db === null) AVB_IDB.db = new Promise(ok => { try { const q = indexedDB.open('dangun-bracos', 1); q.onupgradeneeded = () => q.result.createObjectStore('b'); q.onsuccess = () => ok(q.result); q.onerror = q.onblocked = () => ok(null); } catch { ok(null); } }); return AVB_IDB.db; }
 function avbIdbLe(k) { return avbIdb().then(db => db && new Promise(ok => { try { const q = db.transaction('b').objectStore('b').get(k); q.onsuccess = () => ok(q.result?.buf || null); q.onerror = () => ok(null); } catch { ok(null); } })); }
 function avbIdbPoe(k, buf) { avbIdb().then(db => { if (!db) return; try { const st = db.transaction('b', 'readwrite').objectStore('b'); st.put({ buf, t: Date.now() }, k);
@@ -22147,7 +22147,7 @@ function fpBuild(id, ud, gun, dono = vmGun) { // dono: quem recebe os voxels das
   VX.uso = new Set(); VX.falta = []; // malhas da mão (o LRU não solta) e as que ficaram lisas (sem arquivo: tenta de novo no ócio)
   if (!D?.syn) vxArma(root, P, D, b8 + vxs, F2); if (D?.esconde) model.traverse(o => { if (D.esconde.includes(o.name)) o.visible = false; }); // D16: esconde: peças soltas escondidas depois do voxel (hide mudaria a ordem das partes do arquivo de voxels) // vx: a arma vira voxel fino (peça por peça, presa ao osso dela: animações, carregador e ferrolho continuam); skin entra por cima
   if (z2r && (VX.on || z2r.nos)) fz2Recorte(z2r); // fz2: os voxels do carregador (MP5) passam para o nó dele
-  vxBracos(root, P, W2); // vxb: mãos e braços em voxel, deformando com o mesmo esqueleto
+  vxBracos(root, P, W2, P.view === 'pistol' && !ud.akimbo && PMAO.on ? { pose: pmPoe(root, A), tag: '|pm2' } : undefined); // vxb: mãos e braços em voxel, deformando com o mesmo esqueleto; pm2: na pistola o boneco sombreia as mãos na pegada nova (outra entrada no cache: os mesmos voxels nos fuzis ficam sem essa sombra)
   const sk = SKIN_BY[skinOf(id)], pap = W[id]?.pap | 0;
   if ((sk || pap || D?.mat) && !D?.syn) { // (a13: D.mat = modelo sem textura usa os materiais das armas do jogo, mesmo sem skin) skin: no modelo baixado ou, nas armas do próprio pacote (AK-47, Nova), nas peças da arma do pacote (cartucho fica)
     const M = gunMats(pap, true, skinOf(id)), mats = { a: M.metal, b: M.polymer };
@@ -22564,7 +22564,7 @@ function fpUpdate(ud, dt) {
   if (!G.reloadEnd) { if (F.z2?.r) { F.until = 0; F.z2.r = null; if (F.z2.pm) { F.z2.pm.a.scale.setScalar(1); F.z2.pm.b?.scale.setScalar(1e-4); } } F.reloading = false; } // fz2: recarga cancelada (plantar, morrer): volta já à pose parada
   if (F.until && now >= F.until) F.until = 0;
   if (!F.until && !F.reloading) fpPlay(ud, me.sprinting && F.clips.run && !F.P?.semCorrida ? 'run' : hs > 1.5 && me.onGround && F.clips.walk ? 'walk' : 'idle');
-  if (F.ik?.sv) { F.ik.arms.forEach((a, i) => { const v = F.ik.sv[i]; a.cl.position.copy(v[0]); a.ua.quaternion.copy(v[1]); a.fa.quaternion.copy(v[2]); if (a.hand) a.hand.position.copy(v[3]); }); if (F.ik.hp) F.ik.hl.position.copy(F.ik.hp); } // desfaz o IK do quadro anterior (ossos sem chave na animação)
+  if (F.pmB) for (const [b, q] of F.pmB.q) b.quaternion.copy(q); /* pm2: mão esquerda e dedos voltam ao que a animação deixou (ossos sem chave no clipe) */ if (F.ik?.sv) { F.ik.arms.forEach((a, i) => { const v = F.ik.sv[i]; a.cl.position.copy(v[0]); a.ua.quaternion.copy(v[1]); a.fa.quaternion.copy(v[2]); if (a.hand) a.hand.position.copy(v[3]); }); if (F.ik.hp) F.ik.hl.position.copy(F.ik.hp); } // desfaz o IK do quadro anterior (ossos sem chave na animação)
   if (F.gl) anDesfaz(F, F.gl); // gin2
   if (F.an) anDesfaz(F); // an: ossos mexidos pelas camadas voltam ao que a animação deixou
   if (F.z2) fz2Tempo(F); // fz2: tempo do clipe da recarga pelo roteiro
@@ -23219,6 +23219,58 @@ if (DEBUG) { const ganchos = () => window.__T ? Object.assign(window.__T, { AN, 
 const FPLH = { dx: .06, zMax: .3, dy: .02, ox: .015, sh: [.16, -.16, -.06] };
 const FPIK = { clipMao: [-.07, -.03, -.03], solta: [.04, .08], magZ: -.3, magMao: .12, magNoLugar: .04, maoTela: -.9 }; // magMao, magNoLugar: m do jogo (na mão / encaixado); maoTela: y da mão na tela (-1 = borda de baixo)
 const _ik = { G: new THREE.Matrix4(), Gi: new THREE.Matrix4(), h: new V3(), t: new V3(), dl: new V3(), s: new V3(), e: new V3(), w: new V3(), u: new V3(), n: new V3(), q: new THREE.Quaternion(), pq: new THREE.Quaternion(), bq: new THREE.Quaternion(), a: new V3(), b: new V3(), c: new V3() };
+// pm2: pegada das pistolas com as duas mãos (mãos distintas, dedos à vista). A animação do pacote fecha as duas mãos no mesmo lugar embaixo
+// do punho (os dedos de uma entravam nos da outra: um punho só, sem forma). A direita fica onde a animação põe (dedos em volta do punho,
+// indicador no gatilho, polegar em pé pelo lado esquerdo); a esquerda vai para o lado esquerdo do punho, em concha: a palma sobre a placa
+// do punho e as pontas dos dedos da direita, os dedos por fora dos da direita (na frente, dando a volta para o lado direito) e o polegar
+// deitado para a frente ao longo da armação, embaixo do polegar da direita. Tudo no referencial da arma (x esquerda, y cima, z frente; as
+// unidades do I.G), a mão esquerda a partir do pulso direito: os desvios da mão direita (maoD, adsMao) levam a esquerda junto.
+// E: pulso = pulso esquerdo - pulso direito; palma = do pulso ao nó do médio; nos = do nó do mínimo ao do indicador. Dedos: direção de cada falange
+// (i indicador, m médio, a anelar, n mínimo, p polegar; null: a falange fica como a animação a deixa em relação à de trás). D: o mesmo para a direita (só os dedos listados). Pistolas Duplas ficam de fora.
+const PMAO = { on: true,
+  E: { pulso: [.09, -.07, .048], palma: [-.2, .42, .88], nos: [-.1, .9, -.42],
+    i: [[-.55, .05, .83], [-1, 0, .05], [-.7, 0, -.7]], m: [[-.55, 0, .83], [-1, 0, .05], [-.7, 0, -.7]], a: [[-.55, -.05, .83], [-1, 0, .05], [-.7, -.05, -.7]], n: [[-.55, -.1, .83], [-1, -.05, 0], [-.7, -.1, -.7]],
+    p: [null, [.15, .3, 1], [0, .1, 1]] }, /* polegar: a base fica como na animação (girada demais, os cubos da junta se soltavam) */
+  D: {} };
+const PMAO_DEDOS = { i: ['005', '006', '007'], m: ['009', '010', '011'], a: ['013', '014', '015'], n: ['017', '018', '019'], p: ['020', '021', '022'] };
+function pmOssos(root) { /* cada dedo: as três falanges e a ponta (filha da última) */
+  const r = {};
+  for (const sd of ['L', 'R']) { const h = fpBone(root, 'Hand_' + sd); if (!h) return null; const d = {};
+    for (const [k, l] of Object.entries(PMAO_DEDOS)) { const b = l.map(n => fpBone(root, 'Bone_' + sd + n)); if (b.some(x => !x)) return null; const fim = b[2].children.find(o => o.isBone); if (!fim) return null; d[k] = [...b, fim]; }
+    r[sd] = { h, d, k: [h, ...Object.values(d).flatMap(c => c.slice(0, 3))] }; }
+  r.q = [...r.L.k, ...r.R.k].map(b => [b, b.quaternion.clone()]); return r;
+}
+const _pm = { a: new V3(), b: new V3(), c: new V3(), d: new V3(), e: new V3(), M: new THREE.Matrix3(), m1: new THREE.Matrix4(), m2: new THREE.Matrix4(), q: new THREE.Quaternion(), q2: new THREE.Quaternion(), pq: new THREE.Quaternion() };
+function pmDedos(dd, C, M, w) { /* gira cada falange para a direção dela (no referencial da arma), com peso w */
+  const T = _pm;
+  for (const [k, l] of Object.entries(C)) { const c = dd[k]; if (!c || !Array.isArray(l)) continue;
+    for (let i = 0; i < 3 && i < l.length; i++) { if (!l[i]) continue; T.a.setFromMatrixPosition(c[i + 1].matrixWorld).sub(T.b.setFromMatrixPosition(c[i].matrixWorld));
+      T.c.fromArray(l[i]).applyMatrix3(M).normalize().multiplyScalar(T.a.length()).sub(T.a).multiplyScalar(w).add(T.a); fpRot(c[i], T.a.clone(), T.c.clone()); } }
+}
+function pmAplica(B, G, wR, wL, tw = null) { /* G: referencial da arma (x esquerda, y cima, z frente); tw: alvo do braço esquerdo (vai junto com a mão) */
+  const T = _pm, M = T.M.setFromMatrix4(G), hR = B.R.h, hL = B.L.h, E = PMAO.E, dd = B.L.d;
+  if (wR > 0) pmDedos(B.R.d, PMAO.D, M, wR);
+  if (wL <= 0) return;
+  // pulso: a partir do pulso direito
+  T.a.fromArray(E.pulso).applyMatrix3(M).add(T.b.setFromMatrixPosition(hR.matrixWorld)).sub(T.c.setFromMatrixPosition(hL.matrixWorld)).multiplyScalar(wL);
+  if (tw) tw.add(T.a); T.d.setFromMatrixPosition(hL.matrixWorld).add(T.a); hL.position.copy(hL.parent.worldToLocal(T.d)); hL.updateMatrixWorld(true);
+  // giro da mão: (pulso -> nó do médio, mínimo -> indicador) da pose vão para (palma, nos)
+  const base = (f, r, m) => { f.normalize(); const z = T.e.crossVectors(f, r).normalize(), y = r.crossVectors(z, f); return m.makeBasis(f, y, z); };
+  T.a.setFromMatrixPosition(dd.m[0].matrixWorld).sub(T.c.setFromMatrixPosition(hL.matrixWorld)); T.b.setFromMatrixPosition(dd.i[0].matrixWorld).sub(T.c.setFromMatrixPosition(dd.n[0].matrixWorld));
+  base(T.a, T.b, T.m1); T.a.fromArray(E.palma).applyMatrix3(M); T.b.fromArray(E.nos).applyMatrix3(M); base(T.a, T.b, T.m2);
+  T.q.setFromRotationMatrix(T.m2.multiply(T.m1.transpose())); hL.getWorldQuaternion(T.q2); T.q.multiply(T.q2); T.q2.slerp(T.q, wL);
+  hL.parent.getWorldQuaternion(T.pq); hL.quaternion.copy(T.pq.invert().multiply(T.q2)); hL.updateMatrixWorld(true);
+  pmDedos(dd, E, M, wL);
+}
+function fpPisMaos(F) { /* dentro do fpIK (I.G em dia), depois dos desvios das mãos e antes da corrente dos braços */
+  const K = F.ik, B = F.pmB === undefined ? (F.pmB = pmOssos(F.root)) : F.pmB; if (!B) return;
+  const aR = K.arms.find(a => a.sd > 0), aL = K.arms.find(a => a.sd < 0); if (!aR || !aL) return;
+  const wR = 1 - aR.fora; pmAplica(B, _ik.G, wR, (1 - aL.fora) * wR, aL.tw);
+}
+// a pose (parada, pegada nova) para o gerador dos braços do boneco sombrear as duas mãos como aparecem (avbPose): o vão entre os dedos de
+// uma e da outra, a palma esquerda sobre os dedos da direita. A: o referencial da arma na montagem
+const pmPoe = (root, A) => () => { root.updateMatrixWorld(true); const B = pmOssos(root); if (!B) return () => {};
+  const p0 = B.L.h.position.clone(); pmAplica(B, A, 1, 1); return () => { for (const [b, q] of B.q) b.quaternion.copy(q); B.L.h.position.copy(p0); root.updateMatrixWorld(true); }; };
 function fpRot(bone, from, to) { // gira o osso (no mundo) levando a direção from para to
   _ik.q.setFromUnitVectors(_ik.a.copy(from).normalize(), _ik.b.copy(to).normalize());
   bone.getWorldQuaternion(_ik.bq); bone.parent.getWorldQuaternion(_ik.pq);
@@ -23260,6 +23312,7 @@ function fpIK(F) {
     for (const a of K.arms) if (a.sd > 0 || md.length > 3 && md[3]) { a.tw.add(I.c); if (a.hand) { I.t.setFromMatrixPosition(a.hand.matrixWorld).add(I.c); a.hand.position.copy(a.hand.parent.worldToLocal(I.t.clone())); a.hand.updateMatrixWorld(true); } } }
   { const E = F.adsMaoE || F.P.adsMaoE, kp = E ? smooth(Math.min(1, (G.ads || 0) * ADS.adi)) * (1 - (K.arms.find(a => a.sd < 0)?.fora ?? 1)) : 0; // item 4: mirando, a mão esquerda corre para a frente no guarda-mão e desce (o antebraço sai do meio da tela)
     if (kp) for (const a of K.arms) if (a.sd < 0) { I.c.set(0, -E[1] * kp, -E[0] * kp); a.tw.add(I.c); if (a.hand) { I.t.setFromMatrixPosition(a.hand.matrixWorld).add(I.c); a.hand.position.copy(a.hand.parent.worldToLocal(I.t.clone())); a.hand.updateMatrixWorld(true); } } }
+  if (PMAO.on && F.P.view === 'pistol' && !F.mao && !vmGun?.userData.akimbo && F.pmB !== null) fpPisMaos(F); // pm2: as duas mãos distintas no punho da pistola
   // mão que vem para perto do olho (pegar carregador no colete): desce e vai para a frente, senão o braço passa colado na câmera
   // (a câmera fica na origem, olhando para -Z)
   if (F.P.view === 'pistol' && (F.cur === 'reload' || F.cur === 'reloadE') && !vmGun?.userData.akimbo) for (const a of K.arms) if (a.sd < 0 && a.w0) { // D25: pistola: voltando ao punho, a mão esquerda passava por cima da arma (cobria a pistola): não sobe acima do lugar dela
