@@ -1,6 +1,7 @@
 // sr1: na partida, a arma dos outros jogadores e dos bots (e a do chão, Caixa, baú e Pack-a-Punch, que são cópias do mesmo molde) nunca
 // mostra a arma feita no código lisa (a "de reserva") enquanto o modelo baixado demora: a cópia entra vazia e troca pela definitiva
-// quando ela fica pronta. As do começo da partida já ficam prontas na carga.
+// quando ela fica pronta. As do começo da partida já ficam prontas na carga. E os caches entre sessões (miniaturas da loja, braços em
+// voxel) mudam de versão sozinhos quando o jogo / os arquivos mudam.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { abrirJogo, noJogo } from './_jogo.mjs';
@@ -74,4 +75,24 @@ test('1ª pessoa: com o pacote ainda baixando a arma da mão continua escondida 
     return { baixando, pronto: T.fpBaixando('glock') };
   });
   assert.deepEqual(r, { baixando: true, pronto: false });
+});
+
+test('caches entre sessões: miniaturas pela versão do código; braços pela versão dos arquivos', { timeout: 120000 }, async () => {
+  const r = await noJogo(J.page, async T => {
+    const v = T.thv(), src = document.querySelector('script[type="module"]').textContent;
+    // uma miniatura de outra versão (de antes da atualização) sai do IndexedDB na leitura
+    const db = await T.thDb(); await new Promise(ok => { const tx = db.transaction('th', 'readwrite'); tx.objectStore('th').put(new Blob(['x']), '9.2|zz:velha'); tx.objectStore('th').put(new Blob(['x']), v + '|zz:nova'); tx.oncomplete = ok; });
+    await T.thDbLe();
+    const chaves = await new Promise(ok => { const q = db.transaction('th').objectStore('th').getAllKeys(); q.onsuccess = () => ok(q.result.map(String)); });
+    // braços: a chave muda quando um arquivo do gerador muda no servidor (mesmo sem subir o AVB_VER) e quando mudam os ossos
+    const a = await T.avbFonte('bracos_rifle_0', { b: 1 }), b = await T.avbFonte('bracos_rifle_0', { b: 2 });
+    T.AVB_TAG.set('js/avatar/braco.js', Promise.resolve('"outra-versao"')); const c = await T.avbFonte('bracos_rifle_0', { b: 1 });
+    T.AVB_TAG.set('js/avatar/braco.js', Promise.resolve(null)); const d = await T.avbFonte('bracos_rifle_0', { b: 1 }); T.AVB_TAG.delete('js/avatar/braco.js');
+    return { v, hash: v === '9.2.' + T.fnv(src) || v.endsWith('.' + T.fnv(src)), velha: chaves.includes('9.2|zz:velha'), nova: chaves.includes(v + '|zz:nova'), a, b, c, d };
+  });
+  assert.ok(r.hash, 'versão das miniaturas sem o hash do código: ' + r.v);
+  assert.equal(r.velha, false, 'miniatura de outra versão continuou no IndexedDB');
+  assert.equal(r.nova, true);
+  assert.ok(r.a && r.b && r.c); assert.notEqual(r.a, r.b); assert.notEqual(r.a, r.c);
+  assert.equal(r.d, null, 'sem saber a versão do arquivo, não lê do cache');
 });

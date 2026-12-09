@@ -21997,11 +21997,21 @@ function avbIdb() { if (AVB_IDB.db === null) AVB_IDB.db = new Promise(ok => { tr
 function avbIdbLe(k) { return avbIdb().then(db => db && new Promise(ok => { try { const q = db.transaction('b').objectStore('b').get(k); q.onsuccess = () => ok(q.result?.buf || null); q.onerror = () => ok(null); } catch { ok(null); } })); }
 function avbIdbPoe(k, buf) { avbIdb().then(db => { if (!db) return; try { const st = db.transaction('b', 'readwrite').objectStore('b'); st.put({ buf, t: Date.now() }, k);
   const q = st.openCursor(), L = []; q.onsuccess = () => { const c = q.result; if (c) { L.push([c.key, c.value.t]); c.continue(); } else if (L.length > AVB_IDB.max) for (const [kk] of L.sort((a, b) => a[1] - b[1]).slice(0, L.length - AVB_IDB.max)) st.delete(kk); }; } catch { /* cota cheia: só não guarda */ } }); }
+// sr1: a chave do cache também leva a versão dos arquivos de onde a malha sai (o gerador em js/avatar/ e o arquivo do braço, pelo ETag /
+// Last-Modified / tamanho de uma consulta HEAD, uma vez por sessão) e os ossos do pacote: uma atualização deles sem subir o AVB_VER
+// servia do IndexedDB os braços antigos para sempre. Sem resposta (rede): não lê o cache (refaz; o arquivo também não viria).
+const AVB_FONTES = ['trabalhador', 'braco', 'avatar', 'nucleo', 'tex', 'cabeca', 'roupas'].map(n => 'js/avatar/' + n + '.js'), AVB_TAG = new Map();
+const fnv = s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
+function arqTag(url) { // versão do arquivo no servidor (sem baixar): null se não deu para saber
+  if (!AVB_TAG.has(url)) AVB_TAG.set(url, fetch(url, { method: 'HEAD', cache: 'no-cache' }).then(r => { if (!r.ok) return null; const h = r.headers; return h.get('etag') || h.get('last-modified') || h.get('content-length') || ''; }, () => null));
+  return AVB_TAG.get(url);
+}
+function avbFonte(nome, ossos) { return Promise.all([...AVB_FONTES, 'assets/vox/' + nome + '.bin.gz'].map(arqTag)).then(L => L.includes(null) ? null : fnv(L.join('|') + '|' + JSON.stringify(ossos))); }
 function avbPede(ch, cod, nome, ossos) {
-  const t0 = performance.now(), kdb = AVB_VER + '|' + ch; AVB.ent.set(ch, { p: 1 });
-  avbIdbLe(kdb).then(b => b ? { buf: b, info: { idb: 1 } } : fetch('assets/vox/' + nome + '.bin.gz').then(r => { if (!r.ok) throw r.status; return r.arrayBuffer(); }).then(vxwAbre)
+  const t0 = performance.now(); let kdb = null; AVB.ent.set(ch, { p: 1 });
+  avbFonte(nome, ossos).then(f => { kdb = f && AVB_VER + '.' + f + '|' + ch; return kdb ? avbIdbLe(kdb) : null; }).then(b => b ? { buf: b, info: { idb: 1 } } : fetch('assets/vox/' + nome + '.bin.gz').then(r => { if (!r.ok) throw r.status; return r.arrayBuffer(); }).then(vxwAbre)
     .then(vx => new Promise((ok, erro) => { const w = avbWorker(); if (!w) return erro('sem Worker'); const id = ++AVB.n; AVB.cb.set(id, d => d.err ? erro(d.err) : ok(d.r)); w.postMessage({ id, tipo: 'braco', cod, vx, ...ossos }, [vx]); }))
-    .then(r => { avbIdbPoe(kdb, r.buf.slice(0)); return r; }))
+    .then(r => { if (kdb) avbIdbPoe(kdb, r.buf.slice(0)); return r; }))
     .then(r => { AVB.info = r.info; return vxwPede('bracos', r.buf, false); })
     .then(r => { const e = vxEnt('bracos', r); if (!e) throw 'vazio'; if (AVB.ent.get(ch)?.p !== 1) { e.geo.dispose(); return; } e.ms = Math.round(performance.now() - t0); tp5Sobe(e.geo, () => { if (AVB.ent.get(ch)?.p !== 1) { e.geo.dispose(); return; } AVB.ent.set(ch, e); avbTodos(); }); }) // TP5/TP7: sobe aos pedaços no ócio e só então entra nos braços
     .catch(x => { console.warn('avb', nome, x); if (AVB.ent.get(ch)?.p === 1) AVB.ent.set(ch, null); });
@@ -37848,19 +37858,25 @@ function thFilaLoja(todas) { // as miniaturas da loja (com a skin escolhida) ent
   for (const col of BUY_COLS) for (const [, ids] of col) for (const id of ids) if (W[id]) thumbURL(id, PROF.data?.equipped?.[id] || '');
 }
 // cache entre sessões: o PNG de cada miniatura fica no IndexedDB (chave versão|arma:skin); da 2ª vez em diante já abre pronta.
-// THV sobe com o PROTO (armas mudaram) ou à mão quando o desenho das miniaturas mudar.
-const THV = PROTO + '.2', THDB = { pr: null }; // .2: catálogo de skins novo (sk1)
+// THV sobe com o PROTO (armas mudaram) ou à mão quando o desenho das miniaturas mudar. sr1: e sozinha a cada versão nova do jogo (o
+// hash do código da página, thv): a miniatura guarda o desenho da arma daquela versão (modelo, voxel, skin) e uma atualização que mude a
+// arma sem lembrar de subir o THV mostrava a antiga na loja para sempre (o custo: depois de cada atualização elas são refeitas no ócio).
+const THDB = { pr: null, v: null }; // .2: catálogo de skins novo (sk1)
+const thv = () => THDB.v ||= PROTO + '.2.' + pagHash();
+function pagHash() { // FNV-1a do código do jogo (o módulo da página; ~4 MB, ~10 ms, uma vez por sessão)
+  try { return fnv(document.querySelector('script[type="module"]')?.textContent || ''); } catch (e) { return '0'; }
+}
 function thDb() {
   return THDB.pr ||= new Promise(res => { try { const rq = indexedDB.open('dangun-miniaturas', 1); rq.onupgradeneeded = () => rq.result.createObjectStore('th'); rq.onsuccess = () => res(rq.result); rq.onerror = rq.onblocked = () => res(null); } catch (e) { res(null); } });
 }
 function thDbLe() { // o que já está salvo desta versão vai para o THC; o de outra versão sai
   return thDb().then(db => db && new Promise(res => {
     try { const rq = db.transaction('th', 'readwrite').objectStore('th').openCursor(); rq.onerror = () => res();
-      rq.onsuccess = () => { const c = rq.result; if (!c) return res(); const i = String(c.key).indexOf('|'), v = String(c.key).slice(0, i), k = String(c.key).slice(i + 1); if (v !== THV) c.delete(); else if (c.value instanceof Blob && !THC[k]) thPronta(k, URL.createObjectURL(c.value)); c.continue(); };
+      rq.onsuccess = () => { const c = rq.result; if (!c) return res(); const i = String(c.key).indexOf('|'), v = String(c.key).slice(0, i), k = String(c.key).slice(i + 1); if (v !== thv()) c.delete(); else if (c.value instanceof Blob && !THC[k]) thPronta(k, URL.createObjectURL(c.value)); c.continue(); };
     } catch (e) { res(); }
   }));
 }
-function thDbGuarda(k, b) { if (b) thDb().then(db => { try { db?.transaction('th', 'readwrite').objectStore('th').put(b, THV + '|' + k); } catch (e) { } }); }
+function thDbGuarda(k, b) { if (b) thDb().then(db => { try { db?.transaction('th', 'readwrite').objectStore('th').put(b, thv() + '|' + k); } catch (e) { } }); }
 function thPronta(k, url) { // miniatura pronta: guarda, tira da fila (a que está sendo feita sai no fim dela) e põe nos cartões abertos
   THC[k] = url; const i = thQ.indexOf(k); if (i > 0 || (i === 0 && !THP.ocup)) thQ.splice(i, 1);
   document.querySelectorAll(`img[data-th="${k}"]`).forEach(m => { m.src = url; m.removeAttribute('data-th'); });
@@ -39185,7 +39201,7 @@ if (DEBUG) Object.assign(window.__T, { srvSpawn, srvSpawnDM, pickSpawn, inSite, 
 if (DEBUG) Object.assign(window.__T, { vxbAvatar, vxbRegiao, VXB, AVB, VXBL, avbTodos, skinsChanged }); /* L1: braços com a luva e a manga do boneco */
 if (DEBUG) Object.assign(window.__T, { VX2, vxObj, vx3, vxAquecer, knBuild, vxDrena: () => { const t = performance.now(); while (VX2.fila.length) vxPasso(null, 1e9); return performance.now() - t; }, RGUN, remoteGunTpl, setRemoteGun, c4Maos, cloneShared, DROPM, vxBHAND: () => BHAND, vxWarm: () => !!WARM }); // vx2: medição
 if (DEBUG) Object.assign(window.__T, { R1, R1enc, R1dec, r1PosH, r1PosC, r1FastDec }); // R1: ganchos de teste do formato de fio
-if (DEBUG) Object.assign(window.__T, { rgPronta, rgCopia, B08, B08P, b08Comeco, b08Prever, fpw3, fpBaixando, FPF, dropsDraw, arma3, arma3Nova, ZBOXM, LBP, FPCX, vxFrente }); // sr1: testes (sem arma de reserva na partida)
+if (DEBUG) Object.assign(window.__T, { rgPronta, rgCopia, B08, B08P, b08Comeco, b08Prever, fpw3, fpBaixando, FPF, dropsDraw, arma3, arma3Nova, ZBOXM, thv, thDb, thDbLe, fnv, avbFonte, AVB_TAG, LBP, FPCX, vxFrente }); // sr1: testes (sem arma de reserva na partida)
 if (DEBUG) Object.assign(window.__T, { RMM, drawMinimap, TP1, vxFormatos, TP5, tp5Ids, TP6, THP, thFilaLoja, THMENU, msqPronto, SKINS, SKIN_BY, SKIN_FORA, SKM, cleanProf, cleanSk, profLoadLocal, rollItem, profKey, skinTex }); // TP: testes da 1ª partida (minimapa em canvas de CPU)
 // ===== O2-C01: ganchos de teste para a auditoria de itens (tools/itens/auditoria.mjs); só leitura e as funções do próprio jogo, nada de gameplay =====
 if (DEBUG) Object.assign(window.__T, { zBuildWalk, footFreeR, segClearR, zRoomAt, zActive, zDoorOpen, zBoxPlace, zHigh, colQuery, ffCell, ZPERKS, ZTRAP, ZMAXPERKS, ZWEAP, PR, STEP, ZVAULT, ZTOP });
