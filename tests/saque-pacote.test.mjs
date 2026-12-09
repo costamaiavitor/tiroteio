@@ -1,6 +1,7 @@
 // 1º saque com o pacote da arma (braços + modelo baixado) ainda baixando (QA onda 2): a arma feita no código, com mãos
 // estranhas, aparecia ~1 s (Commando e Galil). Agora a arma da mão fica escondida até o pacote chegar; se ele não chegar
-// (rede), a do código aparece depois de FP_ESPERA.
+// (rede: o download falhou), a do código aparece depois de FP_ESPERA. sr1: enquanto o arquivo ainda baixa (rede lenta) ela continua
+// escondida depois da espera (antes a do código aparecia aos 8 s e trocava quando o pacote chegava).
 // Rodar: node --test tests/saque-pacote.test.mjs
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -22,11 +23,13 @@ test('pacote ainda baixando: nem a arma do código nem os braços dela aparecem;
   assert.ok(ok, 'a arma baixada entra visível');
 });
 
-test('pacote que não chega: a arma do código aparece depois da espera', { timeout: 60000 }, async () => {
+test('pacote que não chega: escondida enquanto baixa; se o download falha, a arma do código aparece depois da espera', { timeout: 60000 }, async () => {
   await noJogo(J.page, T => { if (!T.FPC['m:galil'] || T.FPC['m:galil'] instanceof Promise) T.FPC['m:galil'] = new Promise(() => {}); }); // nunca termina de baixar
   const r = await dar('galil');
   assert.equal(r.fps2, false); assert.equal(r.vis, false);
-  const d = await noJogo(J.page, T => { T.sim(9); return { vis: T.vmGun.visible, braços: T.vmGun.userData.armsGun ? T.ARMS.gunC.visible : null }; });
+  const b = await noJogo(J.page, T => { T.sim(9); return T.vmGun.visible; });
+  assert.equal(b, false, 'sr1: ainda baixando, a do código não aparece');
+  const d = await noJogo(J.page, T => { delete T.FPC['m:galil']; T.sim(9); return { vis: T.vmGun.visible, braços: T.vmGun.userData.armsGun ? T.ARMS.gunC.visible : null }; }); // o download falhou (fpLoad tira a chave)
   assert.equal(d.vis, true); assert.notEqual(d.braços, false);
 });
 

@@ -20108,9 +20108,9 @@ let GM_VM = false; // gunModel chamado pela primeira pessoa (lá a arma baixada 
 function dlGun(g, id, M) {
   const fw = fpw3(id), D = fw?.m && FPM[fw.m], key = D && 'm:' + fw.m;
   if (!D) return;
-  if (!fpReady(key)) { if (!FPC[key]) fpPedeMundo(key); return; } // mem1: na fila; o molde é refeito quando chegar
+  if (!fpReady(key) && !(B08.gate && WARM && inGame)) { if (!FPC[key]) fpPedeMundo(key); return; } // mem1: na fila; o molde é refeito quando chegar
   const menu = B08.gate && !B08.mapa && !inGame && !b08Ok('c|' + key); // mn2: no menu (antes do 1º mapa) entra direto; o palco do menu prepara os programas dele (msqPronto) e o molde é refeito no aquecimento do mapa ('menu' deixa de valer)
-  if (B08.gate && !menu && !b08Ok('c|' + key)) { b08Pedir('c|' + key); return; } // O1-B08: na mão dos outros só entra pronta (programas e texturas)
+  if (B08.gate && !menu && (!b08Ok('c|' + key) || !fpReady(key))) { const j = b08Pedir('c|' + key); if (WARM && inGame && !b08Ok(j.id)) B08.aq.add(j); return; } // O1-B08: na mão dos outros só entra pronta (programas e texturas); sr1: a que aparece no aquecimento (bots, outros jogadores, chão) também segura a carga (até B08_ESPERA), baixando direto (não na fila do mundo)
   const ms = SkeletonUtils.clone(FPC[key].scene);
   ms.traverse(o => { if (o.isMesh && D.hide?.includes(o.name)) o.visible = false; }); ms.updateMatrixWorld(true);
   const pts = fpPts(ms, () => true), Mf = fpFit(D, pts, new THREE.Matrix4()), Mi = Mf.clone().invert(), t = fpTips(pts.map(p => p.applyMatrix4(Mi))), sc = D.L / t.L;
@@ -21033,13 +21033,14 @@ function rgunRefaz(m) { // o modelo baixado m chegou (ou ficou pronto no mapa): 
 function fpPedeMundo(key) { // dlGun: baixa na fila e refaz os moldes quando chegar
   if (FPC[key]) return; fpLoadFila(key).then(g => { if (g) setTimeout(() => rgunRefaz(key.slice(2))); });
 }
-const FPCX = { feito: false };
-function fpFilaCaixa() { // Caixa/baú: os modelos que a roleta mostra, na fila (uma vez por página)
-  if (FPCX.feito || typeof ZBOXLIST === 'undefined') return; FPCX.feito = true;
-  for (const id of ZBOXLIST) { const m = fpw3(id)?.m; if (m && FPM[m]) fpPedeMundo('m:' + m); }
+const FPCX = { mapa: -1 };
+function fpFilaCaixa() { // Caixa/baú: os modelos que a roleta mostra, na fila (uma vez por mapa: os programas são do mapa)
+  if (FPCX.mapa === B08.mapa || typeof ZBOXLIST === 'undefined') return; FPCX.mapa = B08.mapa;
+  b08Prever(ZBOXLIST); // sr1: baixa e deixa pronta no ócio, uma por vez (a roleta não mostra a do código nem fica vazia)
 }
 // ===== mem1 fim =====
-const FP_ESPERA = 8; // s: até quanto a arma da mão fica escondida esperando o pacote dela (vmSetWeapon)
+const FP_ESPERA = 8; // s: até quanto a arma da mão fica escondida esperando o pacote dela (vmSetWeapon); sr1: enquanto os arquivos ainda baixam, espera mais (a do código só se o download falhou ou travou depois de baixar)
+function fpBaixando(id) { const f = id && fpw(knifeModelOf(id, PROF.data?.equipped)), P = f && FPK[f.pack]; return !!P && ['p:' + f.pack, f.m && 'm:' + f.m, P.armsFrom && 'p:' + P.armsFrom].some(k => k && FPC[k] instanceof Promise); }
 // ===== O1-B08: armas baixadas (glTF) prontas antes do 1º desenho =====
 // Medido (B08, Médio, partida logo depois de abrir a página): mesmo com o B04 compilando no ócio, o 1º desenho de cada arma baixada
 // esperava 100 ms a 1,4 s no getProgramInfoLog com o programa já pronto na placa (o 1º uso termina o programa no processo da placa,
@@ -21082,7 +21083,7 @@ function b08Itens(id) { // malhas que vão ser desenhadas: 'c|m:x' arma na mão 
   return L;
 }
 const b08Chaves = id => id.split('|').slice(1).filter(Boolean);
-function b08Fim(j, ok) { if (ok) { if (!b08Ok(j.id)) B08.n++; B08.ok.set(j.id, j.mapa); if (j.id.startsWith('c|m:')) setTimeout(() => { if (inGame) rgunRefaz(j.id.slice(4)); }); /* mem1: as skins também */ if (VX.on && j.id.startsWith('c|m:') && W[j.id.slice(4)]) setTimeout(() => { if (inGame && (UNI || C.st?.mode !== 'zombies')) remoteGunTpl(j.id.slice(4), null); }); } else if (B08.job.get(j.id) === j) B08.job.delete(j.id); B08.aq.delete(j); j.r(); } // vx2: o molde da arma dos bots já vai para a fila de voxel no aquecimento
+function b08Fim(j, ok) { const aq = B08.aq.has(j); if (ok) { if (!b08Ok(j.id)) B08.n++; B08.ok.set(j.id, j.mapa); if (j.id.startsWith('c|m:')) setTimeout(() => { if (inGame) rgunRefaz(j.id.slice(4)); }); /* mem1: as skins também */ if (VX.on && j.id.startsWith('c|m:') && W[j.id.slice(4)]) setTimeout(() => { if (inGame && (UNI || C.st?.mode !== 'zombies')) { VX2.ja = aq; try { const t = remoteGunTpl(j.id.slice(4), null); if (aq) vxFrente(t.userData.vxN); } finally { VX2.ja = false; } } }); } else if (B08.job.get(j.id) === j) B08.job.delete(j.id); B08.aq.delete(j); j.r(); } // vx2: o molde da arma dos bots já vai para a fila de voxel no aquecimento
 function b08Pedir(id) { // prepara no ócio; j.p resolve quando ficar pronta (ou quando o mapa mudar)
   if (VX.on && id.startsWith('v|')) { const k = id.split('|'), m = k[2]?.slice(2), sup = m && FPM[m] && W[m]?.snd === 'silenced' && !W[m]?.sil; // USP-S/MP5-SD: o arquivo é o com supressor (o da USP sem ele não existe: era um 404 no console)
     vxLoad(vxNome(id + (sup ? '|sup' : ''))); vxLoad('bracos_' + (k[3] || k[1]).slice(2) + '_0'); } // vx: os arquivos da arma e dos braços também vêm no aquecimento
@@ -21112,11 +21113,43 @@ function b08Agenda(ms) { if (!B08.tm) B08.tm = setTimeout(() => { B08.tm = (wind
 function b08Aquecer(M) { // aquecimento do mapa: refaz tudo (luzes e névoa mudam a chave dos programas) e pede as armas da partida
   B08.mapa++; B08.aq.clear(); B08.job.clear(); for (const j of B08.fila.splice(0)) j.r();
   vxAquecer(M); // vx2: faca e granadas da própria mão em voxel (no ócio)
-  const dm = C.st?.mode === 'dm', inv = G.inv || {}, ids = M.zombie ? [] : B08_BOTS[dm ? 'dm' : 'rounds'].map(m => 'c|m:' + m);
+  const dm = C.st?.mode === 'dm', inv = G.inv || {}, ids = [...new Set(b08Comeco(M).map(w => fpw3(w)?.m).filter(m => m && FPM[m]))].map(m => 'c|m:' + m); // sr1
   const ws = M.zombie ? (UNI ? ['m1911', inv.primary, inv.secondary] : []) : [inv.primary || (dm ? 'ak47' : null), inv.secondary || (dm ? 'deagle' : 'glock')]; // uni: no Zumbi, a M1911 inicial (e o que já estiver na mão) baixada no aquecimento; as outras quando forem compradas (applyInv)
   for (const w of ws) { const f = w && fpw(w), P = f && FPK[f.pack]; if (P) ids.push('v|p:' + f.pack + '|' + (f.m ? 'm:' + f.m : '') + '|' + (P.armsFrom ? 'p:' + P.armsFrom : '')); }
   for (const id of ids) { const j = b08Pedir(id); if (!b08Ok(id)) B08.aq.add(j); }
-  if (M.zombie && UNI) for (const w of new Set((M.z?.wall || []).map(e => e.w))) { const f = fpw(w), P = f && FPK[f.pack]; if (P) b08Pedir('v|p:' + f.pack + '|' + (f.m ? 'm:' + f.m : '') + '|' + (P.armsFrom ? 'p:' + P.armsFrom : '')); } // uni: armas de parede do mapa baixam e ficam prontas no ócio (sem segurar a carga); até lá a mão mostra o modelo do código
+  B08P.fila.length = 0; { const inv = [G.inv?.primary, G.inv?.secondary, G.inv?.third], walls = (M.z?.wall || []).map(e => e.w); // sr1: prováveis, no ócio depois da carga
+    b08Prever(M.zombie ? [...inv, ...walls] : [...B08_PROV[C.st?.mode === 'dm' ? 'dm' : 'rounds'], ...inv]); }
+  setTimeout(() => { if (!inGame || !VX.on) return; VX2.ja = true; try { for (const w of b08Comeco(M)) { const m = fpw3(w)?.m; if (!(m && FPM[m])) vxFrente(remoteGunTpl(w, null).userData.vxN); } } catch (e) { console.warn('sr1', e); } finally { VX2.ja = false; } }); // sr1: as do código já em voxel logo depois da carga
+  if (M.zombie && UNI) for (const w of new Set((M.z?.wall || []).map(e => e.w))) { const f = fpw(w), P = f && FPK[f.pack]; if (P && !f.syn) { const id = 'v|p:' + f.pack + '|' + (f.m ? 'm:' + f.m : '') + '|' + (P.armsFrom ? 'p:' + P.armsFrom : ''), j = b08Pedir(id); if (!b08Ok(id)) B08.aq.add(j); } } // uni: armas de parede do mapa baixam e ficam prontas no aquecimento; sr1: também seguram a carga (até B08_ESPERA, contado do começo do aquecimento: no Sanatório a compilação passa disso, então na prática não segura); até lá a mão fica vazia (nunca a do código enquanto baixa: fpBaixando)
+}
+// sr1: as armas da 3ª pessoa que podem aparecer no começo da partida: as dos bots (B08_BOTS), as do padrão do modo (Mata-mata: AK e
+// Deagle; Corrida armada: a 1ª da escada; Rodadas: Glock e USP), o inventário de cada jogador (host: S.players; cliente: a arma de cada
+// um que já chegou e a última primária do perfil, sk._w) e, no Zumbi com mais gente, a M1911 do começo. As baixadas ficam prontas na
+// carga (B08); as feitas no código vão para o voxel da 3ª pessoa na frente da fila (VX2.ja), logo depois da carga.
+function b08Comeco(M) {
+  const L = [], dm = C.st?.mode === 'dm', eu = C.myId, mais = [...C.players.keys()].some(id => id !== eu);
+  if (M.zombie) { if (mais && UNI) L.push('m1911'); } else L.push(...B08_BOTS[dm ? 'dm' : 'rounds'], ...(dm ? ['ak47', 'deagle', 'nova', GG[0]] : ['glock', 'usp']));
+  if (NET.isHost) for (const p of S.players.values()) if (p.id !== eu && p.inv) L.push(p.inv.primary, p.inv.secondary);
+  for (const [id, i] of C.players) if (id !== eu && !M.zombie) L.push(armaPrim(i.sk?._w));
+  for (const rp of R.values()) L.push(rp.w);
+  return [...new Set(L.filter(w => w && W[w] && (W[w].slot === 'primary' || W[w].slot === 'secondary')))];
+}
+// sr1: as que podem aparecer depois (compras, a parede, a Caixa/baú, o que cai no chão) ficam prontas no ócio depois da carga, uma por
+// vez: a baixada baixa e prepara (b08Pedir, com o voxel da 3ª pessoa no fim: b08Fim), a feita no código monta o molde e vai para o voxel.
+// Só as prováveis (a memória das armas baixadas é grande: mem1): o que os bots compram, a parede e o inventário (Pack-a-Punch, chão).
+const B08P = { fila: [], on: false, tm: 0 };
+const B08_PROV = { rounds: ['m4a1s', 'galilar', 'famas2', 'mp9', 'mac10', 'p250', 'usp', 'ak47'], dm: ['m4a1s', 'galilar', 'famas2'] }; // botBuy (além dos B08_BOTS e do b08Comeco)
+function b08Prever(ids) { for (const w of ids) if (w && W[w] && !B08P.fila.includes(w)) B08P.fila.push(w); b08PreverAnda(); }
+function b08PreverAnda() {
+  if (B08P.on || B08P.tm || !B08P.fila.length) return;
+  if (WARM || !inGame) { B08P.tm = setTimeout(() => { B08P.tm = 0; b08PreverAnda(); }, 1000); return; }
+  const w = B08P.fila.shift(), m = fpw3(w)?.m, mapa = B08.mapa; B08P.on = true;
+  const fim = () => { B08P.on = false; if (B08.mapa === mapa) B08P.tm = setTimeout(() => { B08P.tm = 0; b08PreverAnda(); }, 200); };
+  const vai = () => { try {
+    if (m && FPM[m]) { const j = b08Pedir('c|m:' + m); j.p.then(fim); return; }
+    if (VX.on && (UNI || C.st?.mode !== 'zombies')) remoteGunTpl(w, null); // o molde da feita no código já vai para o voxel
+  } catch (e) { console.warn('sr1', w, e); } fim(); };
+  window.requestIdleCallback ? requestIdleCallback(vai, { timeout: 3000 }) : setTimeout(vai, 100);
 }
 const b08Falta = W => B08.aq.size > 0 && performance.now() - W.t0 < B08_ESPERA; // o aquecimento espera as armas da partida
 if (DEBUG) window.__B08 = q => q ? B08 : [...B08.ok].filter(([, m]) => m === B08.mapa).map(([k]) => k).join(' ') + ' fila ' + B08.fila.length; // medição (só em localhost)
@@ -21744,7 +21777,7 @@ function vx3(t, nome, M, pca, fonte) {
   if (!VX.on || !VX2.on || !VX2.p3) return; t.userData.vxN = nome; t.userData.vxM = M; t.userData.vxPca = pca;
   vx3Lod(t, nome, M, pca); // antes da fina: a cópia de onde a grossa sai ainda tem as peças originais
   const c = vx2Usa(nome); if (c === null) return; if (c) return vx3Poe(t, c);
-  const f = fonte || t; vxPede(nome, () => { const a = vxAlvos(f); return vxGenJ(f, a, vx3Passo(), pca ? vxEixos(f, a) : null, true); }, p => vx3Poe(t, p));
+  const f = fonte || t; vxPede(nome, () => { const a = vxAlvos(f); return vxGenJ(f, a, vx3Passo(), pca ? vxEixos(f, a) : null, true); }, p => vx3Poe(t, p), VX2.ja); // sr1: VX2.ja = na frente da fila (armas do começo da partida)
 }
 // LOD da arma dos outros (muitos jogadores): além de VX3L.d m (x zoom da mira) a cópia desenha uma casca grossa (VX3L.f x o passo, ~1/8
 // dos triângulos) em vez da fina. A grossa entra no próprio molde (malhas 'voxL', escondidas), feita no ócio DEPOIS da fina, de uma
@@ -21769,7 +21802,7 @@ function vx3Ver(rp) { // a cada quadro: fina perto, grossa longe
 // cópia na mão de um jogador: se o molde ficou em voxel depois (ou foi refeito com o modelo baixado), troca a cópia sem refazer o saque
 function vx3Troca(rp, t) {
   rp.gunT = t; rp.gunVx = t.userData.vx ? t : null; rp.tp = tpInfo(t, rp.w);
-  const gh = rp.model.userData.gh, v = rp.gun?.visible ?? true; if (rp.gun) gh.remove(rp.gun); gh.add(rp.gun = cloneShared(t)); rp.gun.visible = v; vx3Lista(rp);
+  const gh = rp.model.userData.gh, v = rp.gun?.visible ?? true; if (rp.gun) gh.remove(rp.gun); gh.add(rp.gun = rgCopia(t)); rp.gun.visible = v; vx3Lista(rp); // sr1
 }
 // aquecimento do mapa: põe na fila (no ócio) a faca do pacote e as granadas da própria mão (a C4 entra quando c4Maos monta; as armas
 // dos bots, quando o B08 as deixa prontas)
@@ -24641,6 +24674,7 @@ function updateViewmodel(dt) {
   const x = o.x, y = o.y, z = o.z, rx = o.rx, ry = o.ry, rz = o.rz;
   vmRoot.position.set(x, y, z); vmRoot.rotation.set(rx, ry, rz);
   vmRoot.visible = me.alive && !C.bombAct && !C.bombHand && !(w?.scope && G.scope > 0 && G.scR >= SCOPE.some); // dentro da luneta a arma não aparece
+  if (ud.fpEspera && now - ud.fpEspera > FP_ESPERA && fpBaixando(G.cur)) ud.fpEspera = now - FP_ESPERA / 2; // sr1: o pacote ainda está baixando (rede lenta): continua escondida em vez de mostrar a do código
   if (ud.fpEspera && now - ud.fpEspera > FP_ESPERA) { ud.fpEspera = 0; vmGun.visible = true; if (ARMS.gunC) ARMS.gunC.visible = true; } // w3: o pacote não chegou (rede): fica a arma do código
   vmRoot.updateMatrixWorld();
   if (ud.fps2 && !ud.fps2.q1) { ud.fps2.q1 = 1; fpUpdate(ud, 0); } // 1º quadro da arma: as camadas e o IK leram a pose da arma anterior (ombros e mão esquerda fora do lugar por um quadro); refaz com a pose certa
@@ -25628,6 +25662,20 @@ function rgJunta(t) {
   }
 }
 // ===== O4-D01/D02 fim =====
+// sr1: sem arma de reserva na partida. A cópia do molde (mão dos outros e dos bots, chão, Caixa, baú, Pack-a-Punch) só mostra a arma
+// definitiva: a do modelo baixado (pronta no mapa: B08) ou, na arma sem modelo baixado, a do código já em voxel (com o voxel ligado).
+// Enquanto isso a cópia entra vazia (as malhas escondidas só nela: o molde continua inteiro para o voxel e para o tpInfo) e é trocada
+// quando o molde fica pronto (o modelo chegou: rgunRefaz refaz o molde; o voxel ficou pronto: userData.vx; ou o voxel falhou).
+// Antes, com o download lento, aparecia a feita no código (lisa, cinza) e trocava segundos depois.
+function rgPronta(t) {
+  const u = t.userData, mid = (u.rk || '').split('|')[0], m = fpw3(mid)?.m; if (u.dl) return true;
+  if (m && FPM[m]) return false; // o modelo baixado ainda não chegou (ou não ficou pronto neste mapa)
+  const sl = W[mid]?.slot; if (sl !== 'primary' && sl !== 'secondary') return true; // faca e granadas: a do código é a definitiva
+  return !u.vxN || !!u.vx || VX2.cache.get(u.vxN) === null; // em voxel (null: o voxel falhou e fica a lisa)
+}
+function rgCopia(t) { const c = cloneShared(t); if (!rgPronta(t)) { c.userData.esp = 1; c.traverse(o => { if (o.isMesh) o.visible = false; }); vxFrente(t.userData.vxN); } return c; } // o voxel de quem está na tela passa na frente
+function vxFrente(nome) { const i = nome ? VX2.fila.findIndex(q => q.nome === nome) : -1; if (i > 0) VX2.fila.unshift(VX2.fila.splice(i, 1)[0]); }
+const rgTroca = (c, tn) => !!c?.userData.esp && rgPronta(tn); // a cópia vazia e o molde já pronto: troca
 function cloneShared(t) { // o three copia userData por JSON (aqui ele guarda malhas): fica de fora da cópia
   const st = []; t.traverse(o => { st.push(o.userData); o.userData = {}; });
   try { return SkeletonUtils.clone(t); } finally { let i = 0; t.traverse(o => { o.userData = st[i++]; }); }
@@ -25635,7 +25683,7 @@ function cloneShared(t) { // o three copia userData por JSON (aqui ele guarda ma
 function setRemoteGun(rp, w) {
   if (!w || rp.w === w) return; rp.w = w;
   const gh = rp.model.userData.gh; while (gh.children.length) gh.remove(gh.children[0]); // não descarta: é do molde
-  const mid = knifeModelOf(w, rp.sk), t = remoteGunTpl(mid, rp.sk?.[mid]); gh.add(rp.gun = cloneShared(t)); rp.gunT = t; rp.gunVx = t.userData.vx ? t : null; vx3Lista(rp); // vx2
+  const mid = knifeModelOf(w, rp.sk), t = remoteGunTpl(mid, rp.sk?.[mid]); gh.add(rp.gun = rgCopia(t)); /* sr1 */ rp.gunT = t; rp.gunVx = t.userData.vx ? t : null; vx3Lista(rp); // vx2
   rp.tp = tpInfo(t, w); rp.swT = now; rp.supW = null; // terceira pessoa: pega do jeito da arma nova e saca (a14)
 }
 function removeRemote(id) { const rp = R.get(id); if (!rp) return; scene.remove(rp.model); avtDespir(rp.model); // as peças do avatar são do cache (não descarta)
@@ -25651,7 +25699,7 @@ function updateRemotes(dt) {
   const finos = avtFinos();
   for (const rp of R.values()) {
     const ud = rp.model.userData, buf = rp.buf, rt = now - netDelay(rp.id);
-    if (rp.gunT) { const tn = RGUN.get(rp.gunT.userData.rk) || rp.gunT; if (tn !== rp.gunT || (tn.userData.vx && rp.gunVx !== tn) || (tn.userData.vx && tn.userData.vxL && !rp.gunL)) vx3Troca(rp, tn); vx3Ver(rp); } // vx2: o molde ficou em voxel (ou o modelo baixado ficou pronto e o molde foi refeito)
+    if (rp.gunT) { const tn = RGUN.get(rp.gunT.userData.rk) || rp.gunT; if (tn !== rp.gunT || (tn.userData.vx && rp.gunVx !== tn) || (tn.userData.vx && tn.userData.vxL && !rp.gunL) || rgTroca(rp.gun, tn)) vx3Troca(rp, tn); vx3Ver(rp); } // vx2: o molde ficou em voxel (ou o modelo baixado ficou pronto e o molde foi refeito)
     if (buf.length) { // interpola; sem dado novo ainda, segue a última velocidade por até 200 ms (netPick)
       const s = netPick(buf, rt, .2, 15), a = s.a, b = s.b, k = s.k; netEo(rp.eo ||= new V3(), dt);
       rp.rx = s.x; rp.rz = s.z; rp.rt = rt; rp.xt = s.ext;
@@ -28464,8 +28512,8 @@ function zBoxPlace(loc) {
 }
 // Caixa, baú e Pack-a-Punch do Zumbi: cópia leve do molde da 3ª pessoa (remoteGunTpl: o modelo baixado em voxel de 4,5 mm, uma malha
 // por material e a geometria dividida com a mão dos outros); arma3Nova: o molde foi refeito ou ficou em voxel depois (troca a cópia).
-function arma3(w, esc) { const t = remoteGunTpl(w, null), m = cloneShared(t); m.scale.setScalar(esc); m.userData.t = t; m.userData.vx = t.userData.vx; return m; }
-function arma3Nova(m) { const t = m?.userData.t, tn = t && (RGUN.get(t.userData.rk) || t); return !!tn && (tn !== t || (!!tn.userData.vx && !m.userData.vx)); }
+function arma3(w, esc) { const t = remoteGunTpl(w, null), m = rgCopia(t); /* sr1 */ m.scale.setScalar(esc); m.userData.t = t; m.userData.vx = t.userData.vx; return m; }
+function arma3Nova(m) { const t = m?.userData.t, tn = t && (RGUN.get(t.userData.rk) || t); return !!tn && (tn !== t || (!!tn.userData.vx && !m.userData.vx) || rgTroca(m, tn)); } // sr1: rgTroca
 function zClearHolder(h) { while (h.children.length) { const c = h.children[0]; h.remove(c); c.traverse(o => o.geometry?.dispose()); } }
 const ZBOXM = new Map(); // modelos da roleta da caixa, construídos uma vez
 function zBoxShow(w) {
@@ -29075,7 +29123,8 @@ function zInteract(dt) {
     cand(dist, { k: 'perk', id: pk.k, txt, ok, cost, sub: P.desc }); // sub: o que a bebida faz, embaixo do preço
   }
   { const L = ZD.boxes[ZC.box.loc], dist = dd(L.x, L.z);
-    if (dist < 2.3) { fpFilaCaixa(); // mem1: diante da Caixa os modelos da roleta já vêm baixando
+    if (dist < 14) fpFilaCaixa(); // mem1: chegando na Caixa os modelos da roleta já vêm baixando (sr1: e ficam prontos no ócio; antes só diante dela)
+    if (dist < 2.3) {
       if (ZC.box.st === 'idle') { const c = ZC.fire > now ? 10 : 950; cand(dist, { k: 'box', cost: c, txt: `Caixa Misteriosa [${c}]${c < 950 ? ' — LIQUIDAÇÃO' : ''}` }); }
       else if (ZC.box.st === 'offer' && ZC.box.user === C.myId && ZC.box.w) cand(dist, { k: 'boxtake', txt: `Pegar ${zWName(ZC.box.w)}` });
     } }
@@ -35751,9 +35800,9 @@ function dropsDraw() { // armas e kits no chão (modelo realista deitado)
     let o = DROPM.get(id);
     if (!o) {
       if (w === 'kit') { o = new THREE.Group(); bx(o, .32, .1, .22, 0, .05, 0, new THREE.MeshLambertMaterial({ color: 0x2f8a4a })); }
-      else { o = new THREE.Group(); const t = remoteGunTpl(w, null), g = cloneShared(t); g.rotation.z = Math.PI / 2; o.add(g); o.rotation.y = (id * 1.7) % 6.28; o.userData.t = t; o.userData.vx = t.userData.vx; } // vx2: cópia do molde da 3ª pessoa (já tem escala 1,1)
+      else { o = new THREE.Group(); const t = remoteGunTpl(w, null), g = rgCopia(t); /* sr1 */ g.rotation.z = Math.PI / 2; o.add(g); o.rotation.y = (id * 1.7) % 6.28; o.userData.t = t; o.userData.vx = t.userData.vx; } // vx2: cópia do molde da 3ª pessoa (já tem escala 1,1)
       DROPM.set(id, o); scene.add(o);
-    } else if (o.userData.t) { const tn = RGUN.get(o.userData.t.userData.rk) || o.userData.t; if (tn !== o.userData.t || (tn.userData.vx && !o.userData.vx)) { const g = cloneShared(tn); g.rotation.z = Math.PI / 2; o.clear(); o.add(g); o.userData.t = tn; o.userData.vx = tn.userData.vx; } } // vx2: o molde ficou em voxel (ou foi refeito com o modelo baixado)
+    } else if (o.userData.t) { const tn = RGUN.get(o.userData.t.userData.rk) || o.userData.t; if (tn !== o.userData.t || (tn.userData.vx && !o.userData.vx) || rgTroca(o.children[0], tn)) { const g = rgCopia(tn); /* sr1 */ g.rotation.z = Math.PI / 2; o.clear(); o.add(g); o.userData.t = tn; o.userData.vx = tn.userData.vx; } } // vx2: o molde ficou em voxel (ou foi refeito com o modelo baixado)
     o.position.set(x, y + (w === 'kit' ? 0 : .07), z);
   }
 }
@@ -36887,9 +36936,21 @@ function pKeys() { // atalhos no pé da coluna
   const on = LB.on && !inGame, host = NET.isHost;
   setHTMLm('pKeys', !on ? '<kbd>Enter</kbd> jogar' : host ? '<kbd>Enter</kbd> iniciar partida <span></span> <kbd>Esc</kbd> fechar sala' : '<kbd>Enter</kbd> pronto <span></span> <kbd>Esc</kbd> sair do lobby');
 }
+// sr1: no lobby (mapa e modo escolhidos, a sala esperando) os arquivos das armas do começo da partida já vêm baixando, na fila do mundo
+// (um por vez): a mão de cada um e a dos bots (o padrão do modo), e no Zumbi a M1911 e as da parede do mapa. A carga da partida acha
+// tudo no cache (FPC) e só prepara.
+const LBP = { k: '' };
+function lbPrever(st) {
+  if (!st || inGame || !MAPS[st.map]) return; const z = st.mode === 'zombies', k = st.mode + '|' + st.map; if (k === LBP.k || (z && !UNI)) return; LBP.k = k;
+  const mao = z ? ['m1911', ...(MAPS[st.map].z?.wall || []).map(e => e.w)] : st.mode === 'dm' ? ['ak47', 'deagle'] : ['glock', 'usp'], bots = z ? [] : B08_BOTS[st.mode === 'dm' ? 'dm' : 'rounds'];
+  const pede = (w, pac) => { const f = W[w] && FPW[W[w].base || w], P = f && !f.syn && FPK[f.pack]; if (!P) return;
+    for (const key of [pac && 'p:' + f.pack, f.m && FPM[f.m] && 'm:' + f.m, pac && P.armsFrom && 'p:' + P.armsFrom]) if (key && !FPC[key]) fpLoadFila(key); };
+  for (const w of new Set(mao)) pede(w, true); for (const w of bots) pede(w, false); // a dos bots: só o modelo (a 3ª pessoa), não o pacote da 1ª
+}
 function lobbyUI() {
   const el = $('#lobby'); if (!el) return;
   const on = LB.on && !inGame, host = NET.isHost, pg = el.parentNode;
+  if (on) try { lbPrever(host ? LB.getForm?.() : LB.data?.st); } catch (e) { console.warn('sr1', e); }
   el.classList.toggle('hidden', !on); pg.classList.toggle('lbon', on); $('#pside').classList.toggle('hidden', on); $('#lbRoom').classList.toggle('hidden', !on);
   $('#btnHost').classList.toggle('hidden', on); $('#lbGo').classList.toggle('hidden', !on || !host); $('#lbWait').classList.toggle('hidden', !on || host);
   $('#lbReady').classList.toggle('hidden', !on || host); $('#lbOut').classList.toggle('hidden', !on); $('#mnPriv').classList.toggle('hidden', on && !host);
@@ -39124,6 +39185,7 @@ if (DEBUG) Object.assign(window.__T, { srvSpawn, srvSpawnDM, pickSpawn, inSite, 
 if (DEBUG) Object.assign(window.__T, { vxbAvatar, vxbRegiao, VXB, AVB, VXBL, avbTodos, skinsChanged }); /* L1: braços com a luva e a manga do boneco */
 if (DEBUG) Object.assign(window.__T, { VX2, vxObj, vx3, vxAquecer, knBuild, vxDrena: () => { const t = performance.now(); while (VX2.fila.length) vxPasso(null, 1e9); return performance.now() - t; }, RGUN, remoteGunTpl, setRemoteGun, c4Maos, cloneShared, DROPM, vxBHAND: () => BHAND, vxWarm: () => !!WARM }); // vx2: medição
 if (DEBUG) Object.assign(window.__T, { R1, R1enc, R1dec, r1PosH, r1PosC, r1FastDec }); // R1: ganchos de teste do formato de fio
+if (DEBUG) Object.assign(window.__T, { rgPronta, rgCopia, B08, B08P, b08Comeco, b08Prever, fpw3, fpBaixando, FPF, dropsDraw, arma3, arma3Nova, ZBOXM, LBP, FPCX, vxFrente }); // sr1: testes (sem arma de reserva na partida)
 if (DEBUG) Object.assign(window.__T, { RMM, drawMinimap, TP1, vxFormatos, TP5, tp5Ids, TP6, THP, thFilaLoja, THMENU, msqPronto, SKINS, SKIN_BY, SKIN_FORA, SKM, cleanProf, cleanSk, profLoadLocal, rollItem, profKey, skinTex }); // TP: testes da 1ª partida (minimapa em canvas de CPU)
 // ===== O2-C01: ganchos de teste para a auditoria de itens (tools/itens/auditoria.mjs); só leitura e as funções do próprio jogo, nada de gameplay =====
 if (DEBUG) Object.assign(window.__T, { zBuildWalk, footFreeR, segClearR, zRoomAt, zActive, zDoorOpen, zBoxPlace, zHigh, colQuery, ffCell, ZPERKS, ZTRAP, ZMAXPERKS, ZWEAP, PR, STEP, ZVAULT, ZTOP });
