@@ -111,22 +111,13 @@ test('F1-07: preço da Caixa vem de um lugar só (ZBAL.precos): o texto do F e a
   assert.deepEqual(J.erros, []);
 });
 
-test('F1-08: "segurar" uma área vale na sala inteira e não através da parede', { timeout: 60000 }, async () => {
-  const r = await noJogo(J.page, T => {
-    const Zn = T.CAMP_OBJ['SB.2'].zona, q = x => ({ pos: [x[0], 0, x[1]] });
-    return { centro: ['SA.2', 'SB.2'].map(k => T.zRoomAt(T.CAMP_OBJ[k].zona.x, T.CAMP_OBJ[k].zona.z) === T.CAMP_OBJ[k].zona.sala),
-      teatro: T.zRoomAt(23, 23), noTeatro: T.campNaZona(q([23, 23]), Zn), meioDaAla: T.campNaZona(q([9, 34]), Zn) };
-  });
-  assert.deepEqual(r.centro, [true, true]);
-  assert.notEqual(r.teatro, 'J'); assert.equal(r.noTeatro, false, 'do Teatro, atrás da parede, não conta');
-  assert.equal(r.meioDaAla, true, 'no meio da Ala Psiquiátrica conta');
-});
+// F1-08 (segurar pela sala) mora em zumbi-pro-missoes.test.mjs: as etapas SA.2/SB.2 viraram caçar e escoltar na Fase 3
 
 test('F1-11/12: recomeço zera a barra de vida baixa e a seta da Caixa; cada Carniceiro tem o seu anel', { timeout: 180000 }, async () => {
   const r = await noJogo(J.page, T => {
-    const o = {}; T.ZC.hpS = 3; T.ZC.hpTg = 3; T.ZC.boxT = -1e9; T.ZC.gone.add(424242);
+    const o = {}; T.ZC.hpS = 3; T.ZC.hpTg = 3; T.ZC.boxT = -1e9; T.ZC.gone.add(424242); T.CAMP_CACA_CLI.set(1, 1.25); // banca: caçado da partida anterior
     T.S.st = { ...T.S.st, zmode: 'classico' }; T.srvStartMatch(); T.sim(2);
-    o.hpS = T.ZC.hpS; o.boxRecente = window.__simNow - T.ZC.boxT < 15; o.gone = T.ZC.gone.has(424242);
+    o.hpS = T.ZC.hpS; o.boxRecente = window.__simNow - T.ZC.boxT < 15; o.gone = T.ZC.gone.has(424242); o.caca = T.CAMP_CACA_CLI.size;
     T.Z.phase = 'round'; T.Z.toSpawn = 0; for (const z of [...T.Z.zs.values()]) T.Z.zs.delete(z.id);
     for (let k = 0; k < 2; k++) { T.Z.bossQ = 1; T.Z.bossAt = 1; T.Z.toSpawn = 1; T.zSpawnOne(); T.Z.toSpawn = 0; } T.sim(.5);
     const aneis = [...T.ZC.zs.values()].map(zc => zc.model.userData.ring).filter(Boolean);
@@ -135,7 +126,7 @@ test('F1-11/12: recomeço zera a barra de vida baixa e a seta da Caixa; cada Car
     return o;
   });
   assert.ok(r.hpS == null || r.hpS > 50, 'vida mostrada da partida nova: ' + r.hpS);
-  assert.equal(r.boxRecente, true, 'seta da Caixa volta no começo'); assert.equal(r.gone, false);
+  assert.equal(r.boxRecente, true, 'seta da Caixa volta no começo'); assert.equal(r.gone, false); assert.equal(r.caca, 0, 'o especial caçado da partida anterior não aumenta um zumbi comum');
   assert.equal(r.aneis, 2, JSON.stringify(r)); assert.equal(r.distintos, 2);
   assert.deepEqual(J.erros, []);
 });

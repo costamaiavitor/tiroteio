@@ -38,7 +38,7 @@ test('Sanatório SA: achar os 2 carretéis (salas baratas), ouvir a fita, derrub
     o.ouvida = [st('SA.1'), st('SA.2')];
     T.sim(.2); const O = T.CAMP.obj['SA.2'], z = T.Z.zs.get(O.zid);
     o.caca = z ? [z.kind, z.maxHp > 1000 * 0 + 1, z.caca] : null;
-    const m0 = p.money, d0 = T.Z.drops.length;
+    const m0 = p.money, d0 = T.Z.drops.length; T.Z.dropsRound = T.ZBAL.drops.porRodada; // sem o drop sorteado do abate: só o do prêmio
     if (z) T.zKill(z, p, 'body', 'm1911', false, false); T.sim(.3);
     o.fim = [st('SA.2'), p.money - m0 >= T.ZBAL.missoes.premio.SA.pts, T.Z.drops.slice(d0).map(d => d.type)];
     T.campPremio(T.CAMP_ATOS[T.CAMP.et], { x: 0, z: 0 }); o.dobro = T.Z.drops.length - d0; // não paga de novo
@@ -63,10 +63,12 @@ test('Sanatório SA: a secundária não feita fica para trás na rodada da etapa
     const ate = eval(srcAte); if (!ate(T, 'SA')) return { erro: 'não chegou na SA' };
     const H = eval(srcPrep)(T), L = [];
     for (let k = 0; k < 6 && T.CAMP_ATOS[T.CAMP.et]?.id === 'SA'; k++) { H.rodada(); L.push(T.Z.round); H.acaba(); }
-    return { et: T.CAMP_ATOS[T.CAMP.et]?.id, r: T.Z.round, L, pago: T.CAMP.premiado.has('SA') };
+    const i = T.ZD.zint.findIndex(o => o.id === 'carretel-1'), o = T.ZD.zint[i]; H.poe(o.x, o.z + .6); T.sim(.3);
+    return { et: T.CAMP_ATOS[T.CAMP.et]?.id, r: T.Z.round, L, pago: T.CAMP.premiado.has('SA'), carretel: [T.Z.zint[i].st, T.ZC.act?.txt ?? null] };
   }, [ate.toString(), PREP]);
   assert.ok(!r.erro, r.erro);
   assert.equal(r.et, 'IV', JSON.stringify(r)); assert.ok(r.r >= 6 && r.r <= 7, JSON.stringify(r)); assert.equal(r.pago, false);
+  assert.deepEqual(r.carretel, ['pronto', null], 'o carretel da missão perdida sai do chão (sem "Pegar" que não pega)');
   assert.deepEqual(J.erros, []);
 });
 
@@ -112,7 +114,7 @@ test('Vila VB: o gerador do Farol só conta com alguém no rádio; queimado guar
     rodada(); const portas0 = H.portas(); T.campForca('VB.1'); T.sim(.1);
     poe(-27.5, 121); T.srvZUse(p, { k: 'zint', id: idx('gerador-farol') }); T.sim(.1);
     const O = T.CAMP.obj['VB.2']; o.ligou = [st('VB.2'), !!O.alvo, O.resta];
-    poe(-35, 115); const r0 = O.resta; for (let t = 0; t < 5; t += .5) { H.limpa(); T.sim(.5); } o.semRadio = [+(r0 - O.resta).toFixed(2), O.q];
+    poe(-35, 115); const r0 = O.resta; for (let t = 0; t < 5; t += .5) { H.limpa(); T.sim(.5); } o.semRadio = [+(r0 - O.resta).toFixed(2), O.q, T.CAMP.c.obj['VB.2']?.q];
     poe(-22.75, 127.3); const r1 = O.resta; for (let t = 0; t < 20; t += .5) { H.limpa(); T.sim(.5); } o.comRadio = [+(r1 - O.resta).toFixed(1), O.q];
     O.alvo.hp = 0; T.sim(.1); o.queimou = [st('VB.2'), +O.guardaS.toFixed(1)];
     H.acaba(); o.volta = st('VB.2'); rodada(); poe(-27.5, 121); T.srvZUse(p, { k: 'zint', id: idx('gerador-farol') }); T.sim(.1);
@@ -124,7 +126,7 @@ test('Vila VB: o gerador do Farol só conta com alguém no rádio; queimado guar
   }, [ate.toString(), PREP]);
   assert.ok(!r.erro, r.erro);
   assert.equal(r.ligou[0], 'ativo'); assert.ok(r.ligou[1]); assert.equal(r.ligou[2], 60);
-  assert.deepEqual(r.semRadio, [0, 1], 'sem ninguém no rádio o tempo para e o painel avisa');
+  assert.deepEqual(r.semRadio, [0, '#posto', '#posto'], 'sem ninguém no rádio o tempo para e o painel (cliente) avisa');
   assert.ok(r.comRadio[0] >= 19 && r.comRadio[0] <= 21 && r.comRadio[1] === null, JSON.stringify(r.comRadio));
   assert.equal(r.queimou[0], 'falhou'); assert.ok(r.queimou[1] >= 9 && r.queimou[1] <= 11, 'guarda metade: ' + r.queimou[1]);
   assert.equal(r.volta, 'ativo');
@@ -148,6 +150,7 @@ test('Vila VA: o aviso da Igreja dá a ordem das 4 velas; fora de ordem apagam e
     const acende = v => { poe(v.x, v.z + 1.2); T.srvZUse(p, { k: 'zint', id: T.ZD.zint.indexOf(v) }); T.sim(.1); };
     acende(Lv[0]); acende(Lv[1]); const z0 = T.Z.zs.size; acende(Lv[3]); // fora de ordem
     o.errou = [Lv.map(v => T.Z.zint[T.ZD.zint.indexOf(v)].st).join(','), T.Z.zs.size - z0, T.CAMP.obj['VA.2'].ok.size];
+    const z1 = T.Z.zs.size; acende(Lv[2]); o.espera = T.Z.zs.size - z1; // outro erro logo depois: sem mais zumbis
     H.limpa(); const m0 = p.money; for (const v of Lv) acende(v); T.sim(.2);
     o.fim = [st('VA.2'), p.money - m0 >= T.ZBAL.missoes.premio.VA.pts, T.CAMP.premiado.has('VA')];
     o.portas = H.portas() === portas0;
@@ -158,6 +161,7 @@ test('Vila VA: o aviso da Igreja dá a ordem das 4 velas; fora de ordem apagam e
   assert.ok(r.ordemNoAviso, 'o aviso lista as cores na ordem sorteada');
   assert.match(r.prompt || '', /Acender a vela/);
   assert.deepEqual(r.errou, ['pronto,pronto,pronto,pronto', 3, 0], 'fora de ordem: apagam todas e nascem 3 zumbis');
+  assert.equal(r.espera, 0, 'errar de novo logo em seguida não chama mais zumbis');
   assert.deepEqual(r.fim, ['feito', true, true]);
   assert.ok(r.portas, 'nenhuma porta abriu');
   assert.deepEqual(J.erros, []);

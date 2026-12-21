@@ -65,6 +65,7 @@ export const ZBAL = {
   },
   // Etapa 2: coice visual por arma (× no tranco do modelo; 1 = antes). Valores das revisões por arma (docs/zumbi-v2/relatorio_final.md)
   armas: {
+    escopetaCabeca: .5, // zumbi-pro F2-04: o tiro de escopeta vale como na cabeça só com mais desta fração do dano na cabeça
     coice: { m1911: .8, cz75: .8, fiveseven: .7, b23r: .8, c96: 1.1, python: 1.6, olympia: 1.8, m14: 1.3, spas: 1.6, fal: 1.3, hk21: .8, rpk: .8, commando: .9,
       dragunov: 1.6, chinalake: 1.8, ppsh: .8, thompson: 1.1, spectre: .9, kiparis: .85, uzi: .9 },
     // decisões do dono (13/10): valores da arma no modo zumbi que trocam os da tabela ZWEAP (o PaP é calculado a partir daqui)
@@ -130,6 +131,7 @@ export const ZBAL = {
   // Decisão do dono (13/10): zumbi morto sem tiro por algo que um jogador ligou ou pegou (armadilha, Nuke, fogo do interativo, vapor da
   // válvula) dá pontos a quem ligou/pegou: os de um abate no corpo mais o bônus do tipo (o Carniceiro dá também os 300 do time).
   pontos: { semTiro: 60 },
+  qrSoloS: 6, // Quick Revive sozinho (ou o parceiro saiu): levanta depois de tantos s
   // zumbi-pro F1-01: Carniceiro e cães nascem num anel em volta de um jogador; depois de tantas tentativas seguidas sem lugar (0,5 s cada),
   // nascem numa janela ou num ponto de subida de uma área aberta (antes a rodada podia nunca acabar com o time num canto fechado)
   nascer: { falhasAnel: 6 },
@@ -143,12 +145,17 @@ export const ZBAL = {
   missoes: {
     premio: {
       VA: { pts: 500, drops: ['max'] }, SA: { pts: 500, drops: ['max'] }, VB: { pts: 750, drops: ['perk'] },
-      SB: { pts: 750, drops: ['perk'] }, VC: { pts: 1000, drops: ['bonfire'] },
+      SB: { pts: 750, drops: ['perk'] }, VC: { pts: 1000, drops: ['insta'] }, // banca: a oferta do PaP caía longe dele e sem energia não servia
       I: { pts: 250 }, II: { pts: 500 }, III: { pts: 500 }, IV: { pts: 500 },
     },
     segurarVolta: .5,
     escoltaRetomadas: 3,
-    velas: { erroZumbis: 3, erroPerto: [6, 12] }, // VA: vela fora de ordem apaga todas e chama tantos zumbis, a essa distância de alguém
+    velas: { erroZumbis: 3, erroPerto: [6, 12], erroEspera: 4 }, // VA: vela fora de ordem apaga todas e chama tantos zumbis (dentro do teto de vivos), a essa distância de alguém; outra só depois de erroEspera s
+    farol: { dura: 60, hp: 1800, hpPorJog: .35, atrai: .45, atraiR: 14, operador: 3, guarda: .5 }, // VB: gerador; operador = m do rádio do posto; guarda = parte do tempo que fica depois de queimar
+    guardaMax: .9, // o tempo guardado nunca passa desta fração da duração
+    o17: { vida: 1.5, sz: 1.15, quando: .3 }, // VC: o Tanque caçado (× vida, × tamanho, fração da rodada em que sobe)
+    capacete: { pressao: { r: 25, k: 2 }, apagaS: 30 }, // VC: quem leva chama os zumbis a r m (× k); no chão por apagaS s apaga
+    contido: { vida: 3, sz: 1.25, quando: 0 }, // SA: o que sai da gaveta 214
     secundariaMin: 2, // a secundária que começou atrasada ainda tem pelo menos estas rodadas antes de ficar para trás
   },
   // Decisão do dono (13/10): modo infinito. Depois dos créditos da campanha a partida segue em rodadas infinitas (no mapa abaixo, com as

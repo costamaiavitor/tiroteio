@@ -23222,7 +23222,7 @@ function anEvento(an, k, a) {
 }
 function anMunicao(a) { // a munição entra no encaixe (o resto da recarga é só o fim do movimento); G.rEv.mun: updateWeapon não soma de novo
   if (!a || G.rEv.mun || G.reload) return; const take = Math.min(wMag(G.cur) - a.mag, a.res); a.mag += take; a.res -= take; G.rEv.mun = 1;
-  if (akOn()) { const tL = Math.min(wMag(G.cur) - akPL(a), a.res); a.magL += tL; a.res -= tL; } // zumbi-pro F2-03: Pistolas Duplas: o encaixe enche as duas (antes só a da direita; o fim da recarga não somava porque rEv.mun já estava marcado)
+  if (ZC.on && akOn()) { const tL = Math.min(wMag(G.cur) - akPL(a), a.res); a.magL += tL; a.res -= tL; } // zumbi-pro F2-03: Pistolas Duplas: o encaixe enche as duas (antes só a da direita; o fim da recarga não somava porque rEv.mun já estava marcado)
 }
 // escopeta: o clipe de cartucho segue as etapas de verdade do G.reload (o cartucho termina de entrar no tubo quando a munição sobe);
 // MAG-7 (recarga de tempo fixo): os cartuchos que faltam (até Cc.n) entram um a um dentro do tempo dela
@@ -24748,7 +24748,7 @@ let ATT_FOLGA = 1.1;
 const RM_Q = matchMedia('(prefers-reduced-motion: reduce)'); // lido a cada tiro: segue a mudança da preferência sem recarregar
 const zPesoArma = w => w.wonder ? 'maravilha' : w.splash ? 'explosivo' : (w.pellets | 0) > 1 ? 'escopeta' : w.slot === 'secondary' ? 'pistola' : w.model === 'lmg' ? 'lmg' : ['smg', 'uzi', 'mp40', 'ppsh'].includes(w.model) ? 'smg' : !w.auto && (w.rm ?? .95) >= .99 ? 'precisao' : 'fuzil';
 const zCoiceCamera = (w, id) => RM_Q.matches ? 0 : ZBAL.armas.camera[zPesoArma(w)] * (ZBAL.armas.coice[w.base || id] ?? 1);
-const zZonaDoTiro = (h, w) => h.zone === 'head' && (w.pellets | 0) > 1 && (h.hd || 0) < h.dmg * .5 ? 'body' : h.zone;
+const zZonaDoTiro = (h, w) => h.zone === 'head' && (w.pellets | 0) > 1 && (h.hd || 0) < h.dmg * ZBAL.armas.escopetaCabeca ? 'body' : h.zone;
 const ATT = {
   optic_reflex: { slot: 'optic', name: 'Mira Reflex', d: 'Ponto vermelho na mira; zoom 1,1x', zoom: 1.1, dot: 1 },
   mag_ext1: { slot: 'mag', name: 'Carregador Estendido I', d: '+25% de munição no carregador', magX: 1.25 },
@@ -24797,7 +24797,8 @@ function wLevel(id) {
   return { l, xp, need: l < WLV_MAX ? wlvNeed(l) : 0 };
 }
 const attUnlocked = id => ATT_ORDER.slice(0, wLevel(id).l - 1);
-const akOK = id => attOK(id) && ['pistol', 'deagle', 'revolver'].includes(W[attBase(id)]?.model); // Pistolas Duplas: só nas pistolas
+const Z_AK_MODELOS = ['pistol', 'deagle', 'revolver']; // modelos que aceitam as Pistolas Duplas (o host usa a mesma lista no zhit)
+const akOK = id => attOK(id) && Z_AK_MODELOS.includes(W[attBase(id)]?.model); // Pistolas Duplas: só nas pistolas
 const attCabe = (id, a) => !ATT[a].pistol || akOK(id);
 function attOn(id) { // acessórios valendo agora (só no modo Zumbi)
   if (ATT_PV) return ATT_PV.list; // prévia do Arsenal (menu): os acessórios escolhidos, sem mexer no jogo
@@ -26419,7 +26420,7 @@ function srvOnData(conn, d) {
       // e quem estava caído/morto na rodada só volta na próxima (sair e entrar não ressuscita mais)
       zResetPlayer(np); const L = S.left?.get(chaveLeft); if (L) S.left.delete(chaveLeft);
       if (L && now - L.at < 300) { Object.assign(np, { money: L.money, kills: L.kills, hs: L.hs, downs: L.downs, revives: L.revives });
-        if (!L.dead) { np.inv = L.inv; for (const k of L.perks || []) if (ZPERKS[k] && !np.perks.includes(k)) zPerkGot(np, k); np.bowie = !!L.bowie; if (L.lethal === 'semtex') np.lethal = 'semtex'; np.clayHad = !!L.clayHad; } // zumbi-pro F1-04: quem saiu caído ou morto volta como quem sangrou (só os pontos; antes as armas voltavam e o zResetPlayer da rodada seguinte as tirava)
+        if (!L.dead) { np.inv = L.inv; for (const k of L.perks || []) if (ZPERKS[k] && !np.perks.includes(k)) zPerkGot(np, k); np.bowie = !!L.bowie; if (L.lethal === 'semtex') np.lethal = 'semtex'; np.clayHad = !!L.clayHad; if (finN(L.hp)) np.hp = clamp(L.hp, 1, np.maxHp); if (finN(L.widow)) np.widow = Math.min(np.widow ?? L.widow, L.widow); } /* zumbi-pro (banca): sair e voltar não cura nem recarrega a teia */ // zumbi-pro F1-04: quem saiu caído ou morto volta como quem sangrou (só os pontos; antes as armas voltavam e o zResetPlayer da rodada seguinte as tirava)
       } else np.money = zDf().pts;
       if (!(L && L.dead && Z.phase === 'round' && now - L.at < 300)) srvSpawn(np, zSpawnPoint(S.players.size - 1), true, Math.PI);
     }
@@ -26439,7 +26440,7 @@ function srvDrop(conn, voltando) { // voltando: a mesma pessoa já entrou de nov
     const dead = !lp.alive || lp.downed, inv = { ...lp.inv, third: null };
     if (!dead && Z.pap.user === id && Z.pap.st !== 'idle' && Z.pap.slot && Z.pap.slot !== 'third') { inv[Z.pap.slot] = Z.pap.w; Z.pap = { st: 'idle', user: null, w: null, t: 0, slot: null }; broadcast({ t: 'zpap', st: 'idle' }); } // zumbi-pro F1-04: a arma que estava no Pack-a-Punch vai junto (antes sumia)
     const L = (S.left ||= new Map()); L.set(lp.chaveLeft || name, { money: lp.money, inv, kills: lp.kills, hs: lp.hs, downs: lp.downs, revives: lp.revives, dead, at: now,
-      perks: dead ? [] : lp.perks.slice(), bowie: !dead && lp.bowie, lethal: lp.lethal, clayHad: lp.clayHad }); // zumbi-pro F1-04: bebidas, faca Bowie e letal voltam com quem reconecta
+      perks: dead ? [] : lp.perks.slice(), bowie: !dead && lp.bowie, lethal: lp.lethal, clayHad: lp.clayHad, hp: lp.hp, widow: lp.widow }); // zumbi-pro F1-04: bebidas, faca Bowie e letal voltam com quem reconecta
     for (const [k, v] of L) if (now - v.at > 300) L.delete(k); // quem não voltou em 5 min não volta mais
     while (L.size > 32) L.delete(L.keys().next().value); // teto: entrar e sair com nomes diferentes não enche a memória
   } else if (!S.lobby && S.phase !== 'over' && S.st.mode !== 'zombies') { // Mata-mata e Rodadas: quem cair e voltar (reconexão automática do cliente) continua com abates, mortes, time e dinheiro
@@ -26450,7 +26451,7 @@ function srvDrop(conn, voltando) { // voltando: a mesma pessoa já entrou de nov
   S.players.delete(id); NET.conns.delete(id);
   try { conn.close(); } catch (e) { } // derrubado por erro: fecha de verdade, senão o cliente fica 12 s num jogo que não anda
   broadcast({ t: 'bye', id }); if (!voltando) broadcast({ t: 'info', txt: name + ' saiu' });
-  if (S.st.mode === 'zombies' && Z.on && Z.phase !== 'over' && S.players.size === 1) { const q = [...S.players.values()][0]; if (q.downed && q.qrQueda && !q.selfRev) { q.selfRev = now + 6; sendTo(q.id, { t: 'info', txt: 'Quick Revive: você vai levantar sozinho' }); } } // zumbi-pro F1-05: caído com Quick Revive e o parceiro sai: agora está sozinho (antes a partida acabava na hora)
+  if (S.st.mode === 'zombies' && Z.on && Z.phase !== 'over' && S.players.size === 1) { const q = [...S.players.values()][0]; if (q.downed && q.qrQueda && !q.selfRev) { q.selfRev = now + ZBAL.qrSoloS; sendTo(q.id, { t: 'info', txt: 'Quick Revive: você vai levantar sozinho' }); } } // zumbi-pro F1-05: caído com Quick Revive e o parceiro sai: agora está sozinho (antes a partida acabava na hora)
   if (S.st.mode === 'zombies' && Z.on) zCheckOver();
   if (S.lobby) lobbySync();
 }
@@ -26608,7 +26609,7 @@ function srvHandle(pid, m) {
         else { if (!wd.splash && !wd.chain && !wd.frost) return srvAnom(p, 'zhit:sp'); // "explosão" só de arma que explode
           if (!veZumbi(p, z) && !pertoDeImpacto(p, z, wd)) return srvAnom(p, 'zhit:sp'); } } // explosão pode pegar quem está atrás da esquina, mas perto de onde ela estourou
       p.shotT = now; p.shotW = w; // atirou de verdade (Electric Cherry confere)
-      const iv = armaIv(w, wd), gap = wd.thunder ? 0 : iv * .6 * (m.ak && wd.slot === 'secondary' ? .5 : 1); // Double Tap = 0,75 da cadência; zumbi-pro F2-05: Pistolas Duplas atiram com as duas (antes o host recusava ~15% dos tiros com Double Tap)
+      const iv = armaIv(w, wd), gap = wd.thunder ? 0 : iv * .6 * (m.ak && wd.slot === 'secondary' && Z_AK_MODELOS.includes(wd.model) ? .5 : 1); // Double Tap = 0,75 da cadência; zumbi-pro F2-05: Pistolas Duplas atiram com as duas (antes o host recusava ~15% dos tiros com Double Tap)
       if (gap && !fichaOk(z.tb ||= {}, pid, gap)) return; // por zumbi; folga de 0,5 s: tiros que chegam juntos depois de um soluço da rede valem
       { // limite de alvos por tiro, somando todos os zumbis: cada arma acerta no máximo tg zumbis por disparo (bala 1, escopeta 1 por bago, explosão/cone mais)
         const tg = wd.thunder ? 48 : wd.frost ? wd.frost.n : (wd.pellets || 1) + (wd.splash ? 24 : 0);
@@ -29227,7 +29228,7 @@ function zSyncWorld(z) {
   if (z.pw) zPowerOn();
   for (const id of z.d) zDoorOpen(id);
   const Bx = ZC.box; if (z.box[1] !== 'gone' && z.box[0] !== Bx.loc) zBoxPlace(z.box[0]);
-  if (Bx.st !== z.box[1]) { Bx.st = z.box[1]; Bx.t0 = now - (finN(z.box[4]) ? clamp(z.box[4], 0, 60) : 0); } // F1-13: quem entra no meio vê a Caixa no ponto certo (antes a roleta e a arma oferecida recomeçavam) Bx.user = z.box[2]; if (Bx.st !== 'roll') Bx.w = z.box[3];
+  if (Bx.st !== z.box[1]) { Bx.st = z.box[1]; Bx.t0 = now - (finN(z.box[4]) ? clamp(z.box[4], 0, 60) : 0); } /* F1-13: quem entra no meio vê a Caixa no ponto certo (antes a roleta e a arma oferecida recomeçavam) */ Bx.user = z.box[2]; if (Bx.st !== 'roll') Bx.w = z.box[3];
   const P = ZC.pap; if (P.st !== z.pap[0]) { P.st = z.pap[0]; P.t0 = now; } P.user = z.pap[1]; P.w = z.pap[2];
   if (z.tr) z.tr.forEach((t, i) => { const T = ZC.traps[i]; if (T) { T.st = t[0]; T.end = now + t[1]; } });
   if (z.zi) zintSync(z.zi); // O2-C04
@@ -29559,7 +29560,7 @@ function zDown(p) {
   const qr = p.perks.includes('qr'); p.qrQueda = qr; // zumbi-pro F1-05: lembra o Quick Revive (se o parceiro sair, levanta sozinho)
   p.downed = true; p.hp = 0; p.downs++; p.perks = []; p.maxHp = 100; p.revBy = null; p.revProg = 0; p.selfRev = 0; p.bleedAt = now + zDf().bleed; p.dmEnd = 0; p.widow = 0; p.dwEnd = 0; p.zbEnd = 0;
   if (p.inv.third) { p.inv.third = null; zSendInv(p); } // sem Mule Kick a terceira arma se perde
-  if (S.players.size === 1 && qr) p.selfRev = now + 6; // Quick Revive sozinho te levanta
+  if (S.players.size === 1 && qr) p.selfRev = now + ZBAL.qrSoloS; // Quick Revive sozinho te levanta
   broadcast({ t: 'zdown', id: p.id, qr: p.selfRev ? 1 : 0, bl: zDf().bleed });
   zCheckOver();
 }
@@ -30422,7 +30423,7 @@ const ZINT_TERM_TXT = { // id -> { titulo, txt } (lore oficial: docs/overhaul/lo
   'san-caldeiras': { titulo: 'Caderneta do foguista', txt: 'Trancaram a porta por fora. Se eu soltar o apito, eles sobem e vêm. Se eu não soltar, a caldeira estoura. Escolhi o apito. Vicente.' },
   'vila-igreja': { titulo: 'Avisos da paróquia', base: 'Por ordem do Sanatório, as famílias 214, 215 e 216 compareçam após a missa das sete. O sino só toca para chamar. Pe. Anselmo.',
     get txt() { const L = typeof CAMP !== 'undefined' && CAMP.c?.velaOrdem; if (!L?.length || CAMP_ATOS[CAMP.c.et]?.id !== 'VA') return this.base; // zumbi-pro F3: na etapa da Igreja, a ordem das velas
-      const cor = L.map(v => ZINT_MAPA.vila.find(o => o.id === v)?.v || '?'); return `${this.base} Para a missa das sete, acender na ordem: a ${cor.slice(0, -1).join(', a ')} e por fim a ${cor.at(-1)}.`; } },
+      const cor = L.map(v => ZINT_MAPA.vila.find(o => o.id === v)?.v || '?'); return `Missa das sete. Acender as velas na ordem: ${cor.slice(0, -1).join(', ')} e por fim a ${cor.at(-1)}.`; } }, // cabe em ZINT.terminal.maxTxt
   'vila-hospital': { titulo: 'Caderno do médico de campanha', txt: 'Cartão cinzento: transferir ao Santa Inês. Hoje foram 40. O Dr. Aurélio pediu a linha 41 em branco. Disse que sempre chega mais um.' },
   'vila-farol': { titulo: 'Rádio do farol', txt: '...aqui é Quirino, do farol. A cisterna ficou preta. Escuto o mar dentro da torre, e o mar me chama pelo nome. Não bebam. Não durmam.' },
   'vila-mina': { titulo: 'Quadro da Mina velha', txt: 'A Galeria 7 não desabou: abriu. O 17 subiu e disse que lá embaixo tem lugar para todos. Quem beber primeiro desce primeiro. Ainda não acabou.' },
@@ -31537,7 +31538,7 @@ function campForm0(st) { // matchForm: um modo só, com os objetivos do mapa (os
 function campFormOut(st) { campForm0(st); return { zmode: st.zmode }; } // matchForm: o que vai no st
 const campSaneSt = st => ({ zmode: CAMP_MODOS.includes(st.zmode) ? st.zmode : 'classico' }); // saneSt (entrada não confiável)
 // ---------- host: começo e etapas ----------
-function campLimpa() { Object.assign(CAMP, { objFim: false, fimMsg: null, novoMsg: null, px: 0, etUlt: -1, obj: {}, alvos: [], itens: {}, chaves: new Set(), chama: null, npc: null, falaT: {}, radioIni: false, premiado: new Set(), premioMsg: null }); } // fimMsg (R1): o aviso dos objetivos concluídos de uma partida que acabou no mesmo tique não sai na seguinte
+function campLimpa() { Object.assign(CAMP, { objFim: false, fimMsg: null, novoMsg: null, px: 0, etUlt: -1, obj: {}, alvos: [], itens: {}, chaves: new Set(), chama: null, npc: null, falaT: {}, radioIni: false, premiado: new Set(), premioMsg: null, avisos: [], avisoAte: 0 }); } // fimMsg (R1): o aviso dos objetivos concluídos de uma partida que acabou no mesmo tique não sai na seguinte
 function campInicio() { // gancho no começo do zStartGame: liga ou desliga os objetivos (a partida começa sempre como a do clássico)
   const md = S.st?.mode === 'zombies' ? S.st.zmode : null;
   if (md !== 'campanha' && md !== 'infinito') { if (CAMP.on) { CAMP.on = false; CAMP.modo = null; campLimpa(); } return; }
@@ -31573,6 +31574,7 @@ function campProxObjetivos() { // host: fim de uma etapa (no intervalo): a segui
 CAMP_GANCHOS.tick.push(() => { if (CAMP.fimMsg != null && now > CAMP.fimMsg) { CAMP.fimMsg = null; broadcast({ t: 'msg', txt: 'OBJETIVOS CONCLUÍDOS', sub: 'Agora é sobreviver: as rodadas não acabam', dur: 5 }); } });
 function campEtapaPrepara(e) { // estado da etapa: objetivos e rádio
   const A = CAMP_ATOS[e];
+  for (const it of Object.values(CAMP.itens || {})) if (it.i >= 0 && (it.st === 'chao' || it.st === 'levada') && Z.zint?.[it.i]) zintPoe(it.i, 'pronto', 0, null); // banca: sem item órfão com 'Pegar' que não pega
   CAMP.et = e; if (!A.pausa) CAMP.etUlt = e; CAMP.obj = {}; CAMP.alvos = []; CAMP.itens = {}; CAMP.chama = null; CAMP.npc = null; CAMP.radioIni = false;
   for (const id of campObjsDe(e)) CAMP.obj[id] = { st: 'oculto', p: 0, h: 0, q: null, envT: 0, pend: false };
   for (const id of campLista(A.ini)) campObjAtiva(id);
@@ -31580,7 +31582,9 @@ function campEtapaPrepara(e) { // estado da etapa: objetivos e rádio
   broadcast({ t: 'camp', k: 'est', ...campCp() });
   if (!A.pausa && Z.round > 1 && !objAntigo()) CAMP.novoMsg = now; // 14/10: aviso no tick seguinte (como o fimMsg: o "Rodada N concluída" sai no mesmo tique)
 }
-CAMP_GANCHOS.tick.push(() => { if (CAMP.novoMsg != null && now > CAMP.novoMsg) { CAMP.novoMsg = null; const A = CAMP_ATOS[CAMP.et], D = CAMP_OBJ[campLista(A?.ini)[0]]; if (A && !A.pausa) broadcast({ t: 'msg', txt: A.chefe ? 'CHEFE À VISTA' : 'NOVO OBJETIVO', sub: D?.titulo || '', dur: 4 }); } });
+CAMP_GANCHOS.tick.push(() => { if (CAMP.novoMsg != null && now > CAMP.novoMsg) { CAMP.novoMsg = null; const A = CAMP_ATOS[CAMP.et], D = CAMP_OBJ[campLista(A?.ini)[0]]; if (A && !A.pausa) campAviso(A.chefe ? 'CHEFE À VISTA' : 'NOVO OBJETIVO', D?.titulo || '', 4); } });
+function campAviso(txt, sub, dur, primeiro) { const L = CAMP.avisos ||= []; if (L.length < 6) L[primeiro ? 'unshift' : 'push']({ txt, sub, dur }); } // zumbi-pro (banca): avisos do centro em fila
+CAMP_GANCHOS.tick.push(() => { const L = CAMP.avisos; if (!L?.length || now < (CAMP.avisoAte || 0)) return; const M = L.shift(); CAMP.avisoAte = now + Math.min(M.dur, 3); broadcast({ t: 'msg', txt: M.txt, sub: M.sub, dur: M.dur }); });
 function campEnergia() { if (!Z.power) { Z.power = true; broadcast({ t: 'zpower' }); } }
 function zAbrePorta(id, quem) { Z.doors.add(id); broadcast({ t: 'zdoor', id }); zBuildWalk(); Z.ffT = 0; } // O3-D02: a abertura de porta do srvZUse (compra) e das portas da história; quem: o jogador (ou null)
 function campAbreHistoria(id, quieto) { // porta da história: abre de graça pelo caminho da compra, com poeira
@@ -31615,7 +31619,7 @@ function campFimRodada() { // gancho no zEndRound
   for (const id in CAMP.obj) if (CAMP.obj[id].st === 'falhou') campObjVolta(id); // falhou: volta no intervalo
   for (const f of CAMP_GANCHOS.fimRodada) f(Z.round);
   if (campEtapaFeita()) return campProxObjetivos();
-  if (campSecundariaVenceu()) { const A = CAMP_ATOS[CAMP.et]; broadcast({ t: 'msg', txt: 'MISSÃO PERDIDA', sub: `${A.nome}: o bônus ficou para trás`, dur: 4 }); return campProxObjetivos(); }
+  if (campSecundariaVenceu()) { const A = CAMP_ATOS[CAMP.et]; campAviso('MISSÃO PERDIDA', `${A.nome}: o tempo da missão acabou`, 4, true); return campProxObjetivos(); }
   if (Z.round - (CAMP.etR || 0) >= 2 && (Z.round - (CAMP.etR || 0)) % 2 === 0) { for (const id in CAMP.obj) { const O = CAMP.obj[id], D = CAMP_OBJ[id]; if (O.st === 'ativo' && (D.radio?.lembra || D.radio?.ini)) { campRadio(D.radio.lembra || D.radio.ini); break; } } }
 }
 function campSecundariaVenceu() { // zumbi-pro F3 (A3): a secundária não feita até a rodada da etapa seguinte fica para trás (a seguinte começa)
@@ -31677,7 +31681,7 @@ function campPremio(A, pos) {
   const sub = [P.pts ? `+${P.pts} para cada` : '', ...L.map(t => CAMP_PREMIO_NOME[t] || '')].filter(Boolean).join(' · ');
   CAMP.premioMsg = { t: now, txt: A.secundaria ? 'MISSÃO CUMPRIDA' : 'ETAPA CUMPRIDA', sub: `${A.nome}${sub ? ': ' + sub : ''}` };
 }
-CAMP_GANCHOS.tick.push(() => { const M = CAMP.premioMsg; if (M && now > M.t) { CAMP.premioMsg = null; broadcast({ t: 'msg', txt: M.txt, sub: M.sub, dur: 4 }); } });
+CAMP_GANCHOS.tick.push(() => { const M = CAMP.premioMsg; if (M && now > M.t) { CAMP.premioMsg = null; campAviso(M.txt, M.sub, 4, true); } });
 const campIdDe = D => Object.keys(CAMP_OBJ).find(k => CAMP_OBJ[k] === D);
 function campPremioPos(D) { // onde cai o prêmio: a zona, o destino do item, o NPC ou a frente do interativo; senão perto de quem está vivo
   if (D.tipo === 'cacar') return CAMP.obj[campIdDe(D)]?.morto || null;
@@ -31730,7 +31734,7 @@ function campObjTick(dt) {
         if (!O.alvo) break; // espera o F no gerador (campDefInicia)
         if (O.alvo.hp <= 0) { if (D.guarda) O.guardaS = (D.dura - O.resta) * D.guarda; for (const i of O.zi) zintPoe(i, 'afogado', 0); campObjFalha(id); break; }
         const op = !D.operador || campOperador(D); if (rodada && op) O.resta -= dt; // zumbi-pro F3: com operador, o tempo só corre com alguém no posto
-        if (D.operador && O.q !== (op ? null : 1)) { O.q = op ? null : 1; campObjEnvia(id, true); }
+        if (D.operador && O.q !== (op ? null : '#posto')) { O.q = op ? null : '#posto'; campObjEnvia(id, true); }
         O.p = clamp(1 - O.resta / D.dura, 0, 1); O.h = clamp(O.alvo.hp / O.alvo.maxHp, 0, 1); campObjEnvia(id);
         if (O.resta <= 0) { for (const i of O.zi) zintPoe(i, 'ligado', 0); campObjFeito(id); }
         break;
@@ -31756,7 +31760,7 @@ function campDefInicia(id, i) { // defender: F no gerador começa o tempo; o ger
   const D = CAMP_OBJ[id], O = CAMP.obj[id], o = ZD.zint[i], np = Math.max(1, S.players.size);
   const hp = Math.round(D.hp * (1 + (D.hpPorJog || 0) * (np - 1)));
   const f = (o.r ?? .7) + .25, n = o.n || [0, 1]; // o alvo é a frente do gerador (o centro fica dentro do colisor: sem linha livre)
-  O.resta = D.dura - Math.min(D.dura * .9, O.guardaS || 0); O.q = null; O.alvo = campAlvoNovo(id, o.x + n[0] * f, 0, o.z + n[1] * f, hp, D.atrai ?? .4, D.atraiR ?? 12, .3);
+  O.resta = D.dura - Math.min(D.dura * ZBAL.missoes.guardaMax, O.guardaS || 0); O.q = null; O.alvo = campAlvoNovo(id, o.x + n[0] * f, 0, o.z + n[1] * f, hp, D.atrai ?? .4, D.atraiR ?? 12, .3);
   zintPoe(i, 'pegando', D.dura); campObjEnvia(id, true);
 }
 function campForca(id) { const O = CAMP.obj[id]; if (!O) return false; if (O.st !== 'ativo') { O.st = 'oculto'; campObjAtiva(id); } campObjFeito(id); return true; } // testes e atalhos de depuração
@@ -31870,7 +31874,7 @@ function campItemApaga(id, D, O) { // zumbi-pro F3: o item ficou no chão tempo 
   const it = CAMP.itens[D.item]; it.st = 'oculto'; it.quem = null; if (it.i >= 0) zintPoe(it.i, 'pronto', 0, null);
   O.st = 'oculto'; O.p = 0; O.q = null; campObjEnvia(id, true);
   const V = CAMP.obj[D.volta]; if (V) { V.st = 'oculto'; campObjAtiva(D.volta); V.esperaR = Z.phase === 'round' ? Z.round : Z.round - 1; }
-  if (D.radio?.apaga) campRadio(D.radio.apaga); broadcast({ t: 'msg', txt: D.apagaTxt || 'O ITEM SE PERDEU', sub: D.apagaSub || '', dur: 3 });
+  if (D.radio?.apaga) campRadio(D.radio.apaga); campAviso(D.apagaTxt || 'O ITEM SE PERDEU', D.apagaSub || '', 3);
 }
 function campCacaTick(id, D, O) { // zumbi-pro F3: caçar um especial marcado (nasce na rodada a partir de D.quando dela; sumiu sem morrer: nasce de novo)
   if (O.zid && Z.zs.has(O.zid)) return;
@@ -31881,7 +31885,7 @@ function campCacaTick(id, D, O) { // zumbi-pro F3: caçar um especial marcado (n
   O.zid = z.id; campZkFx('caca', { id: z.id, sz: D.sz || 1 }); if (D.radio?.caca) campRadio(D.radio.caca);
 }
 CAMP_GANCHOS.inicio.push(() => { CAMP.velaOrdem = CAMP.obj['VA.2'] ? shuffle(CAMP_OBJ['VA.2'].alvo.zint.slice()) : null; }); // zumbi-pro F3: a ordem das velas, por partida
-CAMP_GANCHOS.cp.push(cp => { if (CAMP.velaOrdem) cp.vo = CAMP.velaOrdem; });
+CAMP_GANCHOS.cp.push(cp => { if (CAMP.velaOrdem && CAMP_ATOS[CAMP.et]?.id === 'VA') cp.vo = CAMP.velaOrdem; }); // banca: só durante a etapa VA (antes ia desde o começo da partida)
 CAMP_GANCHOS.sync.push(cp => { CAMP.c.velaOrdem = Array.isArray(cp?.vo) && cp.vo.length <= 4 && cp.vo.every(v => typeof v === 'string' && v.length < 20) ? cp.vo : null; });
 CAMP_GANCHOS.cp.push(cp => { const L = []; for (const id in CAMP.obj) { const O = CAMP.obj[id]; if (O.st === 'ativo' && O.zid && Z.zs.has(O.zid)) L.push([O.zid, CAMP_OBJ[id].sz || 1]); } if (L.length) cp.ca = L; });
 function campOperador(D) { // defender com operador: alguém vivo a até D.operador m do posto (interativo D.posto)
@@ -31949,7 +31953,7 @@ const CAMP_CSS = `#campHud{position:absolute;inset:0;pointer-events:none}
 #campMark span u{display:block;text-decoration:none;font-size:20px;line-height:1}#campMark span.off{opacity:.7}
 #campRadio{position:absolute;left:50%;top:64%;transform:translateX(-50%);width:640px;max-width:92vw;text-align:center;font-size:18px;color:#eee;background:rgba(0,0,0,.55);padding:6px 12px;border-radius:4px;opacity:0;transition:opacity .25s;text-shadow:0 1px 2px #000}
 #campRadio b{color:#9fd0ff;letter-spacing:1px}#campRadio.fala b{color:#ffb070}
-@media (max-width:600px){#campObj{font-size:12px}#campRadio{font-size:15px;top:178px}}`;
+@media (max-width:600px){#campObj{font-size:12px}#campRadio{font-size:15px}}`;
 function campHudEl() { // cria o HUD dos objetivos uma vez (dentro do #zhud)
   const c = CAMP.c; if (c.el?.root?.isConnected) return c.el;
   if (!document.getElementById('campCss')) { const s = document.createElement('style'); s.id = 'campCss'; s.textContent = CAMP_CSS; document.head.appendChild(s); }
@@ -31964,11 +31968,11 @@ function campObjPos(id) { // onde fica o objetivo (para a seta): interativo, zon
   const D = CAMP_OBJ[id], o = CAMP.c.obj[id]; if (!D) return null;
   if (D.tipo === 'escoltar' && CAMP.c.npc) return CAMP.c.npc;
   if (D.tipo === 'matar') { const ch = CAMP.c.ch, zc = ch?.k === D.chefe ? ZC.zs.get(ch.z) : null; return zc && !zc.dead && zc.pos ? zc.pos : null; } // objetivos do mapa: o chefe luta no mapa grande (a seta aponta para ele)
-  if (D.tipo === 'cacar') { for (const zid of CAMP_CACA_CLI.keys()) { const zc = ZC.zs.get(zid); if (zc && !zc.dead && zc.pos) return zc.pos; } return null; }
+  if (D.tipo === 'cacar') { if (!campDica()) return null; /* zumbi-pro: fora do Fácil o radar não segue o caçado */ for (const zid of CAMP_CACA_CLI.keys()) { const zc = ZC.zs.get(zid); if (zc && !zc.dead && zc.pos) return zc.pos; } return null; }
   if (D.tipo === 'coletar') { if (o?.q) { if (o.q === C.myId) { const de = D.destino; return de?.porta ? ZD.doors.find(d => d.id === de.porta) : de?.zint ? ZD.zint?.[campZintIdx(de.zint)] : de; } const rp = R.get(o.q); return rp ? rp.pos : null; }
     const i = (ZD.zint || []).findIndex(z => z.t === 'chave' && (z.chave || z.id) === D.item); return i >= 0 && ZC.zint?.[i]?.st === 'chao' ? ZD.zint[i] : D.origem === 'elite' ? campEliteCli() : null; }
   if (D.zona && D.zona !== 'tudo') return D.zona;
-  for (const r of D.ordem && CAMP.c.velaOrdem ? CAMP.c.velaOrdem : campLista(D.alvo?.zint)) { const i = campZintIdx(r), z = ZD.zint?.[i]; if (z && !(CAMP_ZINT_FIM[z.t] || D.alvo.st || []).includes(ZC.zint?.[i]?.st)) return z; }
+  for (const r of D.ordem && CAMP.c.velaOrdem && campDica() ? CAMP.c.velaOrdem : campLista(D.alvo?.zint)) { /* zumbi-pro: a ordem (resposta do enigma) só no Fácil */ const i = campZintIdx(r), z = ZD.zint?.[i]; if (z && !(CAMP_ZINT_FIM[z.t] || D.alvo.st || []).includes(ZC.zint?.[i]?.st)) return z; }
   return null;
 }
 function campHud(dt) { // gancho no fim do zHud (cada quadro do cliente)
@@ -31981,7 +31985,7 @@ function campHud(dt) { // gancho no fim do zHud (cada quadro do cliente)
   else if (A) {
     h = `<h4>${A.chefe ? 'Chefe' : 'Objetivo'}</h4>`; let n = 0;
     for (const id of c.ordem) { const o = c.obj[id], D = CAMP_OBJ[id]; if (!D || (o.st !== 'ativo' && o.st !== 'falhou') || n >= 3) continue; n++;
-      const extra = o.st === 'falhou' ? ' <small>(falhou: volta no intervalo)</small>' : D.operador ? (o.q ? ' <small>(ninguém no posto: o tempo parou)</small>' : '') : o.q ? ` <small>· com ${esc(C.players.get(o.q)?.n || '?')}</small>` : '';
+      const extra = o.st === 'falhou' ? ' <small>(falhou: volta no intervalo)</small>' : D.operador ? (o.q === '#posto' ? ' <small>(ninguém no rádio: o tempo parou)</small>' : '') : o.q ? ` <small>· com ${esc(C.players.get(o.q)?.n || '?')}</small>` : '';
       const bar = o.p > 0 || ['defender', 'segurar', 'escoltar', 'fugir'].includes(D.tipo) ? `<i><b style="width:${(o.p * 100).toFixed(0)}%"></b></i>` : '';
       const hb = (D.tipo === 'defender' || D.tipo === 'escoltar') && o.h > 0 ? `<i class="h"><b style="width:${(o.h * 100).toFixed(0)}%"></b></i>` : '';
       h += `<div class="o${o.st === 'falhou' ? ' f' : ''}">${esc(D.titulo || CAMP_OBJ_DESC[D.tipo] || id)}${extra}${bar}${hb}</div>`; }
@@ -32133,7 +32137,7 @@ ZINT_FN.chave = {
     const g = new THREE.Group(), k = new THREE.Group(); g.add(k); g.position.set(o.x, 0, o.z);
     const dica = campDica(), m = dica ? zGlow(0xffd36a, 1) : mc(o.v === 'peca' ? 0x3a3630 : 0x6a5a38); // 14/10: brilho só no Fácil
     if (o.v === 'fita') { const ro = new THREE.Mesh(new THREE.CylinderGeometry(.11, .11, .03, 12), m); k.add(ro); bx(k, .05, .05, .05, 0, .02, 0, mc(0x1a1816)); } // zumbi-pro F3: carretel de fita
-    else if (o.v === 'capacete') { const ca = new THREE.Mesh(new THREE.SphereGeometry(.16, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), dica ? m : mc(0x8a7a2a)); ca.position.y = .02; k.add(ca); bx(k, .07, .05, .03, 0, .1, .15, zGlow(0xfff0b0, 1)); } // capacete de mineiro com a lâmpada acesa
+    else if (o.v === 'capacete') { const ca = new THREE.Mesh(new THREE.SphereGeometry(.16, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), dica ? m : mc(0x8a7a2a)); ca.position.y = .02; k.add(ca); bx(k, .07, .05, .03, 0, .1, .15, dica ? zGlow(0xfff0b0, 1) : mc(0xd8d0a0)); } // capacete de mineiro (lâmpada brilhando só no Fácil)
     else if (o.v === 'peca') { const ro = new THREE.Mesh(new THREE.TorusGeometry(.13, .045, 6, 10), m); ro.rotation.x = Math.PI / 2; k.add(ro); bx(k, .08, .08, .08, 0, 0, 0, m); } // peça do motor: engrenagem com cubo
     else { const anel = new THREE.Mesh(new THREE.TorusGeometry(.06, .015, 6, 12), m); anel.position.y = .08; k.add(anel); bx(k, .02, .02, .16, 0, .08, .13, m); bx(k, .02, .04, .02, 0, .06, .2, m); }
     k.position.y = dica ? .25 : .05; g.visible = false; world.add(g); // sem cullAdd: anda com o item (fora do Fácil fica parada no chão)
@@ -32164,11 +32168,12 @@ ZINT_FN.vela = {
   quadro(o, e, c) { if (e.off || c.st !== 'acesa') return; e.chama.scale.y = 1 + Math.sin(now * 13 + o.x) * .15; },
   usar(p, i, o, E, D, err) { // host: só a próxima da ordem acende; fora de ordem apagam todas as do objetivo
     if (!CAMP.on || E.st === 'acesa') return; const id = campObjComZint(i, 'usar'), Dob = id && CAMP_OBJ[id], O = id && CAMP.obj[id];
-    if (!Dob?.ordem) return err('A vela não acende agora');
-    const ord = CAMP.velaOrdem || [], prox = ord.find(v => !O.ok.has(campZintIdx(v)));
+    if (!Dob?.ordem) return err('A vela não acende agora'); if (Z.phase !== 'round') return err('As velas só acendem durante a rodada');
+    const ord = CAMP.velaOrdem || [], prox = ord.find(v => Z.zint[campZintIdx(v)]?.st !== 'acesa');
     if (o.id === prox) { zintPoe(i, 'acesa', 0, p.id); return; }
+    const K = ZBAL.missoes.velas; if (now < (O.erroT || 0)) return err('As velas acabaram de apagar'); O.erroT = now + K.erroEspera; // banca: sem espera, F repetido chamava zumbis sem fim
     for (const v of ord) { const k = campZintIdx(v); if (k >= 0 && Z.zint[k]?.st === 'acesa') zintPoe(k, 'pronto', 0, null); } O.ok.clear(); O.p = 0; campObjEnvia(id, true);
-    const K = ZBAL.missoes.velas; if (Z.phase === 'round') for (let n = 0; n < K.erroZumbis; n++) campZNasce(0, { perto: K.erroPerto });
+    if (Z.phase === 'round') for (let n = 0; n < K.erroZumbis && Z.zs.size < zDf().max; n++) campZNasce(0, { perto: K.erroPerto });
     broadcast({ t: 'msg', txt: 'AS VELAS APAGARAM', sub: 'Comecem de novo, na ordem do aviso', dur: 3 });
   },
 };
@@ -32189,7 +32194,7 @@ ZINT_FN.gaiola = {
   prompt() { return null; },
   quadro(o, e, c, dt) { if (e.off) return; if (c.st === 'embarque') e.luz.visible = Math.floor(now * 3) % 2 === 0; else if (c.st === 'subiu' && e.g.position.y < 20) e.g.position.y += dt * 2; },
 };
-if (DEBUG) { const ganchos = () => window.__T ? Object.assign(window.__T, { CAMP, CAMP_GANCHOS, campNaZona, zWorldState, zSyncWorld, zChanceUrsinho, zConeTrovao, zPrecoMunicao, zBoxPick, calcSpread, zZonaDoTiro, zCoiceCamera, zPesoArma, campPremio, campSecundariaVenceu, CAMP_ATOS, CAMP_OBJ, CAMP_CURVA, CAMP_NPC, CAMP_TRAVAS, campInicio, campCp, campSync, campMsg, campForca, campEvento,
+if (DEBUG) { const ganchos = () => window.__T ? Object.assign(window.__T, { CAMP, CAMP_GANCHOS, CAMP_CACA_CLI, campNaZona, zWorldState, zSyncWorld, zChanceUrsinho, zConeTrovao, zPrecoMunicao, zBoxPick, calcSpread, zZonaDoTiro, zCoiceCamera, zPesoArma, campPremio, campSecundariaVenceu, CAMP_ATOS, CAMP_OBJ, CAMP_CURVA, CAMP_NPC, CAMP_TRAVAS, campInicio, campCp, campSync, campMsg, campForca, campEvento,
   campFimRodada, campSaneSt, campFormOut, campForm0, campItemSolta, campObjComZint, campObjAtiva, campFontes, campDanoAlvo, campHud, campAlvoZ,
   campEstado: () => ({ on: CAMP.on, modo: CAMP.modo, et: CAMP.et, obj: Object.fromEntries(Object.entries(CAMP.obj).map(([k, O]) => [k, { st: O.st, p: O.p, h: O.h, q: O.q }])), alvos: CAMP.alvos.length, cli: CAMP.c }), saneSt, matchForm, zAbrePorta, zWorldState, OBJ_MAPA, OBJ_RODADA, campEtapaPrepara }) : setTimeout(ganchos, 50); setTimeout(ganchos, 0); } // testes
 // ===== FIM O3-D02 =====
@@ -33444,7 +33449,8 @@ CAMP_G.morte.push((z, p) => { if (z === CAMP_CH.z) campChefeMorre(z, p); }); // 
 // zumbi-pro F3 (caçar)
 CAMP_G.morte.push(z => { // o especial caçado morreu: solta o item (se tiver) e o objetivo fecha
   if (!z.caca) return; const id = z.caca, O = CAMP.obj[id], D = CAMP_OBJ[id]; z.caca = null; if (O?.st !== 'ativo') return;
-  const P = z.body.pos; O.morto = { x: P.x, z: P.z }; if (D.solta) campItemSolta(D.solta, P.x, P.z); campObjFeito(id);
+  const P = z.body.pos, c = ffCell(P.x, P.z), w = !(c >= 0 && FF.walk[c]) && z.win >= 0 ? ZD.windows[z.win] : null, x = w ? w.ix : P.x, zz = w ? w.iz : P.z; // banca: morto fora da barricada, o item cai do lado de dentro
+  O.morto = { x, z: zz }; if (D.solta) campItemSolta(D.solta, x, zz); campObjFeito(id);
 });
 CAMP_ZKF.msg.caca = m => { if (!Number.isInteger(m.id)) return; if (CAMP_CACA_CLI.size > 16) CAMP_CACA_CLI.clear(); CAMP_CACA_CLI.set(m.id, clamp(+m.sz || 1, 1, 2)); campCacaCli(ZC.zs.get(m.id)); };
 function campChefeMorre(z, p) {
@@ -34554,13 +34560,13 @@ Object.assign(CAMP_OBJ, { // 14/10: etapas novas da Vila (VA rodada 4, VB 11, VC
   'VB.1': { tipo: 'ler', titulo: 'Ouvir o rádio do Farol', marca: 'Rádio do Farol', alvo: { zint: 'vila-farol' }, depois: ['VB.2'] },
   // zumbi-pro F3: proteger um objeto com papéis: o gerador do Farol precisa sobreviver 60 s, e o tempo só corre com alguém no rádio (3 m)
   'VB.2': { tipo: 'defender', titulo: 'Ligar o gerador do Farol e mandar o pedido de socorro pelo rádio', marca: 'Gerador do Farol', alvo: { zint: 'gerador-farol' },
-    dura: 60, hp: 1800, hpPorJog: .35, atrai: .45, atraiR: 14, operador: 3, posto: 'vila-farol', guarda: .5 },
+    ...ZBAL.missoes.farol, posto: 'vila-farol' },
   'VC.1': { tipo: 'ler', titulo: 'Ler o quadro da Mina velha', marca: 'Quadro da Mina', alvo: { zint: 'vila-mina' }, depois: ['VC.2'] },
   // zumbi-pro F3: caçar um especial e levar o item sob pressão: o 17 (um Tanque) sobe da Galeria 7; o capacete dele, aceso, chama os
   // zumbis de quem leva; no chão por 30 s ele apaga e o 17 volta na rodada seguinte
-  'VC.2': { tipo: 'cacar', titulo: 'Derrubar o 17', marca: 'O 17', kind: 17, vida: 1.5, sz: 1.15, quando: .3, solta: 'capacete-17', depois: ['VC.3'] },
+  'VC.2': { tipo: 'cacar', titulo: 'Derrubar o 17', marca: 'O 17', kind: 17, ...ZBAL.missoes.o17, solta: 'capacete-17', depois: ['VC.3'] },
   'VC.3': { tipo: 'coletar', titulo: 'Levar o capacete aceso ao quadro da Mina velha', marca: 'Capacete do 17', item: 'capacete-17', origem: 'caca',
-    destino: { x: 30.25, z: -202.3, r: 2.5 }, pressao: { r: 25, k: 2 }, apagaS: 30, volta: 'VC.2', apagaTxt: 'O CAPACETE APAGOU', apagaSub: 'O 17 volta na próxima rodada' },
+    destino: { x: 30.25, z: -202.3, r: 2.5 }, ...ZBAL.missoes.capacete, volta: 'VC.2', apagaTxt: 'O CAPACETE APAGOU', apagaSub: 'O 17 volta na próxima rodada' },
 });
 Object.assign(CAMP_ATOS[0], { objs: ['I.1', ...CAMP_VILA.pecas.map(p => p.obj), 'I.2'], ini: ['I.1'] }); Object.assign(CAMP_ATOS[1], { objs: ['II.1', 'II.2', 'II.3', 'II.4'], ini: ['II.1'] });
 { const s = ZINT_MAPA.vila.find(o => o.t === 'sino'); if (s && !s.id) s.id = CAMP_VILA.sino; }
@@ -34879,10 +34885,10 @@ Object.assign(CAMP_OBJ, {
 const CAMP_SAN_FITA = [{ obj: 'SA.P1', id: 'carretel-1', marca: 'Carretel', x: 3, z: 3 }, { obj: 'SA.P2', id: 'carretel-2', marca: 'Carretel', x: -3, z: 3 }]; // zumbi-pro F3 (x/z: reserva, se o sorteio não achar lugar)
 Object.assign(CAMP_OBJ, { // 14/10: etapas novas do Sanatório (SA rodada 4, SB 13)
   // zumbi-pro F3: achar e montar (2 carretéis sorteados nas salas baratas, A/B/C/F) -> ouvir a fita -> caçar o que saiu da gaveta 214
-  ...Object.fromEntries(CAMP_SAN_FITA.map(f => [f.obj, { tipo: 'coletar', titulo: 'Achar os carretéis da fita e levar ao gravador do Necrotério', marca: f.marca, item: f.id,
+  ...Object.fromEntries(CAMP_SAN_FITA.map(f => [f.obj, { tipo: 'coletar', titulo: `Achar o ${f.obj === 'SA.P1' ? '1º' : '2º'} carretel da fita e levar ao gravador do Necrotério`, marca: f.marca, item: f.id,
     origem: { salas: ['A', 'B', 'C', 'F'], caixa: [-27, -8, 27, 24], x: f.x, z: f.z }, destino: { x: -23.6, z: 40.25, r: 2.5 }, depois: ['SA.1'] }])),
   'SA.1': { tipo: 'ler', titulo: 'Ouvir a fita no gravador do Necrotério', marca: 'Gravador', alvo: { zint: 'san-necroterio' }, requer: CAMP_SAN_FITA.map(f => f.obj), depois: ['SA.2'] },
-  'SA.2': { tipo: 'cacar', titulo: 'Derrubar o que saiu da gaveta 214', marca: 'Gaveta 214', kind: 11, vida: 3, sz: 1.25, quando: 0, onde: { x: -21.8, z: 40.25 } },
+  'SA.2': { tipo: 'cacar', titulo: 'Derrubar o que saiu da gaveta 214', marca: 'Gaveta 214', kind: 11, ...ZBAL.missoes.contido, onde: { x: -21.8, z: 40.25 } },
   'SB.1': { tipo: 'ler', titulo: 'Ler o prontuário da Ala Psiquiátrica', marca: 'Prontuário', alvo: { zint: 'san-psiquiatria' }, depois: ['SB.2'] },
   // zumbi-pro F3: proteger um NPC: o paciente 9 sai da cela no fundo da Ala e vai à Enfermaria (B) pela B↔J, ~38 m (rota de
   // tiroteio-notas/pro/robo/rota-sb.mjs: A* com folga de colisor e segClearR em cada trecho); caído, volta do último terço vencido
@@ -35328,7 +35334,7 @@ function zSnap() {
 }
 function zWorldState() {
   return { r: Z.round, ph: Z.phase, pw: Z.power ? 1 : 0, d: [...Z.doors], box: [Z.box.loc, Z.box.st, Z.box.user, Z.box.st === 'offer' ? Z.box.w : null, r2(Math.max(0, now - (Z.boxT0 ?? now)))], pap: [Z.pap.st, Z.pap.user, Z.pap.st === 'ready' ? Z.pap.w : null],
-    dr: Z.drops.map(d => [d.id, d.type, r2(d.x), r2(d.z), r2(Math.max(0, 26 - (now - d.t0)))]), qr: Z.qrBuys, dog: Z.dogRound ? 1 : 0,
+    dr: Z.drops.map(d => [d.id, d.type, r2(d.x), r2(d.z), r2(Math.max(0, ZBAL.drops.dura - (now - d.t0)))]), qr: Z.qrBuys, dog: Z.dogRound ? 1 : 0,
     tr: Z.traps.map(T => [T.st, r2(Math.max(0, T.t - now))]), cm: Z.clays.map(zClayArr), zi: zintEstado(), bt: Z.built ? [Z.built.power ? 1 : 0, Z.built.pap ? 1 : 0] : 0, ...(CAMP.on ? { cp: campCp() } : null) }; // O2-C04: zi; O3-D02: cp
 }
 function zExplode(pos, owner, r, dmgMax, w, insta) { // granada / macaco
@@ -35419,6 +35425,7 @@ function onMsgInner(m) {
       break;
     // ----- modo zumbis -----
     case 'zreset':
+      CAMP_CACA_CLI.clear(); // zumbi-pro: os ids recomeçam em 1; o caçado da partida anterior não deixa um zumbi comum maior
       if (ZC.over) { dsMatchSnap(); $('#hud').classList.remove('ending'); } /* QA: recomeço depois do fim de jogo: XP da próxima tela de fim conta daqui */
       if (curMapId && MAPA_FRESCO !== curMapId && !(MAPA_CLI === curMapId && !me.alive)) buildMap(curMapId); // 6-g06: o mapa que acabou de ser montado nesta mesma tarefa já está no estado inicial
       cargaPronta(); // QA onda 4: o recomeço dos Zumbis espera quem remonta o mapa (srvSeguraCarga); sem remontar, avisa na hora
