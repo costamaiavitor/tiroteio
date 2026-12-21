@@ -94,6 +94,9 @@ export const ZBAL = {
   // Decisão do dono (13/10): zumbi morto sem tiro por algo que um jogador ligou ou pegou (armadilha, Nuke, fogo do interativo, vapor da
   // válvula) dá pontos a quem ligou/pegou: os de um abate no corpo mais o bônus do tipo (o Carniceiro dá também os 300 do time).
   pontos: { semTiro: 60 },
+  // zumbi-pro F1-01: Carniceiro e cães nascem num anel em volta de um jogador; depois de tantas tentativas seguidas sem lugar (0,5 s cada),
+  // nascem numa janela ou num ponto de subida de uma área aberta (antes a rodada podia nunca acabar com o time num canto fechado)
+  nascer: { falhasAnel: 6 },
   // Decisão do dono (13/10): modo infinito. Depois dos créditos da campanha a partida segue em rodadas infinitas (no mapa abaixo, com as
   // armas, pontos e bebidas de cada um, da rodada em que parou). No infinito, a escalada (só no infinito; o clássico não muda):
   infinito: {

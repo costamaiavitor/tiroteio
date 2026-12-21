@@ -29568,7 +29568,14 @@ function zSpawnOne() {
       const a = Math.random() * Math.PI * 2, d = kind ? rand(9, 16) : rand(6, 13), x = q.pos[0] + Math.cos(a) * d, zz = q.pos[2] + Math.sin(a) * d, c = ffCell(x, zz);
       if (c >= 0 && FF.walk[c] && act.has(zRoomAt(x, zz)) && isFinite(FF.dist[c]) && (!kind || footFreeR(x, zz, .6))) { P.set(x, 0, zz); ok = true; }
     }
-    if (!ok) return false;
+    if (!ok) { // zumbi-pro F1-01: sem lugar no anel (time num canto fechado), a rodada parava: todo nascimento era tentado de novo como Carniceiro/cão
+      Z.spFalha = (Z.spFalha || 0) + 1; if (Z.spFalha < ZBAL.nascer.falhasAnel) return false;
+      const alt = []; ZD.windows.forEach(w => { if (act.has(w.room) && isFinite(w.ix)) alt.push([w.ix, w.iz]); }); ZD.risers.forEach(rz => { if (act.has(rz[2])) alt.push([rz[0], rz[1]]); });
+      const livres = alt.filter(([x, zz]) => { const c = ffCell(x, zz); return c >= 0 && FF.walk[c] && (!kind || footFreeR(x, zz, .6)); });
+      if (!livres.length) return false;
+      const [x, zz] = livres[Math.floor(Math.random() * livres.length)]; P.set(x, 0, zz);
+    }
+    Z.spFalha = 0;
     if (kind) { const D = zDf(), np = Math.max(1, S.players.size); z.hp = Math.round(zHp(r) * zHpK(r) * (4 + 3 * np)); z.speed = 2.4 * D.spd; z.aw = .95; z.ac = 1.7; z.yaw = Math.atan2(-(q.pos[0] - P.x), -(q.pos[2] - P.z)); } // Carniceiro: lento, muita vida, golpe em área
     else { z.dog = true; z.hp = Math.round(Math.min(1800, 150 + 50 * r) * zHpK(r)); z.speed = rand(5.6, 6.1) * Math.min(zDf().spd, 1.05); z.sc = 2; }
   } else {
