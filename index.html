@@ -27272,6 +27272,10 @@ const ZPERKS = {
   slip:  { name: 'Timeslip', cost: 2000, color: 0x2a9a9a, css: '#2a9a9a', ab: 'T', desc: 'Caixa Misteriosa e Pack-a-Punch na metade do tempo' },
 };
 const ZPK = { widowN: 3, widowR: 4.5, widowT: 5, dwInv: 4, dwCd: 90, vultP: .12, vultLife: 15, slip: .5 }; // números das bebidas novas (teia, Dying Wish, Vulture, Timeslip)
+// zumbi-pro F1-07: preços que o cliente (texto do F) e o host (cobrança) liam cada um do seu número: agora os dois leem daqui (ZBAL.precos)
+const zPrecoCaixa = fire => fire ? ZBAL.precos.caixaLiquidacao : ZBAL.precos.caixa;
+const zPrecoBebida = (k, solo) => k === 'qr' && solo ? ZBAL.precos.qrSolo : ZPERKS[k].cost;
+const zPrecoMunicao = (custoParede, pap) => pap ? ZBAL.precos.municaoPap : Math.round(custoParede * ZBAL.precos.municaoFracao);
 const ZMAXPERKS = 4; // limite de bebidas compradas (a Bebida Grátis passa do limite, como no CoD)
 const ZPW = { max: 'MUNIÇÃO MÁXIMA', insta: 'INSTA-KILL', dbl: 'PONTOS EM DOBRO', nuke: 'NUKE', carp: 'CARPINTEIRO', fire: 'LIQUIDAÇÃO', death: 'MÁQUINA DA MORTE', bonfire: 'PACK-A-PUNCH EM OFERTA', perk: 'BEBIDA GRÁTIS', zblood: 'SANGUE ZUMBI', bonus: 'PONTOS BÔNUS' };
 const ZPWSUB = { zblood: 'Os zumbis ignoram quem pegou por 15 s', bonus: '+500 pontos para quem pegou', fire: 'Caixa Misteriosa por 10 pontos durante 30 s', death: 'Metralhadora por 30 s', bonfire: 'Pack-a-Punch por 1000 pontos durante 30 s', perk: 'Uma bebida que você não tem' };
@@ -29123,16 +29127,16 @@ function zInteract(dt) {
     else {
       const has = zHasG(wb.w), idP = PAP_IDS(wb.w).find(zHasG), hasP = !!idP; // zumbi-v2 (Etapa 9)
       if (has || hasP) {
-        const id = has ? wb.w : idP, a = G.ammo[id]; cost = has ? Math.round(wb.cost / 2) : 4500;
+        const id = has ? wb.w : idP, a = G.ammo[id]; cost = zPrecoMunicao(wb.cost, !has);
         if (a && a.mag >= wMag(id) && (a.magL == null || a.magL >= wMag(id)) && a.res >= W[id].res) { txt = 'Munição cheia'; ok = false; } else txt = `Munição ${W[id].name} [${cost}]`;
       } else { cost = wb.cost; txt = `Comprar ${W[wb.w].name} [${cost}]`; }
     }
     cand(dist, { k: 'wall', id: i, txt, ok, cost });
   });
   for (const pk of ZD.perks) {
-    if (pk.k === 'qr' && solo && ZC.qrBuys >= 3) continue;
+    if (pk.k === 'qr' && solo && ZC.qrBuys >= ZBAL.precos.qrSoloMax) continue;
     const dist = dd(pk.x, pk.z); if (dist > 2.2) continue;
-    const P = ZPERKS[pk.k], cost = pk.k === 'qr' && solo ? 500 : P.cost; let txt, ok = true;
+    const P = ZPERKS[pk.k], cost = zPrecoBebida(pk.k, solo); let txt, ok = true;
     if (!ZC.power) { txt = `${P.name} — sem energia`; ok = false; }
     else if (ZC.perks.includes(pk.k)) { txt = `${P.name} (já tem)`; ok = false; }
     else if (ZC.perks.length >= ZMAXPERKS) { txt = `Limite de ${ZMAXPERKS} bebidas`; ok = false; }
@@ -29142,7 +29146,7 @@ function zInteract(dt) {
   { const L = ZD.boxes[ZC.box.loc], dist = dd(L.x, L.z);
     if (dist < 14) fpFilaCaixa(); // mem1: chegando na Caixa os modelos da roleta já vêm baixando (sr1: e ficam prontos no ócio; antes só diante dela)
     if (dist < 2.3) {
-      if (ZC.box.st === 'idle') { const c = ZC.fire > now ? 10 : 950; cand(dist, { k: 'box', cost: c, txt: `Caixa Misteriosa [${c}]${c < 950 ? ' — LIQUIDAÇÃO' : ''}` }); }
+      if (ZC.box.st === 'idle') { const c = zPrecoCaixa(ZC.fire > now); cand(dist, { k: 'box', cost: c, txt: `Caixa Misteriosa [${c}]${ZC.fire > now ? ' — LIQUIDAÇÃO' : ''}` }); }
       else if (ZC.box.st === 'offer' && ZC.box.user === C.myId && ZC.box.w) cand(dist, { k: 'boxtake', txt: `Pegar ${zWName(ZC.box.w)}` });
     } }
   { const P = ZD.pap, dist = dd(P.x, P.z);
@@ -29960,8 +29964,8 @@ function srvZUse(p, m) {
       }
       else if (wb.w === 'clay') { if (p.inv.clay >= 2) return err('Claymores cheias'); if (!zPay(p, wb.cost)) return; p.inv.clay = 2; p.clayHad = true; zSendInv(p); }
       else if (wb.w === 'bowie') { if (p.bowie) return err('Você já tem'); if (!zPay(p, wb.cost)) return; p.bowie = true; sendTo(p.id, { t: 'zbowie' }); }
-      else if (has(wb.w)) { if (!zPay(p, Math.round(wb.cost / 2))) return; sendTo(p.id, { t: 'ammo', w: wb.w }); }
-      else if (PAP_IDS(wb.w).some(has)) { if (!zPay(p, 4500)) return; sendTo(p.id, { t: 'ammo', w: PAP_IDS(wb.w).find(has) }); } // zumbi-v2 (Etapa 9): qualquer nível
+      else if (has(wb.w)) { if (!zPay(p, zPrecoMunicao(wb.cost, false))) return; sendTo(p.id, { t: 'ammo', w: wb.w }); }
+      else if (PAP_IDS(wb.w).some(has)) { if (!zPay(p, zPrecoMunicao(wb.cost, true))) return; sendTo(p.id, { t: 'ammo', w: PAP_IDS(wb.w).find(has) }); } // zumbi-v2 (Etapa 9): qualquer nível
       else { if (!zPay(p, wb.cost)) return; zGive(p, wb.w, m.cur); }
       break;
     }
@@ -29969,25 +29973,25 @@ function srvZUse(p, m) {
       const pk = ZD.perks.find(x => x.k === m.id), P = ZPERKS[m.id]; if (!pk || !P || !near(pk.x, pk.z, 2.8)) return;
       if (!Z.power) return err('Sem energia'); if (p.perks.includes(m.id)) return err('Você já tem'); if (p.perks.length >= ZMAXPERKS) return err(`Limite de ${ZMAXPERKS} bebidas`);
       const solo = S.players.size === 1; let cost = P.cost;
-      if (m.id === 'qr' && solo) { if (Z.qrBuys >= 3) return err('Quick Revive esgotado'); cost = 500; }
+      if (m.id === 'qr' && solo) { if (Z.qrBuys >= ZBAL.precos.qrSoloMax) return err('Quick Revive esgotado'); cost = zPrecoBebida('qr', true); }
       if (!zPay(p, cost)) return;
       zPerkGot(p, m.id); if (m.id === 'qr' && solo) Z.qrBuys++;
       broadcast({ t: 'zperk', id: p.id, k: m.id }); break;
     }
     case 'box': {
       const L = ZD.boxes[Z.box.loc]; if (Z.box.st !== 'idle' || !near(L.x, L.z, 3)) return;
-      const fire = Z.fire > now, cost = fire ? 10 : 950; // Liquidação: 10 pontos e sem ursinho
-      if (finN(m.c) && m.c > 0 && m.c < cost) return err('A Liquidação acabou'); // viu 10, agora custa 950: não cobra sem avisar
+      const fire = Z.fire > now, cost = zPrecoCaixa(fire); // Liquidação: 10 pontos e sem ursinho
+      if (finN(m.c) && m.c > 0 && m.c < cost) return err('A Liquidação acabou'); // viu o preço da Liquidação, agora custa o cheio: não cobra sem avisar
       if (!zPay(p, cost)) return;
       Z.box.st = 'roll'; Z.box.user = p.id; Z.box.t = now + 4 * (p.perks.includes('slip') ? ZPK.slip : 1); Z.box.paid = cost; // Timeslip: metade do tempo
-      Z.box.w = !fire && Z.box.uses >= 3 && Math.random() < .3 ? 'teddy' : zBoxPick(p); // depois de algumas usadas o ursinho pode aparecer
+      Z.box.w = !fire && Z.box.uses >= ZBAL.caixa.usosLivres && Math.random() < ZBAL.caixa.ursinho ? 'teddy' : zBoxPick(p); // depois de algumas usadas o ursinho pode aparecer
       broadcast({ t: 'zbox', st: 'roll', loc: Z.box.loc, user: p.id }); break;
     }
     case 'boxtake': {
       const L = ZD.boxes[Z.box.loc]; if (Z.box.st !== 'offer' || Z.box.user !== p.id || !near(L.x, L.z, 3)) return;
       const w = Z.box.w;
       const owned = w !== 'monkey' && (zHas(p, w) || PAP_IDS(w).some(i => zHas(p, i)) || (Z.pap.user === p.id && Z.pap.st !== 'idle' && W[Z.pap.w]?.base === w));
-      const back = Z.box.paid ?? 950;
+      const back = Z.box.paid ?? ZBAL.precos.caixa;
       if (w === 'monkey') { p.inv.monkey = 3; p.monkeyHad = true; zSendInv(p, 'monkey'); }
       else if (owned) { p.money += back; sendTo(p.id, { t: 'pts', n: back, m: p.money }); sendTo(p.id, { t: 'err', txt: 'Você já tem essa arma: pontos devolvidos' }); }
       else zGive(p, w, m.cur);
@@ -35125,7 +35129,7 @@ function zTickObjects() {
   if (Z.zint?.length) zintTick(); // O2-C04
   const Bx = Z.box;
   if (Bx.st === 'roll' && now >= Bx.t) {
-    if (Bx.w === 'teddy') { Bx.st = 'teddy'; Bx.t = now + 3; const u = S.players.get(Bx.user), back = Bx.paid ?? 950; if (u) { u.money += back; sendTo(u.id, { t: 'pts', n: back, m: u.money }); } broadcast({ t: 'zbox', st: 'teddy' }); }
+    if (Bx.w === 'teddy') { Bx.st = 'teddy'; Bx.t = now + 3; const u = S.players.get(Bx.user), back = Bx.paid ?? ZBAL.precos.caixa; if (u) { u.money += back; sendTo(u.id, { t: 'pts', n: back, m: u.money }); } broadcast({ t: 'zbox', st: 'teddy' }); }
     else { Bx.st = 'offer'; Bx.t = now + 12; broadcast({ t: 'zbox', st: 'offer', w: Bx.w, user: Bx.user }); }
   } else if (Bx.st === 'offer' && now >= Bx.t) { Bx.st = 'idle'; Bx.uses++; broadcast({ t: 'zbox', st: 'idle', loc: Bx.loc }); }
   else if (Bx.st === 'teddy' && now >= Bx.t) { Bx.st = 'gone'; Bx.t = now + 5; broadcast({ t: 'zbox', st: 'gone' }); }

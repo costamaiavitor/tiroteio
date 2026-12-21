@@ -97,3 +97,16 @@ test('F1-06: Max Ammo no cliente enche a Semtex de quem usa Semtex (antes punha 
   assert.deepEqual(r, { semtex: [0, 4], he: [4, 0] });
   assert.deepEqual(J.erros, []);
 });
+
+test('F1-07: preço da Caixa vem de um lugar só (ZBAL.precos): o texto do F e a cobrança do host mudam juntos', { timeout: 60000 }, async () => {
+  const r = await noJogo(J.page, T => {
+    const p = T.S.players.get('h'), L = T.ZD.boxes[T.Z.box.loc], c0 = T.ZBAL.precos.caixa; T.ZBAL.precos.caixa = 777;
+    T.Z.box.st = 'idle'; T.ZC.box.st = 'idle'; T.Z.fire = 0; T.ZC.fire = 0;
+    p.pos = [L.x + L.n[0] * 1.2, 0, L.z + L.n[1] * 1.2]; T.me.pos.set(p.pos[0], 0, p.pos[2]); T.sim(.2);
+    const txt = T.ZC.act?.k === 'box' ? T.ZC.act.txt : String(T.ZC.act?.k);
+    p.money = 1000; T.sendToHost({ t: 'use', k: 'box', c: 777 }); T.sim(.1); const pago = 1000 - p.money;
+    T.ZBAL.precos.caixa = c0; T.sim(5); return { txt, pago };
+  });
+  assert.match(r.txt, /\[777\]/); assert.equal(r.pago, 777);
+  assert.deepEqual(J.erros, []);
+});

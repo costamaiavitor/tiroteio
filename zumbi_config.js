@@ -39,7 +39,11 @@ export const ZBAL = {
   dicas: { dificuldades: [0] },
   secreta: { alcance: 1.6 }, // passagem secreta (parede falsa): o F só aparece a menos disso dela
   // Etapa 7: caixa misteriosa e lugares sorteados
-  caixa: { qualquerLugar: true },
+  caixa: { qualquerLugar: true,
+    usosLivres: 3, ursinho: .3, // zumbi-pro F1-07: o ursinho só pode sair depois de tantos giros no mesmo lugar, com esta chance por giro (eram números soltos)
+  },
+  // zumbi-pro F1-07: preços lidos pelo cliente (texto do F) e pelo host (cobrança); antes cada lado tinha o seu número
+  precos: { caixa: 950, caixaLiquidacao: 10, qrSolo: 500, qrSoloMax: 3, municaoPap: 4500, municaoFracao: .5 },
   lugares: { sortear: true, papChance: .7, energiaCusto: [1500, 3500] }, // a cada partida: bebidas trocam entre si; PaP vai para o lugar de uma bebida (chance) e a energia fica sempre numa área média: custo das portas até ela entre energiaCusto[0] e [1] (no lugar dela ou trocando com um giz de parede) // depois do ursinho, qualquer lugar da caixa do mapa (não só as áreas já abertas)
   // Etapa 8: energia e Pack-a-Punch construídos com peças espalhadas pelo mapa
   construcao: {
