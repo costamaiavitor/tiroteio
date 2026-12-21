@@ -24742,6 +24742,10 @@ function applyInv(inv, refill, got) {
 // Cada arma ganha XP própria matando zumbis (tiro na cabeça vale mais) e sobe de nível; cada nível libera um acessório, numa ordem
 // fixa. No Armeiro (menu) você escolhe até 5 acessórios, um por encaixe. No modo Zumbi a arma vem com eles, inclusive a do Pack-a-Punch.
 // O nível fica salvo no perfil. Facas, lança-granadas e armas especiais não têm acessórios (como no BO6).
+// zumbi-pro F2-06: folga do teto do zhit = o maior bônus de dano dos acessórios + 2% (era 10% fixo, com o Cano Pesado em 8%); calculada depois do ATT
+let ATT_FOLGA = 1.1;
+// zumbi-pro F2-04: escopeta só vale "na cabeça" (pontos, XP, marcador) com a maior parte do dano nela (antes 1 bago de 8 bastava)
+const zZonaDoTiro = (h, w) => h.zone === 'head' && (w.pellets | 0) > 1 && (h.hd || 0) < h.dmg * .5 ? 'body' : h.zone;
 const ATT = {
   optic_reflex: { slot: 'optic', name: 'Mira Reflex', d: 'Ponto vermelho na mira; zoom 1,1x', zoom: 1.1, dot: 1 },
   mag_ext1: { slot: 'mag', name: 'Carregador Estendido I', d: '+25% de munição no carregador', magX: 1.25 },
@@ -24773,6 +24777,7 @@ const ATT = {
   mag_drum: { slot: 'mag', name: 'Tambor', d: 'Dobro de munição no carregador; recarga 30% mais lenta', magX: 2, reloadX: 1.3, vis: 'mag_ext2' },
   akimbo: { slot: 'under', name: 'Pistolas Duplas', d: 'Uma pistola em cada mão: botão esquerdo atira com a da esquerda, o direito com a da direita. Cada uma com o seu pente; sem mirar, recarga mais lenta', reloadX: 1.35, akimbo: 1, pistol: 1, vis: 0 },
 };
+ATT_FOLGA = Math.max(1.1, Math.max(...Object.values(ATT).map(a => a.dmgX || 1)) + .02);
 const ATT_ORDER = Object.keys(ATT); // um acessório por nível, do nível 2 ao 14
 const ATT_SLOTS = { optic: 'Mira', muzzle: 'Boca', barrel: 'Cano', under: 'Sob o cano', mag: 'Carregador', rgrip: 'Empunhadura', stock: 'Coronha', laser: 'Laser' };
 const ATT_MAX = 5, WLV_MAX = ATT_ORDER.length + 1;
@@ -25257,7 +25262,7 @@ function shoot(esq) {
         const mult = res.zone === 'head' ? (w.head || 4) * (zPerk('ds') ? 1.5 : 1) : res.zone === 'legs' ? .75 : res.zone === 'fraco' ? campFracoMult(res.id) : 1; // O3-D07: ponto fraco do chefe
         const dmg = w.dmg * mult * Math.pow(w.rm || 1, res.t / 10 / attStat(G.cur, 'rangeX')) * attStat(G.cur, 'dmgX');
         const cur = dmgBy.get(res.id) || { dmg: 0, zone: 'legs', sp: false };
-        cur.dmg += dmg; cur.sp = false; if (res.zone === 'fraco' || (res.zone === 'head' && cur.zone !== 'fraco') || (res.zone === 'body' && cur.zone === 'legs')) cur.zone = res.zone; // O3-D07: 'fraco' vale mais que a cabeça
+        cur.dmg += dmg; if (res.zone === 'head') cur.hd = (cur.hd || 0) + dmg; cur.sp = false; if (res.zone === 'fraco' || (res.zone === 'head' && cur.zone !== 'fraco') || (res.zone === 'body' && cur.zone === 'legs')) cur.zone = res.zone; // O3-D07: 'fraco' vale mais que a cabeça
         dmgBy.set(res.id, cur); if (!(CAMPO.on && ctSemSangue(res.id))) { puff(res.p, zmode ? 0x6a0000 : 0xa01010, .35, .3, 0); bloodSplat(res.p); }
       } else if (!w.splash) impact(res.p, res.n);
       if (w.splash && zmode) zSplash(res.p, w, dmgBy, res.n);
@@ -25269,7 +25274,8 @@ function shoot(esq) {
     if (CAMPO.on) ctTiro(dmgBy, w); /* campo de tiro: acertos nos alvos do campo (saem do dmgBy) */
     let hs = false;
     for (const [id, h] of dmgBy) {
-      if (zmode) { sendToHost({ t: 'zhit', v: +id.slice(1), dmg: Math.round(h.dmg), z: h.zone, w: G.cur, sp: h.sp ? 1 : 0 }); zFlinch(ZC.zs.get(+id.slice(1)), h.zone, h.sp ? .95 : clamp(.3 + h.dmg / 500, .3, 1), me.pos); }
+      if (zmode) h.zone = zZonaDoTiro(h, w); // zumbi-pro F2-04
+      if (zmode) { sendToHost({ t: 'zhit', v: +id.slice(1), dmg: Math.round(h.dmg), z: h.zone, w: G.cur, sp: h.sp ? 1 : 0, ...(akOn() && w.slot === 'secondary' ? { ak: 1 } : null) }); zFlinch(ZC.zs.get(+id.slice(1)), h.zone, h.sp ? .95 : clamp(.3 + h.dmg / 500, .3, 1), me.pos); }
       else sendToHost({ t: 'hit', v: id, dmg: Math.round(h.dmg), z: h.zone, w: G.cur });
       if (h.zone === 'head' && !h.sp) hs = true;
     }
@@ -26586,7 +26592,7 @@ function srvHandle(pid, m) {
       if (!((w === 'knife' && !p.downed) || ((p.inv.primary === w || p.inv.secondary === w) && (!p.downed || wd.slot === 'secondary')) || (p.inv.third === w && !p.downed) || (w === 'm1911_ls' && p.downed) || (w === 'dmach' && !p.downed && p.dmEnd > now - .5))) return; // caído: só pistola // terceira arma (Mule Kick); Máquina da Morte com folga de rede
       const zona = m.z === 'head' || m.z === 'legs' ? m.z : m.z === 'fraco' ? campZona(z, p) : 'body'; // o teto segue a zona informada: tiro no corpo não vale o multiplicador da cabeça; O3-D03: 'fraco' só na campanha
       if (CAMP.on && !campZhitOk(p, m, z)) return; // O3-D03: Silêncio e regras da campanha
-      const cap = (wd.thunder ? 1e7 : w === 'knife' ? (p.bowie ? ZBAL.armas.bowie : 150) : (wd.dmg || 0) * (zona === 'head' ? Math.max(wd.head || 4, 1) : zona === 'legs' ? .75 : zona === 'fraco' ? campFracoK(z) : 1) * (wd.pellets || 1) * 1.1 + (wd.splash?.dmg || 0)) * (p.perks.includes('ds') && w !== 'knife' && zona === 'head' ? 1.5 : 1); // Deadshot: headshot +50%
+      const cap = (wd.thunder ? 1e7 : w === 'knife' ? (p.bowie ? ZBAL.armas.bowie : 150) : (wd.dmg || 0) * (zona === 'head' ? Math.max(wd.head || 4, 1) : zona === 'legs' ? .75 : zona === 'fraco' ? campFracoK(z) : 1) * (wd.pellets || 1) * ATT_FOLGA + (wd.splash?.dmg || 0)) * (p.perks.includes('ds') && w !== 'knife' && zona === 'head' ? 1.5 : 1); // Deadshot: headshot +50%
       if (w === 'knife' && Math.hypot(z.body.pos.x - p.pos[0], z.body.pos.z - p.pos[2]) > 4.5 + Math.min(2.5, z.speed * .4)) return; // facada (com o bote) alcança uns 3,4 m, mais o que o zumbi andou desde o golpe
       // alvo plausível: não está no subsolo (nascendo), não está a mais de 260 m e, no tiro direto, está à vista; cone das armas de onda conferido aqui
       // (antes, zhit em qualquer id de Z.zs valia: zumbi atrás da parede, do outro lado do mapa ou ainda embaixo do chão)
@@ -26598,11 +26604,11 @@ function srvHandle(pid, m) {
         else { if (!wd.splash && !wd.chain && !wd.frost) return srvAnom(p, 'zhit:sp'); // "explosão" só de arma que explode
           if (!veZumbi(p, z) && !pertoDeImpacto(p, z, wd)) return srvAnom(p, 'zhit:sp'); } } // explosão pode pegar quem está atrás da esquina, mas perto de onde ela estourou
       p.shotT = now; p.shotW = w; // atirou de verdade (Electric Cherry confere)
-      const iv = armaIv(w, wd), gap = wd.thunder ? 0 : iv * .6; // Double Tap = 0,75 da cadência
+      const iv = armaIv(w, wd), gap = wd.thunder ? 0 : iv * .6 * (m.ak && wd.slot === 'secondary' ? .5 : 1); // Double Tap = 0,75 da cadência; zumbi-pro F2-05: Pistolas Duplas atiram com as duas (antes o host recusava ~15% dos tiros com Double Tap)
       if (gap && !fichaOk(z.tb ||= {}, pid, gap)) return; // por zumbi; folga de 0,5 s: tiros que chegam juntos depois de um soluço da rede valem
       { // limite de alvos por tiro, somando todos os zumbis: cada arma acerta no máximo tg zumbis por disparo (bala 1, escopeta 1 por bago, explosão/cone mais)
         const tg = wd.thunder ? 48 : wd.frost ? wd.frost.n : (wd.pellets || 1) + (wd.splash ? 24 : 0);
-        if (!fichaOk(p.wb ||= {}, w, iv * .6, tg)) return;
+        if (!fichaOk(p.wb ||= {}, w, gap || iv * .6, tg)) return; // gap: com as Duplas, metade (F2-05)
       }
       zHit(p, z.id, clamp(+m.dmg || 0, 0, cap), zona, w, !!m.sp);
       if (wd.frost && +m.dmg > 0 && Z.zs.has(z.id)) zFreeze(z, wd); // sobreviveu ao gelo: fica lento
@@ -32074,7 +32080,7 @@ ZINT_FN.gaiola = {
   prompt() { return null; },
   quadro(o, e, c, dt) { if (e.off) return; if (c.st === 'embarque') e.luz.visible = Math.floor(now * 3) % 2 === 0; else if (c.st === 'subiu' && e.g.position.y < 20) e.g.position.y += dt * 2; },
 };
-if (DEBUG) { const ganchos = () => window.__T ? Object.assign(window.__T, { CAMP, CAMP_GANCHOS, campNaZona, zWorldState, zSyncWorld, zChanceUrsinho, zConeTrovao, zPrecoMunicao, zBoxPick, calcSpread, CAMP_ATOS, CAMP_OBJ, CAMP_CURVA, CAMP_NPC, CAMP_TRAVAS, campInicio, campCp, campSync, campMsg, campForca, campEvento,
+if (DEBUG) { const ganchos = () => window.__T ? Object.assign(window.__T, { CAMP, CAMP_GANCHOS, campNaZona, zWorldState, zSyncWorld, zChanceUrsinho, zConeTrovao, zPrecoMunicao, zBoxPick, calcSpread, zZonaDoTiro, CAMP_ATOS, CAMP_OBJ, CAMP_CURVA, CAMP_NPC, CAMP_TRAVAS, campInicio, campCp, campSync, campMsg, campForca, campEvento,
   campFimRodada, campSaneSt, campFormOut, campForm0, campItemSolta, campObjComZint, campObjAtiva, campFontes, campDanoAlvo, campHud, campAlvoZ,
   campEstado: () => ({ on: CAMP.on, modo: CAMP.modo, et: CAMP.et, obj: Object.fromEntries(Object.entries(CAMP.obj).map(([k, O]) => [k, { st: O.st, p: O.p, h: O.h, q: O.q }])), alvos: CAMP.alvos.length, cli: CAMP.c }), saneSt, matchForm, zAbrePorta, zWorldState, OBJ_MAPA, OBJ_RODADA, campEtapaPrepara }) : setTimeout(ganchos, 50); setTimeout(ganchos, 0); } // testes
 // ===== FIM O3-D02 =====

@@ -55,3 +55,20 @@ test('rajada das automáticas abre a mira no zumbi (antes o recuo era só desenh
   assert.ok(r.s9 > r.s1 * 1.5, JSON.stringify(r)); assert.ok(Math.abs(r.s40 - r.s9) < 1e-9, 'teto em max tiros');
   assert.deepEqual(J.erros, []);
 });
+
+test('escopeta: "na cabeça" só com a maior parte do dano na cabeça; Duplas com Double Tap não perdem tiros no host', { timeout: 60000 }, async () => {
+  const r = await noJogo(J.page, T => {
+    const W = T.W, o = {};
+    o.esc = [T.zZonaDoTiro({ zone: 'head', dmg: 800, hd: 150 }, W.spas), T.zZonaDoTiro({ zone: 'head', dmg: 800, hd: 500 }, W.spas), T.zZonaDoTiro({ zone: 'head', dmg: 100, hd: 100 }, W.m1911)];
+    // Duplas: cadência das duas mãos com Double Tap (intervalo / 2 × 0,75), 90 tiros num zumbi (os dois pentes da Five-seven PaP 3)
+    const p = T.S.players.get('h'); T.Z.phase = 'round'; T.Z.toSpawn = 0; for (const z of [...T.Z.zs.values()]) T.Z.zs.delete(z.id);
+    p.inv.secondary = 'fiveseven'; p.perks = ['dt']; const id = T.Z.nextId; T.Z.toSpawn = 1; T.zSpawnOne(); T.Z.toSpawn = 0; const z = T.Z.zs.get(id);
+    z.st = 'in'; z.hp = z.maxHp = 1e7; z.body.pos.set(p.pos[0] + 2, 0, p.pos[2]); z.speed = 0;
+    const dano = ak => { z.tb = {}; const h0 = z.hp; T.sim(1); for (let k = 0; k < 90; k++) { T.sendToHost({ t: 'zhit', v: id, dmg: 50, z: 'body', w: 'fiveseven', ...(ak ? { ak: 1 } : null) }); if (k % 4 === 3) T.sim(4 * W.fiveseven.rate * .75 / 2); } /* de 4 em 4: o T.sim anda em quadros de 1/60 s */ return h0 - z.hp; };
+    o.sem = dano(false); o.com = dano(true); T.Z.zs.delete(id); p.perks = []; return o;
+  });
+  assert.deepEqual(r.esc, ['body', 'head', 'head']);
+  assert.ok(r.com >= 90 * 50 * .95, 'Duplas: quase todos os 90 tiros valem: ' + JSON.stringify(r));
+  assert.ok(r.sem < r.com, 'sem a marca das Duplas o host continua cortando a cadência dobrada: ' + JSON.stringify(r));
+  assert.deepEqual(J.erros, []);
+});
