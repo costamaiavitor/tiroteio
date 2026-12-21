@@ -24745,6 +24745,9 @@ function applyInv(inv, refill, got) {
 // zumbi-pro F2-06: folga do teto do zhit = o maior bônus de dano dos acessórios + 2% (era 10% fixo, com o Cano Pesado em 8%); calculada depois do ATT
 let ATT_FOLGA = 1.1;
 // zumbi-pro F2-04: escopeta só vale "na cabeça" (pontos, XP, marcador) com a maior parte do dano nela (antes 1 bago de 8 bastava)
+const RM_Q = matchMedia('(prefers-reduced-motion: reduce)'); // lido a cada tiro: segue a mudança da preferência sem recarregar
+const zPesoArma = w => w.wonder ? 'maravilha' : w.splash ? 'explosivo' : (w.pellets | 0) > 1 ? 'escopeta' : w.slot === 'secondary' ? 'pistola' : w.model === 'lmg' ? 'lmg' : ['smg', 'uzi', 'mp40', 'ppsh'].includes(w.model) ? 'smg' : !w.auto && (w.rm ?? .95) >= .99 ? 'precisao' : 'fuzil';
+const zCoiceCamera = (w, id) => RM_Q.matches ? 0 : ZBAL.armas.camera[zPesoArma(w)] * (ZBAL.armas.coice[w.base || id] ?? 1);
 const zZonaDoTiro = (h, w) => h.zone === 'head' && (w.pellets | 0) > 1 && (h.hd || 0) < h.dmg * .5 ? 'body' : h.zone;
 const ATT = {
   optic_reflex: { slot: 'optic', name: 'Mira Reflex', d: 'Ponto vermelho na mira; zoom 1,1x', zoom: 1.1, dot: 1 },
@@ -25286,6 +25289,7 @@ function shoot(esq) {
   if (attHas(G.cur, 'sup')) playQ(wSnd(w), .3); else { play(wSnd(w)); if (w.snd !== 'silenced' && !w.sil) { muzzleFlash(mz); if (esq) AK.flash = now + .05; else vmFlashUntil = now + .05; } } // supressor: sem clarão, tiro abafado (USP-S, MP5-SD e M4A1-S, de supressor de fábrica, também)
   G[esq ? 'kickL' : 'kick'] = (vmGun?.userData.fps2 ? .25 : 1) * attStat(G.cur, 'kick') * (w.zw ? ZBAL.armas.coice[w.base || G.cur] ?? 1 : 1); // zumbi-v2 (Etapa 2): coice por arma (zumbi_config.js), só nas armas do modo zumbi (zv2-R2: as do CS herdam base)
   if (vmGun?.userData.fps2) fpPlay(vmGun.userData, 'fire');
+  if (ZC.on && w.zw) { const c = zCoiceCamera(w, G.cur); if (c) { G.punchP = Math.min(ZBAL.armas.camera.teto, G.punchP + c); G.punchY += c * rand(-.35, .35); } } // zumbi-pro F2-07: coice curto da câmera (antes só o modelo na mão)
   if (!['shotgun', 'launcher', 'dbarrel', 'revolver', 'scout', 'awp'].includes(w.model) || w.rate < .6 && w.model === 'shotgun') ejectShell(w); // bomba/ferrolho ejetam na hora da ação
   if (w.scope && G.scope && ['awp', 'scout'].includes(w.model)) { G.rezoom = G.scope; G.scope = 0; } // ferrolho manual sai da luneta; Dragunov/PSG1/G3SG1/SCAR-20 (semiautomáticas) e SG 553/AUG (luneta de fuzil) ficam
   if ((esq ? a.magL : a.mag) === 0 && a.res > 0) { const id = G.cur, sw = G.switchEnd; setTimeout(() => { if (G.cur === id && (!ZC.on || G.switchEnd === sw)) startReload(); }, /* zumbi-pro F2-02: trocar e destrocar antes do prazo não começa a recarga no meio do saque */ ['shotgun', 'dbarrel'].includes(w.model) && w.rate >= .6 ? 550 : 250); } // zumbi-v2 (Etapa 2): não corta a bomba da escopeta no último cartucho; zv2-R2: só recarrega se a arma continua na mão
@@ -32080,7 +32084,7 @@ ZINT_FN.gaiola = {
   prompt() { return null; },
   quadro(o, e, c, dt) { if (e.off) return; if (c.st === 'embarque') e.luz.visible = Math.floor(now * 3) % 2 === 0; else if (c.st === 'subiu' && e.g.position.y < 20) e.g.position.y += dt * 2; },
 };
-if (DEBUG) { const ganchos = () => window.__T ? Object.assign(window.__T, { CAMP, CAMP_GANCHOS, campNaZona, zWorldState, zSyncWorld, zChanceUrsinho, zConeTrovao, zPrecoMunicao, zBoxPick, calcSpread, zZonaDoTiro, CAMP_ATOS, CAMP_OBJ, CAMP_CURVA, CAMP_NPC, CAMP_TRAVAS, campInicio, campCp, campSync, campMsg, campForca, campEvento,
+if (DEBUG) { const ganchos = () => window.__T ? Object.assign(window.__T, { CAMP, CAMP_GANCHOS, campNaZona, zWorldState, zSyncWorld, zChanceUrsinho, zConeTrovao, zPrecoMunicao, zBoxPick, calcSpread, zZonaDoTiro, zCoiceCamera, zPesoArma, CAMP_ATOS, CAMP_OBJ, CAMP_CURVA, CAMP_NPC, CAMP_TRAVAS, campInicio, campCp, campSync, campMsg, campForca, campEvento,
   campFimRodada, campSaneSt, campFormOut, campForm0, campItemSolta, campObjComZint, campObjAtiva, campFontes, campDanoAlvo, campHud, campAlvoZ,
   campEstado: () => ({ on: CAMP.on, modo: CAMP.modo, et: CAMP.et, obj: Object.fromEntries(Object.entries(CAMP.obj).map(([k, O]) => [k, { st: O.st, p: O.p, h: O.h, q: O.q }])), alvos: CAMP.alvos.length, cli: CAMP.c }), saneSt, matchForm, zAbrePorta, zWorldState, OBJ_MAPA, OBJ_RODADA, campEtapaPrepara }) : setTimeout(ganchos, 50); setTimeout(ganchos, 0); } // testes
 // ===== FIM O3-D02 =====
@@ -35290,6 +35294,7 @@ function onMsgInner(m) {
     case 'zs': if (ZC.on) zOnSnap(m); break;
     case 'zdie': {
       ZC.gone.add(m.id);
+      if (m.by === C.myId && m.w !== 'nuke') showHitmarker('kill'); // zumbi-pro F2-08: o marcador de abate também no zumbi (antes só no PvP)
       if (m.by === C.myId) { if (m.w && isW(m.w)) wxpAdd(m.w, (m.hs ? 15 : 10) + (ZKIND[m.k]?.xp || 0) * 3); stat('zk'); grantXP((m.hs ? 5 : 3) + (ZKIND[m.k]?.xp || 0)); zStreak(); } /* QA onda 2: o XP da arma antes do stat/grantXP (que gravam o perfil): antes o do último abate só ia para o localStorage no abate seguinte e se perdia ao sair */ // XP da arma (Armeiro) // especiais dão XP extra
       if (Array.isArray(m.ex) && m.ex.length === 3) zBloatFx(m.ex);
       if (m.k === 6) { ZC.bo = 0; play('win'); centerMsg('CARNICEIRO DERROTADO', m.by ? 'abatido por ' + nameOf(m.by) : '', 3.5); }
@@ -35515,7 +35520,8 @@ function dsArmor(ar = me.armor, hm = me.helmet) { /* colete (e capacete) embaixo
   return `<div class="dsar${a ? '' : ' zero'}">${DS_SHIELD(hm)}<div class="ab"><i style="transform:scaleX(${(Math.min(100, a) / 100).toFixed(2)})"></i></div><b>${a}</b></div>`;
 }
 function dsAmmo(w, a, wname, id = G.cur, outro = false) { /* painel da arma: ícone, nome, pente/reserva, pente em gomos e aviso de recarga (w3 outro: a do jogador assistido, sem avisos; reserva < 0 = não se sabe) */
-  const pap = /_pap$/.test(id || '') || !!w?.pap, top = `<div class="dsw"><span class="wn${pap ? ' pap' : ''}">${esc(wname)}</span><span class="wi">${dsIcon(id)}</span></div>`;
+  const pap = /_pap$/.test(id || '') || !!w?.pap, nv = ZC.on && w?.pap > 1 ? ZBAL.pap.niveis[w.pap - 1]?.tracer : null; // zumbi-pro F2-09: nível 2 e 3 do PaP com a cor do traçante deles (antes os três iguais)
+  const top = `<div class="dsw"><span class="wn${pap ? ' pap' : ''}"${nv != null ? ` style="color:#${nv.toString(16).padStart(6, '0')}"` : ''}>${esc(wname)}</span><span class="wi">${dsIcon(id)}</span></div>`;
   let cnt = '', mb = '', st = '', hint = '';
   if (id === 'dmach') { if (!outro) cnt = `<div class="dsc"><b class="mg">${Math.max(0, Math.ceil(ZC.dmEnd - now))}</b><span class="rs">s</span></div>`; }
   else if (a) {

@@ -75,6 +75,9 @@ export const ZBAL = {
     // zumbi-pro F2: a rajada das automáticas abre a mira no zumbi (antes o recuo era só desenho e a MG42 acertava a cabeça de qualquer
     // distância sem custo); somado por tiro seguido até `max` tiros; agachado, mirando e o Deadshot reduzem como a dispersão normal
     abre: { padrao: .0008, smg: .0012, lmg: .0015, max: 8 },
+    // zumbi-pro F2 (sensação de tiro): coice curto da câmera por tiro (radianos), por peso da arma, vezes o `coice` da arma acima;
+    // a câmera volta sozinha (decaimento de G.punchP); teto para a rajada não levantar a mira; com "reduzir movimento" do sistema, nada
+    camera: { pistola: .004, smg: .003, fuzil: .005, lmg: .0045, escopeta: .012, precisao: .014, explosivo: .016, maravilha: .008, teto: .035 },
     // zumbi-pro F2: preço das armas de parede por arma (vale em todos os mapas, no lugar do número do mapa)
     parede: { galil: 2000 }, // a Galil a 1500 ganhava de 30 das 43 armas da Caixa
     // zumbi-pro F2: Faca Bowie (dano por golpe; a faca comum segue 150). 1000 matava com um golpe até a rodada 11 do Normal

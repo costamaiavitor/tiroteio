@@ -72,3 +72,29 @@ test('escopeta: "na cabeça" só com a maior parte do dano na cabeça; Duplas co
   assert.ok(r.sem < r.com, 'sem a marca das Duplas o host continua cortando a cadência dobrada: ' + JSON.stringify(r));
   assert.deepEqual(J.erros, []);
 });
+
+test('sensação: coice de câmera por peso da arma (escopeta e precisão mais que SMG); nada com "reduzir movimento"', { timeout: 60000 }, async () => {
+  const r = await noJogo(J.page, T => {
+    const W = T.W, c = id => T.zCoiceCamera(W[id], id);
+    return { pesos: ['m1911', 'mp40', 'galil', 'mg42', 'spas', 'dragunov', 'law', 'raygun'].map(id => T.zPesoArma(W[id])),
+      smg: c('mp40'), esc: c('spas'), prec: c('dragunov'), teto: T.ZBAL.armas.camera.teto };
+  });
+  assert.deepEqual(r.pesos, ['pistola', 'smg', 'fuzil', 'lmg', 'escopeta', 'precisao', 'explosivo', 'maravilha']);
+  assert.ok(r.esc > r.smg * 2 && r.prec > r.smg * 2, JSON.stringify(r));
+  await J.page.emulateMedia({ reducedMotion: 'reduce' });
+  const rm = await noJogo(J.page, T => T.zCoiceCamera(T.W.spas, 'spas'));
+  await J.page.emulateMedia({ reducedMotion: 'no-preference' });
+  assert.equal(rm, 0);
+  assert.deepEqual(J.erros, []);
+});
+
+test('HUD: o nome da arma com PaP II e III tem a cor do nível', { timeout: 60000 }, async () => {
+  const r = await noJogo(J.page, T => {
+    const G = T.G, out = {};
+    for (const id of ['mp40_pap', 'mp40_pap2', 'mp40_pap3']) { G.inv.primary = id; G.ammo[id] = { mag: 10, res: 10 }; T.equip(id, true); T.sim(.3); const e = document.querySelector('#ammo .wn'); out[id] = [e?.textContent, e?.style.color || '']; }
+    return out;
+  });
+  assert.equal(r.mp40_pap[1], ''); assert.notEqual(r.mp40_pap2[1], ''); assert.notEqual(r.mp40_pap3[1], ''); assert.notEqual(r.mp40_pap2[1], r.mp40_pap3[1]);
+  assert.match(r.mp40_pap3[0], /III/);
+  assert.deepEqual(J.erros, []);
+});
