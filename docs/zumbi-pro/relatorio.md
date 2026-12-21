@@ -113,4 +113,23 @@ Banca de revisão (5 personas) no diff da branch, sem a pasta `.claude`. Reprovo
 
 Todos foram corrigidos no commit `b6bee2b`, com testes. Os que ficam com o Caio estão na seção 4.
 
-(suíte final abaixo)
+A segunda rodada da banca (só nas correções) achou mais quatro problemas:
+- reconectar ainda curava: o renascimento punha a vida em 100 depois de repor a dela;
+- o critério de "morreu do lado de fora" estava errado;
+- dois avisos ficavam fora da fila;
+- faltava conferir a janela.
+
+Todos foram corrigidos no `070e452`.
+
+**Suíte do zumbi** (43 arquivos, 225 testes, um arquivo por vez com `--test-concurrency=1`):
+- 224 passam.
+- 1 falha: `campanha-balanco` › "partida de verdade na Vila", que espera a etapa II e vê I → C1. Ela falha igual na `main` intocada (`a6bcccf`) e no commit anterior às missões novas, então é anterior a esta branch e fica registrada aqui.
+- Na primeira passada, outros arquivos esgotaram o tempo de 200 s porque o robô jogava ao mesmo tempo (`interativos-maquinas`, `pausa-solo`, `pontos-sem-tiro`, F1-10). Rodados de novo com a máquina livre, todos passaram.
+- O teste do Pregador (`campanha-zumbis-sanatorio`) foi ajustado: com ele sozinho na rodada, a regra nova dos últimos (F1-10) o faz vir, e o teste agora simula o meio da rodada.
+
+**Robô** (Normal, 1 jogador, partida inteira):
+- Sanatório chegou à rodada 21, contra 14 na `main`.
+- Vila chegou à rodada 21.
+- Nenhum erro de página nos dois.
+
+**O que não sobe**: o commit `b197c41` (agentes e skills do Claude Code Game Studios em `.claude/`, cerca de 260 arquivos) serviu só para esta revisão e fica fora da `main`.
