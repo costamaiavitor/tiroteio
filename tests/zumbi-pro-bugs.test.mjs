@@ -152,3 +152,20 @@ test('F1-13: quem entra no meio vê a Caixa no ponto em que ela está (a roleta 
   assert.ok(r.enviado >= 2 && r.enviado <= 3, JSON.stringify(r)); assert.ok(Math.abs(r.idade - r.enviado) < .05, JSON.stringify(r));
   assert.deepEqual(J.erros, []);
 });
+
+test('F2-01: com a munição já no encaixe, um clique novo atira (antes sumia até o fim da animação); segurado desde antes não', { timeout: 120000 }, async () => {
+  await J.page.evaluate(() => { const cv = document.querySelector('canvas'); Object.defineProperty(document, 'pointerLockElement', { get: () => cv, configurable: true }); });
+  const r = await noJogo(J.page, T => {
+    const p = T.S.players.get('h'), G = T.G, o = {};
+    for (const z of [...T.Z.zs.values()]) T.zKill(z, null, 'body', 'nuke', false, true); T.Z.toSpawn = 0; T.Z.phase = 'break'; T.Z.phaseEnd = 1e12;
+    p.inv.primary = 'mp40'; G.inv.primary = 'mp40'; G.ammo.mp40 = { mag: 32, res: 192 }; T.equip('mp40', true); T.sim(1);
+    const encaixe = segurado => { const a = G.ammo.mp40; a.mag = 5; if (segurado) T.inputDown('Mouse0'); T.startReload(); T.sim(.3);
+      a.mag = 32; G.rEv.mun = 1; // o evento de encaixe da animação (no navegador sem os braços carregados ele não roda sozinho)
+      if (!segurado) { T.inputDown('Mouse0'); } T.sim(.1); const m = a.mag, rl = !!G.reloadEnd; T.inputUp('Mouse0'); T.sim(.2); G.reloadEnd = 0; T.sim(.3); return [m, rl]; };
+    o.clique = encaixe(false); o.segurado = encaixe(true);
+    return o;
+  });
+  assert.ok(r.clique[0] < 32 && r.clique[1] === false, 'clique novo atirou: ' + JSON.stringify(r));
+  assert.deepEqual(r.segurado, [32, true], 'gatilho segurado desde antes não corta o fim da recarga: ' + JSON.stringify(r));
+  assert.deepEqual(J.erros, []);
+});

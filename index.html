@@ -23220,6 +23220,7 @@ function anEvento(an, k, a) {
 }
 function anMunicao(a) { // a munição entra no encaixe (o resto da recarga é só o fim do movimento); G.rEv.mun: updateWeapon não soma de novo
   if (!a || G.rEv.mun || G.reload) return; const take = Math.min(wMag(G.cur) - a.mag, a.res); a.mag += take; a.res -= take; G.rEv.mun = 1;
+  if (akOn()) { const tL = Math.min(wMag(G.cur) - akPL(a), a.res); a.magL += tL; a.res -= tL; } // zumbi-pro F2-03: Pistolas Duplas: o encaixe enche as duas (antes só a da direita; o fim da recarga não somava porque rEv.mun já estava marcado)
 }
 // escopeta: o clipe de cartucho segue as etapas de verdade do G.reload (o cartucho termina de entrar no tubo quando a munição sobe);
 // MAG-7 (recarga de tempo fixo): os cartuchos que faltam (até Cc.n) entram um a um dentro do tempo dela
@@ -25164,7 +25165,7 @@ function startReload() {
   if (!a || G.reloadEnd || (a.mag >= wMag(G.cur) && (!akOn() || akPL(a) >= wMag(G.cur))) || a.res <= 0) return; // Pistolas Duplas: recarrega se qualquer um dos pentes não está cheio
   const sp = zPerk('speed') ? .5 : 1;
   if (zPerk('cherry') && !me.downed) sendToHost({ t: 'zfx', k: 'ch', f: r2(1 - a.mag / wMag(G.cur)) }); // Electric Cherry: o host confere a bebida e a recarga
-  G.burstN = 0; G.reloadStart = now; G.scope = 0; G.rezoom = 0; G.reloadEmpty = a.mag === 0; G.reloadVazias = wMag(G.cur) - a.mag; G.rEv = {}; // vazias: cápsulas disparadas (revólver e cano duplo ejetam só elas)
+  G.burstN = 0; G.reloadStart = now; G.scope = 0; G.rezoom = 0; G.reloadEmpty = a.mag === 0; G.reloadVazias = wMag(G.cur) - a.mag; G.rEv = {}; G.rMd0 = mouseDown; // vazias: cápsulas disparadas (revólver e cano duplo ejetam só elas)
   if (w.shellTime) { // escopeta / lança-granadas: uma bala por vez (atirar interrompe)
     G.reload = { stage: 'start', t0: now, iv: w.shellTime * sp * attStat(G.cur, 'reloadX'), sp, fim: .45 * sp, md0: ZC.on && mouseDown }; // an: a bomba da vazia cabe nesse fim; md0 (zumbi-pro F1-03): botão que já vinha apertado de antes da recarga
     G.reloadEnd = now + .35 * sp + Math.min(wMag(G.cur) - a.mag, a.res) * G.reload.iv + G.reload.fim;
@@ -25278,7 +25279,7 @@ function shoot(esq) {
   if (vmGun?.userData.fps2) fpPlay(vmGun.userData, 'fire');
   if (!['shotgun', 'launcher', 'dbarrel', 'revolver', 'scout', 'awp'].includes(w.model) || w.rate < .6 && w.model === 'shotgun') ejectShell(w); // bomba/ferrolho ejetam na hora da ação
   if (w.scope && G.scope && ['awp', 'scout'].includes(w.model)) { G.rezoom = G.scope; G.scope = 0; } // ferrolho manual sai da luneta; Dragunov/PSG1/G3SG1/SCAR-20 (semiautomáticas) e SG 553/AUG (luneta de fuzil) ficam
-  if ((esq ? a.magL : a.mag) === 0 && a.res > 0) { const id = G.cur; setTimeout(() => { if (G.cur === id) startReload(); }, ['shotgun', 'dbarrel'].includes(w.model) && w.rate >= .6 ? 550 : 250); } // zumbi-v2 (Etapa 2): não corta a bomba da escopeta no último cartucho; zv2-R2: só recarrega se a arma continua na mão
+  if ((esq ? a.magL : a.mag) === 0 && a.res > 0) { const id = G.cur, sw = G.switchEnd; setTimeout(() => { if (G.cur === id && (!ZC.on || G.switchEnd === sw)) startReload(); }, /* zumbi-pro F2-02: trocar e destrocar antes do prazo não começa a recarga no meio do saque */ ['shotgun', 'dbarrel'].includes(w.model) && w.rate >= .6 ? 550 : 250); } // zumbi-v2 (Etapa 2): não corta a bomba da escopeta no último cartucho; zv2-R2: só recarrega se a arma continua na mão
 }
 function knifeAttack(heavy) {
   const w = W.knife; G.nextFire = now + (heavy ? w.altRate : w.rate); G.swing = 0; G.kan = { type: heavy ? 'stab' : G.lastSlash?.type === 'slash' && now - G.lastSlash.t0 < 1 ? 'slash2' : 'slash', t0: now }; if (!heavy) G.lastSlash = G.kan; // golpes seguidos alternam o lado
@@ -25367,6 +25368,10 @@ function updateWeapon(dt) {
     if (G.reload && S_.stage !== 'end' && (G.trigger || (mouseDown && !S_.md0) || G.trigger2) && a?.mag > 0 && locked()) { G.reload = null; G.reloadEnd = 0; } // atirar interrompe; zumbi-pro F1-03: no zumbi, o gatilho segurado desde o fim do pente não corta a recarga depois do 1º cartucho (só um clique novo)
     if (G.reload && S_.stage !== 'start') rldFimBala(S_, a); // 6-w16
   } else if (G.reloadEnd && now >= G.reloadEnd) { const a = G.ammo[G.cur]; if (a && !G.rEv?.mun) { /* an: munição já entrou no encaixe */ const take = Math.min(wMag(G.cur) - a.mag, a.res); a.mag += take; a.res -= take; if (akOn()) { const tL = Math.min(wMag(G.cur) - akPL(a), a.res); a.magL += tL; a.res -= tL; } } G.reloadEnd = 0; }
+  if (ZC.on && G.reloadEnd && !G.reload && G.rEv?.mun) { // zumbi-pro F2-01: a munição já entrou no encaixe (o HUD mostra o pente cheio): um clique novo
+    if (!mouseDown) G.rMd0 = false; // encerra o fim da animação e atira (antes o clique sumia até o fim e a arma parecia travada); o gatilho segurado desde antes da recarga não conta
+    if (G.trigger || G.trigger2 || (mouseDown && !G.rMd0)) G.reloadEnd = 0;
+  }
   if (G.reloadEnd) G.trigger = G.trigger2 = false; // decisão do dono (13/10): clique durante a recarga não fica guardado (atirava sozinho no fim); a escopeta com bala no tubo já saiu da recarga acima
   if (G.rezoom && now >= G.nextFire) { G.scope = G.rezoom; G.rezoom = 0; }
   const since = now - G.lastShot;
