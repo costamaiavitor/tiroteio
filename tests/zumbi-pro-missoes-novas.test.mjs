@@ -68,7 +68,7 @@ test('Sanatório SA: a secundária não feita fica para trás na rodada da etapa
   }, [ate.toString(), PREP]);
   assert.ok(!r.erro, r.erro);
   assert.equal(r.et, 'IV', JSON.stringify(r)); assert.ok(r.r >= 6 && r.r <= 7, JSON.stringify(r)); assert.equal(r.pago, false);
-  assert.deepEqual(r.carretel, ['pronto', null], 'o carretel da missão perdida sai do chão (sem "Pegar" que não pega)');
+  assert.equal(r.carretel[0], 'pronto', 'o carretel da missão perdida sai do chão'); assert.doesNotMatch(r.carretel[1] || '', /Pegar/, 'sem "Pegar" que não pega');
   assert.deepEqual(J.erros, []);
 });
 

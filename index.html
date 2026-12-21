@@ -26420,9 +26420,9 @@ function srvOnData(conn, d) {
       // e quem estava caído/morto na rodada só volta na próxima (sair e entrar não ressuscita mais)
       zResetPlayer(np); const L = S.left?.get(chaveLeft); if (L) S.left.delete(chaveLeft);
       if (L && now - L.at < 300) { Object.assign(np, { money: L.money, kills: L.kills, hs: L.hs, downs: L.downs, revives: L.revives });
-        if (!L.dead) { np.inv = L.inv; for (const k of L.perks || []) if (ZPERKS[k] && !np.perks.includes(k)) zPerkGot(np, k); np.bowie = !!L.bowie; if (L.lethal === 'semtex') np.lethal = 'semtex'; np.clayHad = !!L.clayHad; if (finN(L.hp)) np.hp = clamp(L.hp, 1, np.maxHp); if (finN(L.widow)) np.widow = Math.min(np.widow ?? L.widow, L.widow); } /* zumbi-pro (banca): sair e voltar não cura nem recarrega a teia */ // zumbi-pro F1-04: quem saiu caído ou morto volta como quem sangrou (só os pontos; antes as armas voltavam e o zResetPlayer da rodada seguinte as tirava)
+        if (!L.dead) { np.inv = L.inv; for (const k of L.perks || []) if (ZPERKS[k] && !np.perks.includes(k)) zPerkGot(np, k); np.bowie = !!L.bowie; if (L.lethal === 'semtex') np.lethal = 'semtex'; np.clayHad = !!L.clayHad; if (finN(L.widow)) np.widow = Math.min(np.widow ?? L.widow, L.widow); } /* zumbi-pro (banca): sair e voltar não cura nem recarrega a teia */ // zumbi-pro F1-04: quem saiu caído ou morto volta como quem sangrou (só os pontos; antes as armas voltavam e o zResetPlayer da rodada seguinte as tirava)
       } else np.money = zDf().pts;
-      if (!(L && L.dead && Z.phase === 'round' && now - L.at < 300)) srvSpawn(np, zSpawnPoint(S.players.size - 1), true, Math.PI);
+      if (!(L && L.dead && Z.phase === 'round' && now - L.at < 300)) { srvSpawn(np, zSpawnPoint(S.players.size - 1), true, Math.PI); if (L && !L.dead && now - L.at < 300 && finN(L.hp)) np.hp = clamp(L.hp, 1, np.maxHp); } // banca: sair e voltar não cura (o srvSpawn põe 100; o cliente lê a vida no 'state')
     }
     S.zKey = null; srvState(); // quem entrou recebe o mundo dos zumbis já
     return;
@@ -31571,7 +31571,7 @@ function campProxObjetivos() { // host: fim de uma etapa (no intervalo): a segui
   broadcast({ t: 'camp', k: 'est', ...campCp() });
   CAMP.fimMsg = now; // A5: o aviso sai no tick seguinte (no fim da rodada, o 'zrend' logo depois escrevia "Rodada N concluída" por cima dele)
 }
-CAMP_GANCHOS.tick.push(() => { if (CAMP.fimMsg != null && now > CAMP.fimMsg) { CAMP.fimMsg = null; broadcast({ t: 'msg', txt: 'OBJETIVOS CONCLUÍDOS', sub: 'Agora é sobreviver: as rodadas não acabam', dur: 5 }); } });
+CAMP_GANCHOS.tick.push(() => { if (CAMP.fimMsg != null && now > CAMP.fimMsg) { CAMP.fimMsg = null; campAviso('OBJETIVOS CONCLUÍDOS', 'Agora é sobreviver: as rodadas não acabam', 5); } }); // banca: na fila (o prêmio da última etapa não o apaga)
 function campEtapaPrepara(e) { // estado da etapa: objetivos e rádio
   const A = CAMP_ATOS[e];
   for (const it of Object.values(CAMP.itens || {})) if (it.i >= 0 && (it.st === 'chao' || it.st === 'levada') && Z.zint?.[it.i]) zintPoe(it.i, 'pronto', 0, null); // banca: sem item órfão com 'Pegar' que não pega
@@ -31584,7 +31584,7 @@ function campEtapaPrepara(e) { // estado da etapa: objetivos e rádio
 }
 CAMP_GANCHOS.tick.push(() => { if (CAMP.novoMsg != null && now > CAMP.novoMsg) { CAMP.novoMsg = null; const A = CAMP_ATOS[CAMP.et], D = CAMP_OBJ[campLista(A?.ini)[0]]; if (A && !A.pausa) campAviso(A.chefe ? 'CHEFE À VISTA' : 'NOVO OBJETIVO', D?.titulo || '', 4); } });
 function campAviso(txt, sub, dur, primeiro) { const L = CAMP.avisos ||= []; if (L.length < 6) L[primeiro ? 'unshift' : 'push']({ txt, sub, dur }); } // zumbi-pro (banca): avisos do centro em fila
-CAMP_GANCHOS.tick.push(() => { const L = CAMP.avisos; if (!L?.length || now < (CAMP.avisoAte || 0)) return; const M = L.shift(); CAMP.avisoAte = now + Math.min(M.dur, 3); broadcast({ t: 'msg', txt: M.txt, sub: M.sub, dur: M.dur }); });
+CAMP_GANCHOS.tick.push(() => { const L = CAMP.avisos; if (!L?.length || now < (CAMP.avisoAte || 0)) return; const M = L.shift(); CAMP.avisoAte = now + M.dur; broadcast({ t: 'msg', txt: M.txt, sub: M.sub, dur: M.dur }); });
 function campEnergia() { if (!Z.power) { Z.power = true; broadcast({ t: 'zpower' }); } }
 function zAbrePorta(id, quem) { Z.doors.add(id); broadcast({ t: 'zdoor', id }); zBuildWalk(); Z.ffT = 0; } // O3-D02: a abertura de porta do srvZUse (compra) e das portas da história; quem: o jogador (ou null)
 function campAbreHistoria(id, quieto) { // porta da história: abre de graça pelo caminho da compra, com poeira
@@ -32174,7 +32174,7 @@ ZINT_FN.vela = {
     const K = ZBAL.missoes.velas; if (now < (O.erroT || 0)) return err('As velas acabaram de apagar'); O.erroT = now + K.erroEspera; // banca: sem espera, F repetido chamava zumbis sem fim
     for (const v of ord) { const k = campZintIdx(v); if (k >= 0 && Z.zint[k]?.st === 'acesa') zintPoe(k, 'pronto', 0, null); } O.ok.clear(); O.p = 0; campObjEnvia(id, true);
     if (Z.phase === 'round') for (let n = 0; n < K.erroZumbis && Z.zs.size < zDf().max; n++) campZNasce(0, { perto: K.erroPerto });
-    broadcast({ t: 'msg', txt: 'AS VELAS APAGARAM', sub: 'Comecem de novo, na ordem do aviso', dur: 3 });
+    campAviso('AS VELAS APAGARAM', 'Comecem de novo, na ordem do aviso', 3, true);
   },
 };
 ZINT_FN.gaiola = {
@@ -33449,7 +33449,7 @@ CAMP_G.morte.push((z, p) => { if (z === CAMP_CH.z) campChefeMorre(z, p); }); // 
 // zumbi-pro F3 (caçar)
 CAMP_G.morte.push(z => { // o especial caçado morreu: solta o item (se tiver) e o objetivo fecha
   if (!z.caca) return; const id = z.caca, O = CAMP.obj[id], D = CAMP_OBJ[id]; z.caca = null; if (O?.st !== 'ativo') return;
-  const P = z.body.pos, c = ffCell(P.x, P.z), w = !(c >= 0 && FF.walk[c]) && z.win >= 0 ? ZD.windows[z.win] : null, x = w ? w.ix : P.x, zz = w ? w.iz : P.z; // banca: morto fora da barricada, o item cai do lado de dentro
+  const P = z.body.pos, fora = z.win >= 0 && (z.st === 'out' || z.st === 'tear' || z.st === 'climb'), w = fora ? ZD.windows[z.win] : null, ok = w && finN(w.ix) && finN(w.iz), x = ok ? w.ix : P.x, zz = ok ? w.iz : P.z; // banca: morto fora da barricada (mesmo critério do zKill), o item cai do lado de dentro
   O.morto = { x, z: zz }; if (D.solta) campItemSolta(D.solta, x, zz); campObjFeito(id);
 });
 CAMP_ZKF.msg.caca = m => { if (!Number.isInteger(m.id)) return; if (CAMP_CACA_CLI.size > 16) CAMP_CACA_CLI.clear(); CAMP_CACA_CLI.set(m.id, clamp(+m.sz || 1, 1, 2)); campCacaCli(ZC.zs.get(m.id)); };

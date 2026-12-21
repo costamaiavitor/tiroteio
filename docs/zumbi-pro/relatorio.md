@@ -47,13 +47,15 @@ Todas ficam nas rodadas de antes (`OBJ_RODADA`), entre as etapas principais e co
 
 | Mapa · rodada | Missão | Tipo | Recompensa | Se falhar |
 |---|---|---|---|---|
-| Vila · 4 | **Igreja: as velas da missa das sete**. O aviso da Igreja dá a ordem de 4 velas (sorteada por partida); acender na ordem | sequência | 500 a cada um + Munição Máxima | vela fora da ordem apaga todas e chama 3 zumbis perto de alguém (`ZBAL.missoes.velas`) |
+| Vila · 4 | **Igreja: as velas da missa das sete**. O aviso da Igreja dá a ordem de 4 velas (sorteada por partida); acender na ordem | sequência | 500 a cada um + Munição Máxima | vela fora da ordem apaga todas e chama 3 zumbis perto de alguém, dentro do teto de vivos e no máximo uma vez a cada 4 s; as velas só acendem durante a rodada (`ZBAL.missoes.velas`) |
 | Vila · 11 | **Farol: pedido de socorro**. O gerador do Farol precisa aguentar 60 s, e o tempo só corre com alguém no rádio do posto | proteger objeto, com papéis | 750 + bebida grátis | gerador queimado guarda metade do tempo e volta no intervalo |
-| Vila · 14 | **Mina velha: o 17**. Caçar o Tanque marcado (mais vida e maior) e levar o capacete aceso de volta ao quadro da Mina; quem leva chama os zumbis | caçar + levar sob pressão | 1000 + Pack-a-Punch em oferta | capacete no chão por 30 s apaga e o 17 volta na rodada seguinte |
+| Vila · 14 | **Mina velha: o 17**. Caçar o Tanque marcado (mais vida e maior) e levar o capacete aceso de volta ao quadro da Mina; quem leva chama os zumbis | caçar + levar sob pressão | 1000 + Morte instantânea | capacete no chão por 30 s apaga e o 17 volta na rodada seguinte |
 | Sanatório · 4 | **Necrotério: a fita da gaveta 214**. Achar os 2 carretéis (salas baratas), levar ao gravador, ouvir e derrubar o Contido que sai da gaveta | achar e montar + caçar | 500 + Munição Máxima | carretel cai com quem cai; fica no chão |
 | Sanatório · 13 | **Ala Psiquiátrica: o paciente 9**. Levar o paciente da cela até a Enfermaria pela porta B↔J; ele só anda com alguém perto | escoltar NPC | 750 + bebida grátis | caído, volta do último terço vencido, no intervalo |
 
 Regras novas que valem para todas:
+- **Avisos do centro em fila**: "MISSÃO PERDIDA", "MISSÃO CUMPRIDA" e "NOVO OBJETIVO" no mesmo tique saem um depois do outro (antes o último apagava os outros).
+- **Missão que acaba recolhe os itens dela**: carretel ou capacete que ficou no chão sai do mapa.
 - **Recompensa por etapa** (`ZBAL.missoes.premio`): paga uma vez, a todos, com o aviso "MISSÃO CUMPRIDA" ou "ETAPA CUMPRIDA".
 - **Secundária que fica para trás** (`secundariaMin: 2`): se o time não fizer a secundária até a rodada da etapa seguinte, ela fica para trás com "MISSÃO PERDIDA", sem pagar. A primeira versão podia travar o mapa inteiro quando a missão era numa área que o time não comprou, como o Farol e a Mina velha.
 - **Segurar com a zona vazia desce devagar** (`segurarVolta: .5`): antes, ficava parado ou zerava, dependendo do tipo.
@@ -75,6 +77,11 @@ Cada uma está num commit próprio e volta fácil.
 
 ## 4. Fica com o Caio
 
+- **Pistolas Duplas no host**: o host não sabe os acessórios de cada jogador (eles moram só no cliente). Para não recusar tiros de quem usa as Duplas com Double Tap, o host aceita o dobro da cadência quando o tiro chega marcado como "duas mãos", só nas pistolas que aceitam o acessório. Um cliente editado pode usar isso para atirar mais rápido com uma pistola. Fechar de vez exige o cliente declarar os acessórios ao entrar (mudança de rede). O `shot` geral (comum a todos os modos) continua com o limite antigo e pode marcar como suspeito quem usa as Duplas de verdade: é anterior a esta branch e fica igual no PvP.
+- **Reconectar no meio da rodada**: volta com as bebidas, a vida e a teia de quando saiu, mas renasce no ponto inicial (sai do cerco). Guardar a posição exige mexer no renascimento comum.
+- **Fala do paciente com a porta fechada**: hoje ele só diz "Sozinho eu não vou". Uma fala de "porta trancada" sem dizer onde fica a porta é um ajuste de texto.
+- **"Última rodada" no painel da secundária** antes de ela ficar para trás.
+
 - **Porta dizer o destino** ("Abrir porta: Necrotério [1250]"). Ajudaria a achar a sala do título, mas pode contar como dica fora do Fácil.
 - **Chave do Laboratório**: hoje ela só tira a trava e a porta continua paga. O documento de objetivos diz "abre com a chave".
 - **O host não confere a munição do cliente.** Um cliente editado atira sem gastar. Fechar isso muda a rede inteira.
@@ -92,4 +99,17 @@ Cada uma está num commit próprio e volta fácil.
 
 ## 6. Resultado do fechamento
 
-(preenchido no fim da Fase 5)
+Banca de revisão (5 personas) no diff da branch, sem a pasta `.claude`. Reprovou na primeira rodada. Achados principais:
+- um comentário `//` engolia o código da Caixa para quem entra no meio;
+- o caçado da partida anterior aumentava um zumbi comum;
+- itens órfãos quando a missão ficava para trás;
+- a vela errada sem espera, o que permitia chamar zumbis sem fim;
+- aviso do Farol que não chegava ao cliente;
+- avisos do centro que se apagavam;
+- números fora do `ZBAL`;
+- reconectar curava;
+- o radar mostrava a ordem das velas fora do Fácil.
+
+Todos foram corrigidos no commit `b6bee2b`, com testes. Os que ficam com o Caio estão na seção 4.
+
+(suíte final abaixo)
