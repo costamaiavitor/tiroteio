@@ -129,6 +129,22 @@ export const ZBAL = {
   nascer: { falhasAnel: 6 },
   // zumbi-pro F1-10: com até tantos zumbis vivos e nada para nascer, o Pregador (que mantém 12 m dos jogadores) para de fugir e vem
   ultimos: { semFuga: 3 },
+  // zumbi-pro F3: missões do mapa. premio: o que cada etapa paga ao terminar (pontos para cada jogador e drops garantidos no lugar;
+  // antes as etapas secundárias não davam nada). segurarVolta: a barra de "segurar" desce a esta fração da velocidade com a zona vazia
+  // (antes nunca falhava: entrar e sair a rodada toda fechava). escoltaRetomadas: a escolta que cai volta do último trecho vencido (3 =
+  // terços; antes voltava ao começo dos ~200 m). As secundárias (VA, VB, VC, SA, SB) que não acabarem até a rodada da etapa seguinte
+  // ficam para trás (perdeu o bônus) e o mapa segue: uma área que o time não comprou não trava mais o resto dos objetivos.
+  missoes: {
+    premio: {
+      VA: { pts: 500, drops: ['max'] }, SA: { pts: 500, drops: ['max'] }, VB: { pts: 750, drops: ['perk'] },
+      SB: { pts: 750, drops: ['perk'] }, VC: { pts: 1000, drops: ['bonfire'] },
+      I: { pts: 250 }, II: { pts: 500 }, III: { pts: 500 }, IV: { pts: 500 },
+    },
+    segurarVolta: .5,
+    escoltaRetomadas: 3,
+    velas: { erroZumbis: 3, erroPerto: [6, 12] }, // VA: vela fora de ordem apaga todas e chama tantos zumbis, a essa distância de alguém
+    secundariaMin: 2, // a secundária que começou atrasada ainda tem pelo menos estas rodadas antes de ficar para trás
+  },
   // Decisão do dono (13/10): modo infinito. Depois dos créditos da campanha a partida segue em rodadas infinitas (no mapa abaixo, com as
   // armas, pontos e bebidas de cada um, da rodada em que parou). No infinito, a escalada (só no infinito; o clássico não muda):
   infinito: {

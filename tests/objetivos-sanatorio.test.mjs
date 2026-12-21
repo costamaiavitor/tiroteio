@@ -152,7 +152,7 @@ test('Normal: livro, Enfermeira-chefe na rodada 1, chave no chão, entrega, rela
   assert.deepEqual(r.fd, [true, 2000], 'F↔D volta a ser paga (1000)');
   assert.deepEqual(r.i3.slice(0, 2), ['feito', 'ativo'], 'relatório 31: III.4 ativo');
   if (r.i3[2] === null) assert.deepEqual(r.i3.slice(3), ['estouro', true], 'o apito solta o Estouro nesta rodada'); // (rodada com evento da agenda: fica pendente, ver o teste do apito)
-  assert.equal(r.fora4, 0, 'fora da sala o tempo não anda'); assert.equal(r.meio[0], 'ativo'); assert.ok(r.meio[1] >= 39 && r.meio[1] <= 41, 'soma 40 s: ' + r.meio[1]);
+  assert.ok(r.fora4 <= 0 && r.fora4 > -.04, 'fora da sala o tempo não anda (zumbi-pro F3: e o que já tinha desce devagar): ' + r.fora4); assert.equal(r.meio[0], 'ativo'); assert.ok(r.meio[1] >= 39 && r.meio[1] <= 41, 'soma 40 s: ' + r.meio[1]);
   assert.equal(r.intervalo, r.parado, 'no intervalo o tempo não anda'); assert.deepEqual(r.i4, ['feito', 'III'], 'III.4 com 75 s; a etapa só troca no fim da rodada');
   assert.deepEqual(r.e1.slice(0, 3), ['IV', 'IV.1:ativo IV.2:oculto IV.3:oculto', 'break'], 'III -> IV no fim da rodada, sem cena nem rodada mínima'); assert.ok(r.e1[3]);
   assert.deepEqual(r.portas1, [true, true, true], 'IV.1 abre a cadeia até as Caldeiras'); assert.deepEqual(r.notas1, [true, true, true, true], 'nota da Torre no IV');

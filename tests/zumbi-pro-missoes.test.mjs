@@ -9,19 +9,7 @@ let J, mapa = null;
 after(async () => { await J?.fechar(); });
 const abre = async map => { if (mapa === map) return; await J?.fechar(); J = await abrirJogo(); await criarSala(J.page, { mode: 'zombies', map, zdiff: 1 }); mapa = map; };
 
-// leva a partida até o começo da etapa `alvo` cumprindo as anteriores com campForca (como objetivos-rodadas)
-export const ate = (T, alvo) => {
-  const p = T.S.players.get('h'); p.dwEnd = 1e12;
-  const rodada = () => { if (T.Z.phase !== 'round') { T.Z.phaseEnd = window.__simNow; T.sim(.05); } };
-  const acaba = () => { T.Z.toSpawn = 0; T.Z.zs.clear(); T.sim(.1); };
-  if (T.CAMP_ATOS[T.CAMP.et]?.id !== alvo) { T.S.st = { ...T.S.st, zmode: 'campanha', zdiff: 1 }; T.broadcast({ t: 'match', st: T.S.st }); T.srvStartMatch(); T.sim(.1); rodada(); }
-  for (let k = 0; k < 40; k++) {
-    const A = T.CAMP_ATOS[T.CAMP.et]; if (A?.id === alvo) return true;
-    if (A && !A.pausa) for (const id of A.objs) if (T.CAMP.obj[id] && T.CAMP.obj[id].st !== 'feito') T.campForca(id);
-    acaba(); rodada();
-  }
-  return false;
-};
+import { ate } from './_missoes.mjs';
 
 test('F1-09: Vila, a etapa II que acaba no intervalo (alçapão) já libera a seguinte', { timeout: 300000 }, async () => {
   await abre('vila');
@@ -39,8 +27,10 @@ test('F1-09: Vila, a etapa II que acaba no intervalo (alçapão) já libera a se
 
 test('F1-08: Vila, o "segurar" do VA/VB/VC é a sala do título (o centro do círculo fica nela)', { timeout: 120000 }, async () => {
   await abre('vila');
-  const r = await noJogo(J.page, T => ['VA.2', 'VB.2', 'VC.2'].map(k => { const z = T.CAMP_OBJ[k].zona; return [k, T.zRoomAt(z.x, z.z), z.sala]; }));
-  for (const [k, sala, esperado] of r) assert.equal(sala, esperado, k);
+  // (zumbi-pro F3: as zonas da Vila viraram outras missões; a regra da zona com sala continua valendo para quem usar)
+  const r = await noJogo(J.page, T => { const Zn = { x: 0, z: -30, r: 2, sala: 'B' }, q = (x, z) => T.campNaZona({ pos: [x, 0, z] }, Zn);
+    return [q(24, -36), q(0, -5), T.zRoomAt(24, -36), T.zRoomAt(0, -5)]; });
+  assert.deepEqual(r, [true, false, 'B', 'A'], 'a sala inteira conta (longe do centro) e o círculo não vaza: ' + JSON.stringify(r));
 });
 
 test('F1-10: o Pregador entre os últimos da rodada para de fugir e vem (antes a rodada podia não acabar)', { timeout: 300000 }, async () => {
