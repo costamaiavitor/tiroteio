@@ -31645,7 +31645,7 @@ function campObjEnvia(id, forca) { // rede: no máximo CAMP.objHz por segundo po
 }
 function campObjComZint(i, tipo) { for (const id in CAMP.obj) { const O = CAMP.obj[id]; if (O.st === 'ativo' && O.zi?.includes(i) && (!tipo || CAMP_OBJ[id].tipo === tipo)) return id; } return null; }
 const campVivos = () => { const L = []; for (const p of S.players.values()) if (p.alive && !p.downed) L.push(p); return L; };
-const campNaZona = (q, Zn) => Zn === 'tudo' || (Zn && Math.hypot(q.pos[0] - Zn.x, q.pos[2] - Zn.z) <= Zn.r);
+const campNaZona = (q, Zn) => Zn === 'tudo' || (Zn && (Zn.sala ? zRoomAt(q.pos[0], q.pos[2]) === Zn.sala : Math.hypot(q.pos[0] - Zn.x, q.pos[2] - Zn.z) <= Zn.r)); // zumbi-pro F1-08: zona com sala = a sala inteira (o círculo passava pela parede e não cobria a sala do título)
 function campZonaDe(D) { if (D.zona) return D.zona; const i = campZintIdx(campLista(D.alvo?.zint)[0]), o = ZD.zint?.[i]; return o ? { x: o.x, z: o.z, r: o.r ?? ZINT[o.t]?.r ?? 2 } : null; }
 function campObjTick(dt) {
   const rodada = Z.phase === 'round';
@@ -32063,7 +32063,7 @@ ZINT_FN.gaiola = {
   prompt() { return null; },
   quadro(o, e, c, dt) { if (e.off) return; if (c.st === 'embarque') e.luz.visible = Math.floor(now * 3) % 2 === 0; else if (c.st === 'subiu' && e.g.position.y < 20) e.g.position.y += dt * 2; },
 };
-if (DEBUG) { const ganchos = () => window.__T ? Object.assign(window.__T, { CAMP, CAMP_GANCHOS, CAMP_ATOS, CAMP_OBJ, CAMP_CURVA, CAMP_NPC, CAMP_TRAVAS, campInicio, campCp, campSync, campMsg, campForca, campEvento,
+if (DEBUG) { const ganchos = () => window.__T ? Object.assign(window.__T, { CAMP, CAMP_GANCHOS, campNaZona, CAMP_ATOS, CAMP_OBJ, CAMP_CURVA, CAMP_NPC, CAMP_TRAVAS, campInicio, campCp, campSync, campMsg, campForca, campEvento,
   campFimRodada, campSaneSt, campFormOut, campForm0, campItemSolta, campObjComZint, campObjAtiva, campFontes, campDanoAlvo, campHud, campAlvoZ,
   campEstado: () => ({ on: CAMP.on, modo: CAMP.modo, et: CAMP.et, obj: Object.fromEntries(Object.entries(CAMP.obj).map(([k, O]) => [k, { st: O.st, p: O.p, h: O.h, q: O.q }])), alvos: CAMP.alvos.length, cli: CAMP.c }), saneSt, matchForm, zAbrePorta, zWorldState, OBJ_MAPA, OBJ_RODADA, campEtapaPrepara }) : setTimeout(ganchos, 50); setTimeout(ganchos, 0); } // testes
 // ===== FIM O3-D02 =====
@@ -34409,11 +34409,11 @@ Object.assign(CAMP_OBJ, {
 });
 Object.assign(CAMP_OBJ, { // 14/10: etapas novas da Vila (VA rodada 4, VB 11, VC 14)
   'VA.1': { tipo: 'ler', titulo: 'Ler o quadro de avisos da Igreja', marca: 'Quadro da Igreja', alvo: { zint: 'vila-igreja' }, depois: ['VA.2'] },
-  'VA.2': { tipo: 'segurar', titulo: 'Segurar a Igreja', marca: 'Igreja', zona: { x: -18.25, z: -23.5, r: 6 }, dura: 45 },
+  'VA.2': { tipo: 'segurar', titulo: 'Segurar a Igreja', marca: 'Igreja', zona: { x: -18.25, z: -23.5, r: 6, sala: 'B' }, dura: 45 },
   'VB.1': { tipo: 'ler', titulo: 'Ouvir o rádio do Farol', marca: 'Rádio do Farol', alvo: { zint: 'vila-farol' }, depois: ['VB.2'] },
-  'VB.2': { tipo: 'segurar', titulo: 'Segurar o Farol', marca: 'Farol', zona: { x: -22.75, z: 125.5, r: 6 }, dura: 60 },
+  'VB.2': { tipo: 'segurar', titulo: 'Segurar o Farol', marca: 'Farol', zona: { x: -22.75, z: 125.5, r: 6, sala: 'O' }, dura: 60 },
   'VC.1': { tipo: 'ler', titulo: 'Ler o quadro da Mina velha', marca: 'Quadro da Mina', alvo: { zint: 'vila-mina' }, depois: ['VC.2'] },
-  'VC.2': { tipo: 'segurar', titulo: 'Segurar a Mina velha', marca: 'Mina velha', zona: { x: 30.25, z: -200.5, r: 6 }, dura: 60 },
+  'VC.2': { tipo: 'segurar', titulo: 'Segurar a Mina velha', marca: 'Mina velha', zona: { x: 30.25, z: -200.5, r: 6, sala: 'b01' }, dura: 60 },
 });
 Object.assign(CAMP_ATOS[0], { objs: ['I.1', ...CAMP_VILA.pecas.map(p => p.obj), 'I.2'], ini: ['I.1'] }); Object.assign(CAMP_ATOS[1], { objs: ['II.1', 'II.2', 'II.3', 'II.4'], ini: ['II.1'] });
 { const s = ZINT_MAPA.vila.find(o => o.t === 'sino'); if (s && !s.id) s.id = CAMP_VILA.sino; }
@@ -34725,9 +34725,9 @@ Object.assign(CAMP_OBJ, {
 });
 Object.assign(CAMP_OBJ, { // 14/10: etapas novas do Sanatório (SA rodada 4, SB 13)
   'SA.1': { tipo: 'ler', titulo: 'Ouvir o gravador do Necrotério', marca: 'Gravador', alvo: { zint: 'san-necroterio' }, depois: ['SA.2'] },
-  'SA.2': { tipo: 'segurar', titulo: 'Segurar o Necrotério', marca: 'Necrotério', zona: { x: -21.8, z: 40.25, r: 6 }, dura: 50 },
+  'SA.2': { tipo: 'segurar', titulo: 'Segurar o Necrotério', marca: 'Necrotério', zona: { x: -21.8, z: 40.25, r: 6, sala: 'I' }, dura: 50 },
   'SB.1': { tipo: 'ler', titulo: 'Ler o prontuário da Ala Psiquiátrica', marca: 'Prontuário', alvo: { zint: 'san-psiquiatria' }, depois: ['SB.2'] },
-  'SB.2': { tipo: 'segurar', titulo: 'Segurar a Ala Psiquiátrica', marca: 'Ala Psiquiátrica', zona: { x: 23, z: 28.25, r: 6 }, dura: 60 },
+  'SB.2': { tipo: 'segurar', titulo: 'Segurar a Ala Psiquiátrica', marca: 'Ala Psiquiátrica', zona: { x: 23, z: 28.25, r: 6, sala: 'J' }, dura: 60 },
 });
 Object.assign(CAMP_ATOS[3], { objs: ['III.1', 'III.2', 'III.3', 'III.4'], ini: ['III.1'] }); Object.assign(CAMP_ATOS[4], { objs: ['IV.1', 'IV.2', 'IV.3'], ini: ['IV.1'] });
 // sonda do O3-D12 (planta de cima) e auditoria.mjs/conferencia.mjs com --camp sem erro. Notas: (x, z) na face da parede (folha) ou no

@@ -110,3 +110,14 @@ test('F1-07: preço da Caixa vem de um lugar só (ZBAL.precos): o texto do F e a
   assert.match(r.txt, /\[777\]/); assert.equal(r.pago, 777);
   assert.deepEqual(J.erros, []);
 });
+
+test('F1-08: "segurar" uma área vale na sala inteira e não através da parede', { timeout: 60000 }, async () => {
+  const r = await noJogo(J.page, T => {
+    const Zn = T.CAMP_OBJ['SB.2'].zona, q = x => ({ pos: [x[0], 0, x[1]] });
+    return { centro: ['SA.2', 'SB.2'].map(k => T.zRoomAt(T.CAMP_OBJ[k].zona.x, T.CAMP_OBJ[k].zona.z) === T.CAMP_OBJ[k].zona.sala),
+      teatro: T.zRoomAt(23, 23), noTeatro: T.campNaZona(q([23, 23]), Zn), meioDaAla: T.campNaZona(q([9, 34]), Zn) };
+  });
+  assert.deepEqual(r.centro, [true, true]);
+  assert.notEqual(r.teatro, 'J'); assert.equal(r.noTeatro, false, 'do Teatro, atrás da parede, não conta');
+  assert.equal(r.meioDaAla, true, 'no meio da Ala Psiquiátrica conta');
+});
