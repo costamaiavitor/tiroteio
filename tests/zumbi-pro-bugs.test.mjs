@@ -41,3 +41,20 @@ test('F1-02: arma pronta no Pack-a-Punch espera o dono caído e, vencido o prazo
   assert.deepEqual(r, { caido: 'ready', levantou: 'ready', fim: 'idle', arma: 'mp40_pap' });
   assert.deepEqual(J.erros, []);
 });
+
+test('F1-03: escopeta com o gatilho segurado desde o fim do pente recarrega até encher (antes parava no 1º cartucho)', { timeout: 120000 }, async () => {
+  await J.page.evaluate(() => { const cv = document.querySelector('canvas'); Object.defineProperty(document, 'pointerLockElement', { get: () => cv, configurable: true }); });
+  const r = await noJogo(J.page, T => {
+    const p = T.S.players.get('h'), o = {};
+    for (const z of [...T.Z.zs.values()]) T.zKill(z, null, 'body', 'nuke', false, true); T.Z.toSpawn = 0; T.Z.phase = 'break'; T.Z.phaseEnd = 1e12;
+    for (const id of ['spas', 'stakeout']) {
+      p.inv.primary = id; T.G.inv.primary = id; T.equip(id, true); T.sim(1);
+      const am = T.G.ammo[id] || (T.G.ammo[id] = { mag: 0, res: 40 }); am.mag = 0; am.res = 40;
+      T.inputDown('Mouse0'); T.G.trigger = false; T.G.reload = null; T.G.reloadEnd = 0; T.startReload(); T.sim(8);
+      o[id] = [am.mag, T.W[id].mag]; T.inputUp('Mouse0'); T.sim(.2);
+    }
+    return o;
+  });
+  for (const [id, [mag, cheio]] of Object.entries(r)) assert.equal(mag, cheio, `${id}: pente cheio com o gatilho segurado`);
+  assert.deepEqual(J.erros, []);
+});

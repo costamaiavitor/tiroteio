@@ -25166,7 +25166,7 @@ function startReload() {
   if (zPerk('cherry') && !me.downed) sendToHost({ t: 'zfx', k: 'ch', f: r2(1 - a.mag / wMag(G.cur)) }); // Electric Cherry: o host confere a bebida e a recarga
   G.burstN = 0; G.reloadStart = now; G.scope = 0; G.rezoom = 0; G.reloadEmpty = a.mag === 0; G.reloadVazias = wMag(G.cur) - a.mag; G.rEv = {}; // vazias: cápsulas disparadas (revólver e cano duplo ejetam só elas)
   if (w.shellTime) { // escopeta / lança-granadas: uma bala por vez (atirar interrompe)
-    G.reload = { stage: 'start', t0: now, iv: w.shellTime * sp * attStat(G.cur, 'reloadX'), sp, fim: .45 * sp }; // an: a bomba da vazia cabe nesse fim
+    G.reload = { stage: 'start', t0: now, iv: w.shellTime * sp * attStat(G.cur, 'reloadX'), sp, fim: .45 * sp, md0: ZC.on && mouseDown }; // an: a bomba da vazia cabe nesse fim; md0 (zumbi-pro F1-03): botão que já vinha apertado de antes da recarga
     G.reloadEnd = now + .35 * sp + Math.min(wMag(G.cur) - a.mag, a.res) * G.reload.iv + G.reload.fim;
   } else { G.reload = null; G.reloadEnd = now + w.reload * sp * attStat(G.cur, 'reloadX'); }
   sendToHost({ t: 'rl', w: G.cur, d: r2(G.reloadEnd - now) }); // recarga em 3ª pessoa nos outros (só o desenho: o host não confere munição)
@@ -25363,7 +25363,8 @@ function updateWeapon(dt) {
       if (a && a.res > 0 && a.mag < wMag(G.cur)) { a.mag++; a.res--; play('shellin'); }
       S_.t0 = now; if (!a || a.mag >= wMag(G.cur) || a.res <= 0) S_.stage = 'end';
     } else if (S_.stage === 'end' && now - S_.t0 >= (S_.fim || .45 * S_.sp)) { G.reload = null; G.reloadEnd = 0; }
-    if (G.reload && S_.stage !== 'end' && (G.trigger || mouseDown || G.trigger2) && a?.mag > 0 && locked()) { G.reload = null; G.reloadEnd = 0; } // atirar interrompe
+    if (!mouseDown) S_.md0 = false;
+    if (G.reload && S_.stage !== 'end' && (G.trigger || (mouseDown && !S_.md0) || G.trigger2) && a?.mag > 0 && locked()) { G.reload = null; G.reloadEnd = 0; } // atirar interrompe; zumbi-pro F1-03: no zumbi, o gatilho segurado desde o fim do pente não corta a recarga depois do 1º cartucho (só um clique novo)
     if (G.reload && S_.stage !== 'start') rldFimBala(S_, a); // 6-w16
   } else if (G.reloadEnd && now >= G.reloadEnd) { const a = G.ammo[G.cur]; if (a && !G.rEv?.mun) { /* an: munição já entrou no encaixe */ const take = Math.min(wMag(G.cur) - a.mag, a.res); a.mag += take; a.res -= take; if (akOn()) { const tL = Math.min(wMag(G.cur) - akPL(a), a.res); a.magL += tL; a.res -= tL; } } G.reloadEnd = 0; }
   if (G.reloadEnd) G.trigger = G.trigger2 = false; // decisão do dono (13/10): clique durante a recarga não fica guardado (atirava sozinho no fim); a escopeta com bala no tubo já saiu da recarga acima
