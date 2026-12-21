@@ -62,6 +62,9 @@ export const ZBAL = {
   pap: {
     custo: [5000, 10000, 20000],
     oferta: [1000, 3000, 5000], // preço de cada nível com o PaP em oferta (poder da fogueira)
+    // zumbi-pro F1-02: segundos que a arma pronta espera no Pack-a-Punch (antes 15, fixo); com o dono caído o prazo nunca fica abaixo de
+    // esperaCaido; vencido o prazo, a arma volta para o dono (antes sumia, com os pontos pagos)
+    esperaPronta: 30, esperaCaido: 8,
     niveis: [null, { sufixo: 'II', dano: 1.5, pente: 1.25, cadencia: .9, tracer: 0xff8a1a }, { sufixo: 'III', dano: 2.2, pente: 1.5, cadencia: .8, tracer: 0xff2a2a }],
   },
   // tipos do clássico (índice de ZKIND): tamanho e marcha mínima/máxima. Carniceiro (6) e cães têm regra própria.

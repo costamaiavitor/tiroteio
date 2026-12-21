@@ -35128,8 +35128,12 @@ function zTickObjects() {
     Bx.loc = nl; Bx.st = 'idle'; Bx.uses = 0; broadcast({ t: 'zbox', st: 'idle', loc: nl }); zBuildWalk();
   }
   const P = Z.pap;
-  if (P.st === 'work' && now >= P.t) { P.st = 'ready'; P.t = now + 15; broadcast({ t: 'zpap', st: 'ready', w: P.w, user: P.user }); }
-  else if (P.st === 'ready' && now >= P.t) { P.st = 'idle'; broadcast({ t: 'zpap', st: 'idle' }); }
+  if (P.st === 'work' && now >= P.t) { P.st = 'ready'; P.t = now + ZBAL.pap.esperaPronta; broadcast({ t: 'zpap', st: 'ready', w: P.w, user: P.user }); }
+  else if (P.st === 'ready') { // zumbi-pro F1-02: a arma pronta sumia em 15 s (caído não pega): o prazo para enquanto o dono está caído e, no fim, a arma volta para ele
+    const u = S.players.get(P.user);
+    if (u?.alive && u.downed) P.t = Math.max(P.t, now + ZBAL.pap.esperaCaido);
+    else if (now >= P.t) { P.st = 'idle'; broadcast({ t: 'zpap', st: 'idle' }); if (u?.alive) { zGive(u, P.w, null, P.slot); sendTo(u.id, { t: 'info', txt: `${W[P.w]?.name || 'Arma'} voltou para você (Pack-a-Punch)` }); } }
+  }
 }
 const zBoardsEnc = b => { let o = '', k = 0; for (const v of b) { if (v === 6 && k < 26) { k++; continue; } if (k) o += String.fromCharCode(96 + k); k = v === 6 ? 1 : 0; if (v !== 6) o += v; } if (k) o += String.fromCharCode(96 + k); return o; }; // "a".."z" = 1 a 26 janelas inteiras
 const zBoardsDec = s => { const o = []; for (const ch of s) { const c = ch.charCodeAt(0); if (c > 96) for (let i = 96; i < c; i++) o.push(6); else o.push(c - 48); } return o; };

@@ -28,3 +28,16 @@ test('F1-01: Carniceiro e cão sem lugar no anel nascem numa janela depois de al
   assert.deepEqual(r.cao, falhas(5), 'cão: idem'); assert.equal(r.caoTipo, true);
   assert.deepEqual(J.erros, []);
 });
+
+test('F1-02: arma pronta no Pack-a-Punch espera o dono caído e, vencido o prazo, volta para ele (antes sumia em 15 s)', { timeout: 120000 }, async () => {
+  const r = await noJogo(J.page, T => {
+    const p = T.S.players.get('h'); p.dwEnd = 1e12; T.Z.phase = 'break'; T.Z.phaseEnd = 1e12;
+    p.inv.primary = null; T.Z.pap = { st: 'ready', user: 'h', w: 'mp40_pap', t: window.__simNow + T.ZBAL.pap.esperaPronta, slot: 'primary' };
+    p.downed = true; p.bleedAt = 1e12; T.sim(60); const caido = T.Z.pap.st;
+    p.downed = false; T.sim(T.ZBAL.pap.esperaCaido - 1); const levantou = T.Z.pap.st; T.sim(2);
+    const o = { caido, levantou, fim: T.Z.pap.st, arma: p.inv.primary };
+    T.Z.phaseEnd = window.__simNow + 1; return o;
+  });
+  assert.deepEqual(r, { caido: 'ready', levantou: 'ready', fim: 'idle', arma: 'mp40_pap' });
+  assert.deepEqual(J.erros, []);
+});
