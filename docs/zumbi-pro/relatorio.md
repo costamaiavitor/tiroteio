@@ -80,6 +80,7 @@ Cada uma está num commit próprio e volta fácil.
 - **Pistolas Duplas no host**: o host não sabe os acessórios de cada jogador (eles moram só no cliente). Para não recusar tiros de quem usa as Duplas com Double Tap, o host aceita o dobro da cadência quando o tiro chega marcado como "duas mãos", só nas pistolas que aceitam o acessório. Um cliente editado pode usar isso para atirar mais rápido com uma pistola. Fechar de vez exige o cliente declarar os acessórios ao entrar (mudança de rede). O `shot` geral (comum a todos os modos) continua com o limite antigo e pode marcar como suspeito quem usa as Duplas de verdade: é anterior a esta branch e fica igual no PvP.
 - **Reconectar no meio da rodada**: volta com as bebidas, a vida e a teia de quando saiu, mas renasce no ponto inicial (sai do cerco). Guardar a posição exige mexer no renascimento comum.
 - **Fala do paciente com a porta fechada**: hoje ele só diz "Sozinho eu não vou". Uma fala de "porta trancada" sem dizer onde fica a porta é um ajuste de texto.
+- **Radar com o chefe e o elite fora do Fácil**: o losango amarelo do minimapa segue o chefe de campo e o elite que foge em qualquer dificuldade. Já era assim na main. As missões novas (caçado e ordem das velas) seguem a regra "só no Fácil". Falta o Caio dizer se o radar do chefe é exceção.
 - **"Última rodada" no painel da secundária** antes de ela ficar para trás.
 
 - **Porta dizer o destino** ("Abrir porta: Necrotério [1250]"). Ajudaria a achar a sala do título, mas pode contar como dica fora do Fácil.

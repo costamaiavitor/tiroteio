@@ -229,6 +229,7 @@ test('Carvoeiro: crosta (corpo ×0,3, cabeça ×1, explosão ×0,25), fogo imune
 test('Pregador: mantém 12 m (foge), canta 1,2 s e levanta o corpo com 40%; no máximo 4; tiro na cabeça corta e atordoa; explosão destrói o corpo', { timeout: 120000 }, async () => {
   const r = await rodar((T, H) => {
     const { Z, p } = H, o = {}; H.limpa(); H.vivo(); H.poe(5, -6); T.sim(.1); Z.phase = 'round';
+    const sf0 = T.ZBAL.ultimos.semFuga; T.ZBAL.ultimos.semFuga = 0; // zumbi-pro F1-10: com ele sozinho na rodada, o Pregador viria (é dos últimos); aqui é o meio da rodada
     const z = H.um(13, 5, 6.5); z.atkT = 1e12; z.speed = 1.5;
     // faixa de 12–16 m: parado olhando, sem corpo não canta
     const z0 = z.body.pos.z; H.passo(.6, 5, -6); o.parado = [Math.abs(z.body.pos.z - z0) < .1, !!z.prA];
@@ -251,7 +252,7 @@ test('Pregador: mantém 12 m (foge), canta 1,2 s e levanta o corpo com 40%; no m
     // perto: foge (a distância cresce)
     for (const k of [...Z.zs.values()]) if (k !== z) Z.zs.delete(k.id); z.body.pos.set(5, 0, 0); z.prCd = 1e12; H.poe(5, -5); T.sim(.4); const d0 = Math.hypot(z.body.pos.x - 5, z.body.pos.z + 5); H.passo(2.5, 5, -5);
     o.foge = [Math.round(d0 * 10) / 10, Math.round(Math.hypot(z.body.pos.x - 5, z.body.pos.z + 5) * 10) / 10];
-    H.limpa(); return o;
+    T.ZBAL.ultimos.semFuga = sf0; H.limpa(); return o;
   });
   assert.deepEqual(r.parado, [true, false], 'a 12,5 m: parado, sem corpo não canta');
   assert.equal(r.corpo, 1);
