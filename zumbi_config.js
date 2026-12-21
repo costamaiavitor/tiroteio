@@ -40,10 +40,12 @@ export const ZBAL = {
   secreta: { alcance: 1.6 }, // passagem secreta (parede falsa): o F só aparece a menos disso dela
   // Etapa 7: caixa misteriosa e lugares sorteados
   caixa: { qualquerLugar: true,
-    usosLivres: 3, ursinho: .3, // zumbi-pro F1-07: o ursinho só pode sair depois de tantos giros no mesmo lugar, com esta chance por giro (eram números soltos)
+    // o ursinho só pode sair depois de usosLivres giros no mesmo lugar; ursinho[k] = chance no giro k depois deles (o último repete).
+    // zumbi-pro F2: era 3 livres e 30% em todo giro (a Caixa mudava ~3,6 vezes antes de dar uma maravilha)
+    usosLivres: 4, ursinho: [.1, .15, .2, .3],
   },
   // zumbi-pro F1-07: preços lidos pelo cliente (texto do F) e pelo host (cobrança); antes cada lado tinha o seu número
-  precos: { caixa: 950, caixaLiquidacao: 10, qrSolo: 500, qrSoloMax: 3, municaoPap: 4500, municaoFracao: .5 },
+  precos: { caixa: 950, caixaLiquidacao: 10, qrSolo: 500, qrSoloMax: 3, municaoPap: [2500, 3500, 4500] /* por nível do PaP (zumbi-pro F2; era 4500 em todos) */, municaoFracao: .5 },
   lugares: { sortear: true, papChance: .7, energiaCusto: [1500, 3500] }, // a cada partida: bebidas trocam entre si; PaP vai para o lugar de uma bebida (chance) e a energia fica sempre numa área média: custo das portas até ela entre energiaCusto[0] e [1] (no lugar dela ou trocando com um giz de parede) // depois do ursinho, qualquer lugar da caixa do mapa (não só as áreas já abertas)
   // Etapa 8: energia e Pack-a-Punch construídos com peças espalhadas pelo mapa
   construcao: {
@@ -60,15 +62,33 @@ export const ZBAL = {
     coice: { m1911: .8, cz75: .8, fiveseven: .7, b23r: .8, c96: 1.1, python: 1.6, olympia: 1.8, m14: 1.3, spas: 1.6, fal: 1.3, hk21: .8, rpk: .8, commando: .9,
       dragunov: 1.6, chinalake: 1.8, ppsh: .8, thompson: 1.1, spectre: .9, kiparis: .85, uzi: .9 },
     // decisões do dono (13/10): valores da arma no modo zumbi que trocam os da tabela ZWEAP (o PaP é calculado a partir daqui)
-    ajuste: { kar98k: { dmg: 600 }, m16: { rate: .22 } },
+    ajuste: { kar98k: { dmg: 600 }, m16: { rate: .22 },
+      // zumbi-pro F2 (balanceamento, docs/zumbi-pro/armas.md): a Mustang & Sally (M1911 PaP) era a melhor arma do jogo fora as maravilhas
+      // (2643 de dano por segundo, área de 700 em 2,5 m); com 300 em 2 m fica perto das outras armas com PaP
+      m1911: { papSplash: { r: 2, dmg: 300, self: 20 } },
+      python: { dmg: 260, res: 48, box: 4 }, // revólver: o dano grande que o papel pede (estava abaixo da M14 de 500)
+      b23r: { dmg: 90 }, // a pior da Caixa (161 de dano por segundo)
+      raygun: { rm: .97 }, // continua a arma de fim de jogo sem PaP, mas cai um pouco com a distância (era a melhor também de longe)
+      // pesos da Caixa: pistolas e submetralhadoras piores que a MP40 da parede saíam em quase 1 de cada 3 giros
+      cz75: { box: 3 }, fiveseven: { box: 3 }, c96: { box: 3 }, spectre: { box: 4 }, uzi: { box: 4 }, kiparis: { box: 4 }, pm63: { box: 3 },
+    },
+    // zumbi-pro F2: a rajada das automáticas abre a mira no zumbi (antes o recuo era só desenho e a MG42 acertava a cabeça de qualquer
+    // distância sem custo); somado por tiro seguido até `max` tiros; agachado, mirando e o Deadshot reduzem como a dispersão normal
+    abre: { padrao: .0008, smg: .0012, lmg: .0015, max: 8 },
+    // zumbi-pro F2: preço das armas de parede por arma (vale em todos os mapas, no lugar do número do mapa)
+    parede: { galil: 2000 }, // a Galil a 1500 ganhava de 30 das 43 armas da Caixa
+    // zumbi-pro F2: Faca Bowie (dano por golpe; a faca comum segue 150). 1000 matava com um golpe até a rodada 11 do Normal
+    bowie: 750,
   },
   // Etapa 9: Pack-a-Punch com 3 níveis. custo[n] = preço para ir do nível n ao n+1; niveis[1] e [2] = bônus do nível 2 e 3 sobre o nível 1
   pap: {
-    custo: [5000, 10000, 20000],
+    custo: [5000, 8000, 15000], // zumbi-pro F2: o nível 3 custava 35000 no total pelo mesmo ganho por ponto do nível 1 (era [5000, 10000, 20000])
     oferta: [1000, 3000, 5000], // preço de cada nível com o PaP em oferta (poder da fogueira)
     // zumbi-pro F1-02: segundos que a arma pronta espera no Pack-a-Punch (antes 15, fixo); com o dono caído o prazo nunca fica abaixo de
     // esperaCaido; vencido o prazo, a arma volta para o dono (antes sumia, com os pontos pagos)
     esperaPronta: 30, esperaCaido: 8,
+    // zumbi-pro F2: nos níveis 2 e 3 a Wunderwaffe ganha saltos e alcance da corrente e a Arma Trovão alcance do cone (antes só munição)
+    maravilhas: { saltos: [4, 8], salto: [1, 2], cone: [3, 6] },
     niveis: [null, { sufixo: 'II', dano: 1.5, pente: 1.25, cadencia: .9, tracer: 0xff8a1a }, { sufixo: 'III', dano: 2.2, pente: 1.5, cadencia: .8, tracer: 0xff2a2a }],
   },
   // tipos do clássico (índice de ZKIND): tamanho e marcha mínima/máxima. Carniceiro (6) e cães têm regra própria.

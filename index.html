@@ -1920,8 +1920,10 @@ for (const [id, w0] of Object.entries(ZWEAP)) { const w = { ...w0, ...ZBAL.armas
     chain: w.papChain ?? w.chain, frost: w.papFrost ?? w.frost };
   for (let n = 2; n <= 3; n++) { const B = W[id + '_pap'], L = ZBAL.pap.niveis[n - 1]; // zumbi-v2 (Etapa 9): Pack-a-Punch níveis 2 e 3 (mais dano, munição e cadência; traçante próprio)
     W[id + '_pap' + n] = { ...B, name: `${w.papName} ${L.sufixo}`, pap: n, dmg: B.dmg * L.dano, mag: w.model === 'dbarrel' ? B.mag : Math.round(B.mag * L.pente) /* zv2-R2: dois canos, sempre 2 */, res: Math.round(B.res * L.pente), rate: B.rate * L.cadencia, brate: B.brate && B.brate * L.cadencia, tracer: w.wonder ? B.tracer : L.tracer /* arma maravilha mantém o traçante do PaP dela */,
-      splash: B.splash && { ...B.splash, dmg: B.splash.dmg * L.dano } }; }
+      splash: B.splash && { ...B.splash, dmg: B.splash.dmg * L.dano },
+      chain: B.chain && { ...B.chain, n: B.chain.n + ZBAL.pap.maravilhas.saltos[n - 2], r: B.chain.r + ZBAL.pap.maravilhas.salto[n - 2] } }; } // zumbi-pro F2: a corrente cresce nos níveis 2 e 3
 }
+const zConeTrovao = w => [(w.pap ? 18 : 14) + (w.pap > 1 ? ZBAL.pap.maravilhas.cone[w.pap - 2] : 0), w.pap ? .8 : .62]; // [alcance m, meio ângulo] da Arma Trovão (cliente e conferência do host)
 const PAP_IDS = b => [b + '_pap3', b + '_pap2', b + '_pap']; // zumbi-v2 (Etapa 9): versões melhoradas de uma arma, da mais forte à mais fraca
 const papProx = id => { const w = W[id]; if (!w?.zw || w.ls) return null; const n = w.pap | 0; return n >= 3 ? null : (w.base || id) + (n ? '_pap' + (n + 1) : '_pap'); }; // próximo nível (null no 3)
 W.m1911_ls = { ...W.m1911, ls: 1 }; // pistola temporária de quem caiu sem pistola
@@ -25178,6 +25180,7 @@ function calcSpread(w) {
   s += (w.move || 0) * mf * attStat(G.cur, 'moveX');
   if (!me.onGround) s += w.air ?? .15;
   if (!ZC.on && !(CAMPO.on && w.zw) && !w.pellets && G.shots > 1 && now - G.lastShot < .35) s += (w.sprayX ?? (w.slot === 'primary' ? (w.spread < .006 ? .0028 : .0016) : .002)) * Math.min(G.shots - 1, 9); // modos CS: rajada longa abre (como no CS), tiro a tiro e rajada curta acertam
+  if (ZC.on && w.auto && w.zw && G.shots > 1 && now - G.lastShot < .35) { const A = ZBAL.armas.abre; s += (w.model === 'lmg' ? A.lmg : ['smg', 'uzi', 'mp40', 'ppsh'].includes(w.model) ? A.smg : A.padrao) * Math.min(G.shots - 1, A.max); } // zumbi-pro F2: a rajada abre
   if (me.crouch && me.onGround) s *= .75;
   s *= 1 - .45 * (G.ads || 0); // mirando: mais precisão
   s *= attStat(G.cur, 'spr') * (G.ads > .5 ? 1 : attStat(G.cur, 'hip')); // acessórios do Armeiro (modo Zumbi)
@@ -25290,7 +25293,7 @@ function knifeAttack(heavy) {
   if (ZC.on) { // zumbis: 150 de dano (mata na rodada 1 com uma facada), Bowie 1000
     const res = trace(o, d, 3.4, zCands()); // bote da faca: zumbi até 3,4 m à frente puxa você para o golpe
     if (res.id && res.t > w.range) { if (!me.onGround || me.downed) res.id = null; else { const hl = Math.hypot(d.x, d.z) || 1, k = (res.t - w.range + .3) / .18; me.lungeX = d.x / hl * k; me.lungeZ = d.z / hl * k; me.lungeEnd = now + .18; play('dive'); } }
-    if (res.id) { sendToHost({ t: 'zhit', v: +res.id.slice(1), dmg: ZC.bowie ? 1000 : 150, z: 'body', w: 'knife' }); zFlinch(ZC.zs.get(+res.id.slice(1)), 'body', .75, me.pos); showHitmarker(false); play('stab'); puff(res.p, 0x6a0000, .35, .3, 0); }
+    if (res.id) { sendToHost({ t: 'zhit', v: +res.id.slice(1), dmg: ZC.bowie ? ZBAL.armas.bowie : 150, z: 'body', w: 'knife' }); zFlinch(ZC.zs.get(+res.id.slice(1)), 'body', .75, me.pos); showHitmarker(false); play('stab'); puff(res.p, 0x6a0000, .35, .3, 0); }
     else { play('knife'); if (res.t < w.range) impact(res.p, res.n); }
     return;
   }
@@ -25761,7 +25764,7 @@ function remoteShot(m) {
   if (w?.slot === 'knife') { if (rp) { setRemoteGun(rp, m.w); rp.kv = m.hv ? 2 : now - (rp.knT ?? -9) < 1 && rp.kv === 0 ? 1 : 0; rp.knT = now; } play('knife', o); return; } // faca: golpe em 3ª pessoa (alterna o lado), sem rastro nem clarão
   if (rp) { setRemoteGun(rp, m.w); rp.shotT = now; rp.rlD = 0; if (rp.tk) rp.tk.rl = -1; } // terceira pessoa: arma certa na mão e pose de mira (a14); o tiro corta a recarga
   const mo = tpMuzzle(rp, o, m.sup); // efeitos visuais saem da boca do cano do modelo dele (o = boca da arma na primeira pessoa dele, perto do rosto)
-  if (w?.thunder) { const e = m.e[0]; if (e) thunderFx(mo, new V3(e[0] - mo.x, e[1] - mo.y, e[2] - mo.z).normalize(), w.pap ? 18 : 14); }
+  if (w?.thunder) { const e = m.e[0]; if (e) thunderFx(mo, new V3(e[0] - mo.x, e[1] - mo.y, e[2] - mo.z).normalize(), zConeTrovao(w)[0]); }
   else if (w?.frost) { const e = m.e[0]; if (e) frostFx(mo, new V3(e[0] - mo.x, e[1] - mo.y, e[2] - mo.z).normalize(), w); }
   else {
     m.e.slice(0, 4).forEach(e => tracer(mo, new V3(e[0], e[1], e[2]), w?.tracer));
@@ -26583,13 +26586,13 @@ function srvHandle(pid, m) {
       if (!((w === 'knife' && !p.downed) || ((p.inv.primary === w || p.inv.secondary === w) && (!p.downed || wd.slot === 'secondary')) || (p.inv.third === w && !p.downed) || (w === 'm1911_ls' && p.downed) || (w === 'dmach' && !p.downed && p.dmEnd > now - .5))) return; // caído: só pistola // terceira arma (Mule Kick); Máquina da Morte com folga de rede
       const zona = m.z === 'head' || m.z === 'legs' ? m.z : m.z === 'fraco' ? campZona(z, p) : 'body'; // o teto segue a zona informada: tiro no corpo não vale o multiplicador da cabeça; O3-D03: 'fraco' só na campanha
       if (CAMP.on && !campZhitOk(p, m, z)) return; // O3-D03: Silêncio e regras da campanha
-      const cap = (wd.thunder ? 1e7 : w === 'knife' ? (p.bowie ? 1000 : 150) : (wd.dmg || 0) * (zona === 'head' ? Math.max(wd.head || 4, 1) : zona === 'legs' ? .75 : zona === 'fraco' ? campFracoK(z) : 1) * (wd.pellets || 1) * 1.1 + (wd.splash?.dmg || 0)) * (p.perks.includes('ds') && w !== 'knife' && zona === 'head' ? 1.5 : 1); // Deadshot: headshot +50%
+      const cap = (wd.thunder ? 1e7 : w === 'knife' ? (p.bowie ? ZBAL.armas.bowie : 150) : (wd.dmg || 0) * (zona === 'head' ? Math.max(wd.head || 4, 1) : zona === 'legs' ? .75 : zona === 'fraco' ? campFracoK(z) : 1) * (wd.pellets || 1) * 1.1 + (wd.splash?.dmg || 0)) * (p.perks.includes('ds') && w !== 'knife' && zona === 'head' ? 1.5 : 1); // Deadshot: headshot +50%
       if (w === 'knife' && Math.hypot(z.body.pos.x - p.pos[0], z.body.pos.z - p.pos[2]) > 4.5 + Math.min(2.5, z.speed * .4)) return; // facada (com o bote) alcança uns 3,4 m, mais o que o zumbi andou desde o golpe
       // alvo plausível: não está no subsolo (nascendo), não está a mais de 260 m e, no tiro direto, está à vista; cone das armas de onda conferido aqui
       // (antes, zhit em qualquer id de Z.zs valia: zumbi atrás da parede, do outro lado do mapa ou ainda embaixo do chão)
       if (z.st === 'rise' && z.body.pos.y < -1) return srvAnom(p, 'zhit:subsolo');
       { const P = z.body.pos, dist = Math.hypot(P.x - p.pos[0], P.y - p.pos[1], P.z - p.pos[2]); if (dist > VAL.alcance) return srvAnom(p, 'zhit:longe');
-        if (wd.thunder) { if (!noCone(p, z, wd.pap ? 18 : 14, Math.cos(wd.pap ? .8 : .62)) || !veZumbi(p, z)) return srvAnom(p, 'zhit:cone'); }
+        if (wd.thunder) { const [cr, ca] = zConeTrovao(wd); if (!noCone(p, z, cr, Math.cos(ca)) || !veZumbi(p, z)) return srvAnom(p, 'zhit:cone'); }
         else if (wd.frost) { if (!noCone(p, z, wd.frost.range, wd.frost.cos) || !veZumbi(p, z)) return srvAnom(p, 'zhit:cone'); }
         else if (!m.sp) { if (!veZumbi(p, z)) return srvAnom(p, 'zhit:visao'); p.ultDireto = { t: now, p: [P.x, P.y, P.z] }; } // tiro direto (faca inclusive): à vista
         else { if (!wd.splash && !wd.chain && !wd.frost) return srvAnom(p, 'zhit:sp'); // "explosão" só de arma que explode
@@ -27278,9 +27281,10 @@ const ZPERKS = {
 };
 const ZPK = { widowN: 3, widowR: 4.5, widowT: 5, dwInv: 4, dwCd: 90, vultP: .12, vultLife: 15, slip: .5 }; // números das bebidas novas (teia, Dying Wish, Vulture, Timeslip)
 // zumbi-pro F1-07: preços que o cliente (texto do F) e o host (cobrança) liam cada um do seu número: agora os dois leem daqui (ZBAL.precos)
+const zChanceUrsinho = usos => { const C_ = ZBAL.caixa, k = usos - C_.usosLivres; return k < 0 ? 0 : C_.ursinho[Math.min(k, C_.ursinho.length - 1)]; }; // zumbi-pro F2: chance crescente
 const zPrecoCaixa = fire => fire ? ZBAL.precos.caixaLiquidacao : ZBAL.precos.caixa;
 const zPrecoBebida = (k, solo) => k === 'qr' && solo ? ZBAL.precos.qrSolo : ZPERKS[k].cost;
-const zPrecoMunicao = (custoParede, pap) => pap ? ZBAL.precos.municaoPap : Math.round(custoParede * ZBAL.precos.municaoFracao);
+const zPrecoMunicao = (custoParede, pap) => pap ? ZBAL.precos.municaoPap[Math.min(2, Math.max(1, pap | 0) - 1)] : Math.round(custoParede * ZBAL.precos.municaoFracao); // pap: nível (1 a 3) ou false
 const ZMAXPERKS = 4; // limite de bebidas compradas (a Bebida Grátis passa do limite, como no CoD)
 const ZPW = { max: 'MUNIÇÃO MÁXIMA', insta: 'INSTA-KILL', dbl: 'PONTOS EM DOBRO', nuke: 'NUKE', carp: 'CARPINTEIRO', fire: 'LIQUIDAÇÃO', death: 'MÁQUINA DA MORTE', bonfire: 'PACK-A-PUNCH EM OFERTA', perk: 'BEBIDA GRÁTIS', zblood: 'SANGUE ZUMBI', bonus: 'PONTOS BÔNUS' };
 const ZPWSUB = { zblood: 'Os zumbis ignoram quem pegou por 15 s', bonus: '+500 pontos para quem pegou', fire: 'Caixa Misteriosa por 10 pontos durante 30 s', death: 'Metralhadora por 30 s', bonfire: 'Pack-a-Punch por 1000 pontos durante 30 s', perk: 'Uma bebida que você não tem' };
@@ -28369,6 +28373,7 @@ function zSorteiaLugares(D, seed) {
 function zBuildWorld(M) {
   zSorteiaLugares(M.z || ZD, C.st?.seed); // zumbi-v2 (Etapa 7)
   const D = ZD = M.z;
+  for (const b of D.wall || []) if (ZBAL.armas.parede[b.w]) b.cost = ZBAL.armas.parede[b.w]; // zumbi-pro F2: preço de parede por arma (ZBAL), no host e no cliente
   if (FF.nx !== D.ff.nx || FF.nz !== D.ff.nz || !FF.walk) { Object.assign(FF, D.ff); FF.walk = new Uint8Array(FF.nx * FF.nz); FF.dist = new Float32Array(FF.nx * FF.nz); }
   else Object.assign(FF, D.ff);
   Object.assign(ZC, { built: {}, on: true, round: 0, phase: '', power: false, doors: new Set(), box: { loc: 0, st: 'idle', user: null, w: null, t0: now }, pap: { st: 'idle', user: null, w: null, t0: now },
@@ -29046,7 +29051,7 @@ function thunderFx(o, f, range) {
   w10Cone(o, f, range, range * .45, 0xcfeaff, W10.cone.trovao, .35); // 6-w10
 }
 function thunderBlast(w, mz) { // Arma Trovão: onda de ar que derruba tudo num cone
-  const o = camera.position.clone(), f = new V3(0, 0, -1).applyQuaternion(camera.quaternion), range = w.pap ? 18 : 14, cosA = Math.cos(w.pap ? .8 : .62);
+  const o = camera.position.clone(), f = new V3(0, 0, -1).applyQuaternion(camera.quaternion), [range, ang] = zConeTrovao(w), cosA = Math.cos(ang);
   let n = 0;
   if (ZC.on) for (const zc of ZC.zs.values()) {
     if (zc.dead) continue; const c = zc.pos.clone(); c.y += .9; const d = c.clone().sub(o), dist = d.length();
@@ -29133,7 +29138,7 @@ function zInteract(dt) {
     else {
       const has = zHasG(wb.w), idP = PAP_IDS(wb.w).find(zHasG), hasP = !!idP; // zumbi-v2 (Etapa 9)
       if (has || hasP) {
-        const id = has ? wb.w : idP, a = G.ammo[id]; cost = zPrecoMunicao(wb.cost, !has);
+        const id = has ? wb.w : idP, a = G.ammo[id]; cost = zPrecoMunicao(wb.cost, !has && (W[idP].pap | 0));
         if (a && a.mag >= wMag(id) && (a.magL == null || a.magL >= wMag(id)) && a.res >= W[id].res) { txt = 'Munição cheia'; ok = false; } else txt = `Munição ${W[id].name} [${cost}]`;
       } else { cost = wb.cost; txt = `Comprar ${W[wb.w].name} [${cost}]`; }
     }
@@ -29944,7 +29949,7 @@ function zGive(p, w, cur, pref) { // até 2 armas (3 com Mule Kick): se estiver 
 }
 function zBoxPick(p) {
   const own = w => zHas(p, w) || PAP_IDS(w).some(i => zHas(p, i)) || (Z.pap.user === p.id && Z.pap.st !== 'idle' && W[Z.pap.w]?.base === w), pool = [];
-  for (const [id, w] of Object.entries(ZWEAP)) if (w.box && !own(id)) pool.push([id, w.box]);
+  for (const id of Object.keys(ZWEAP)) { const w = W[id]; if (w.box && !own(id)) pool.push([id, w.box]); } // zumbi-pro F2: W (com o ajuste do ZBAL), não a tabela crua
   if (!(p.inv.monkey > 0)) pool.push(['monkey', 10]); // a caixa ficou maior: macacos com peso 10 para continuar saindo de vez em quando
   let r = Math.random() * pool.reduce((s, x) => s + x[1], 0);
   for (const [id, wt] of pool) { r -= wt; if (r <= 0) return id; }
@@ -29971,7 +29976,7 @@ function srvZUse(p, m) {
       else if (wb.w === 'clay') { if (p.inv.clay >= 2) return err('Claymores cheias'); if (!zPay(p, wb.cost)) return; p.inv.clay = 2; p.clayHad = true; zSendInv(p); }
       else if (wb.w === 'bowie') { if (p.bowie) return err('Você já tem'); if (!zPay(p, wb.cost)) return; p.bowie = true; sendTo(p.id, { t: 'zbowie' }); }
       else if (has(wb.w)) { if (!zPay(p, zPrecoMunicao(wb.cost, false))) return; sendTo(p.id, { t: 'ammo', w: wb.w }); }
-      else if (PAP_IDS(wb.w).some(has)) { if (!zPay(p, zPrecoMunicao(wb.cost, true))) return; sendTo(p.id, { t: 'ammo', w: PAP_IDS(wb.w).find(has) }); } // zumbi-v2 (Etapa 9): qualquer nível
+      else if (PAP_IDS(wb.w).some(has)) { const idP = PAP_IDS(wb.w).find(has); if (!zPay(p, zPrecoMunicao(wb.cost, W[idP].pap | 0))) return; sendTo(p.id, { t: 'ammo', w: idP }); } // zumbi-v2 (Etapa 9): qualquer nível
       else { if (!zPay(p, wb.cost)) return; zGive(p, wb.w, m.cur); }
       break;
     }
@@ -29990,7 +29995,7 @@ function srvZUse(p, m) {
       if (finN(m.c) && m.c > 0 && m.c < cost) return err('A Liquidação acabou'); // viu o preço da Liquidação, agora custa o cheio: não cobra sem avisar
       if (!zPay(p, cost)) return;
       Z.box.st = 'roll'; Z.box.user = p.id; Z.box.t = now + 4 * (p.perks.includes('slip') ? ZPK.slip : 1); Z.box.paid = cost; // Timeslip: metade do tempo
-      Z.box.w = !fire && Z.box.uses >= ZBAL.caixa.usosLivres && Math.random() < ZBAL.caixa.ursinho ? 'teddy' : zBoxPick(p); // depois de algumas usadas o ursinho pode aparecer
+      Z.box.w = !fire && zChanceUrsinho(Z.box.uses) > Math.random() ? 'teddy' : zBoxPick(p); // depois de algumas usadas o ursinho pode aparecer
       broadcast({ t: 'zbox', st: 'roll', loc: Z.box.loc, user: p.id }); break;
     }
     case 'boxtake': {
@@ -32069,7 +32074,7 @@ ZINT_FN.gaiola = {
   prompt() { return null; },
   quadro(o, e, c, dt) { if (e.off) return; if (c.st === 'embarque') e.luz.visible = Math.floor(now * 3) % 2 === 0; else if (c.st === 'subiu' && e.g.position.y < 20) e.g.position.y += dt * 2; },
 };
-if (DEBUG) { const ganchos = () => window.__T ? Object.assign(window.__T, { CAMP, CAMP_GANCHOS, campNaZona, zWorldState, zSyncWorld, CAMP_ATOS, CAMP_OBJ, CAMP_CURVA, CAMP_NPC, CAMP_TRAVAS, campInicio, campCp, campSync, campMsg, campForca, campEvento,
+if (DEBUG) { const ganchos = () => window.__T ? Object.assign(window.__T, { CAMP, CAMP_GANCHOS, campNaZona, zWorldState, zSyncWorld, zChanceUrsinho, zConeTrovao, zPrecoMunicao, zBoxPick, calcSpread, CAMP_ATOS, CAMP_OBJ, CAMP_CURVA, CAMP_NPC, CAMP_TRAVAS, campInicio, campCp, campSync, campMsg, campForca, campEvento,
   campFimRodada, campSaneSt, campFormOut, campForm0, campItemSolta, campObjComZint, campObjAtiva, campFontes, campDanoAlvo, campHud, campAlvoZ,
   campEstado: () => ({ on: CAMP.on, modo: CAMP.modo, et: CAMP.et, obj: Object.fromEntries(Object.entries(CAMP.obj).map(([k, O]) => [k, { st: O.st, p: O.p, h: O.h, q: O.q }])), alvos: CAMP.alvos.length, cli: CAMP.c }), saneSt, matchForm, zAbrePorta, zWorldState, OBJ_MAPA, OBJ_RODADA, campEtapaPrepara }) : setTimeout(ganchos, 50); setTimeout(ganchos, 0); } // testes
 // ===== FIM O3-D02 =====

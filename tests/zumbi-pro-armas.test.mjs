@@ -1,0 +1,57 @@
+// zumbi-pro Fase 2: balanceamento das armas do modo zumbi (números no ZBAL, docs/zumbi-pro/armas.md) e sensação de tiro.
+// Rodar: node --test --test-concurrency=1 tests/zumbi-pro-armas.test.mjs
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+process.env.ZV2_OBJ ||= '1'; process.env.ZV2_NOVO ||= '1';
+const { abrirJogo, criarSala, noJogo } = await import('./_jogo.mjs');
+
+let J;
+after(async () => { await J?.fechar(); });
+
+test('balanceamento: os números do ZBAL chegam às armas, à Caixa, à parede e ao Pack-a-Punch', { timeout: 180000 }, async () => {
+  J = await abrirJogo(); await criarSala(J.page, { mode: 'zombies', map: 'sanatorio', zdiff: 1 });
+  const r = await noJogo(J.page, T => {
+    const W = T.W, B = T.ZBAL, p = T.S.players.get('h');
+    const galil = T.ZD.wall.find(b => b.w === 'galil');
+    // pesos da Caixa: conta 4000 sorteios com o inventário vazio
+    const inv0 = { ...p.inv }; p.inv.primary = null; p.inv.secondary = null; const n = {}; for (let k = 0; k < 4000; k++) { const w = T.zBoxPick(p); n[w] = (n[w] || 0) + 1; } p.inv = inv0;
+    return {
+      ms: W.m1911_pap.splash, ms3: W.m1911_pap3.splash.dmg, python: [W.python.dmg, W.python.res], ray: W.raygun.rm,
+      galil: galil?.cost, ursinho: [0, 3, 4, 5, 6, 7, 20].map(T.zChanceUrsinho),
+      municao: [1, 2, 3].map(k => T.zPrecoMunicao(1000, k)), municaoParede: T.zPrecoMunicao(1000, false), custo: B.pap.custo,
+      corrente: ['wunderwaffe_pap', 'wunderwaffe_pap2', 'wunderwaffe_pap3'].map(id => [W[id].chain.n, W[id].chain.r]),
+      cone: ['thundergun', 'thundergun_pap', 'thundergun_pap2', 'thundergun_pap3'].map(id => T.zConeTrovao(W[id])[0]),
+      caixa: { cz75: n.cz75 | 0, galil: n.galil | 0, python: n.python | 0 },
+    };
+  });
+  assert.deepEqual(r.ms, { r: 2, dmg: 300, self: 20 }); assert.equal(r.ms3, 300 * 2.2);
+  assert.deepEqual(r.python, [260, 48]); assert.equal(r.ray, .97); assert.equal(r.galil, 2000);
+  assert.deepEqual(r.ursinho, [0, 0, .1, .15, .2, .3, .3]);
+  assert.deepEqual(r.municao, [2500, 3500, 4500]); assert.equal(r.municaoParede, 500); assert.deepEqual(r.custo, [5000, 8000, 15000]);
+  assert.deepEqual(r.corrente, [[14, 8], [18, 9], [22, 10]]); assert.deepEqual(r.cone, [14, 18, 21, 24]);
+  assert.ok(r.caixa.cz75 > 0 && r.caixa.cz75 < r.caixa.galil * .6, 'peso 3 da CZ75 contra 8 da Galil: ' + JSON.stringify(r.caixa));
+  assert.deepEqual(J.erros, []);
+});
+
+test('Faca Bowie: o host aceita o golpe de ZBAL.armas.bowie e corta acima dele', { timeout: 60000 }, async () => {
+  const r = await noJogo(J.page, T => {
+    const p = T.S.players.get('h'); p.bowie = true; T.Z.phase = 'round'; T.Z.toSpawn = 0;
+    for (const z of [...T.Z.zs.values()]) T.Z.zs.delete(z.id);
+    const id = T.Z.nextId; T.Z.toSpawn = 1; T.zSpawnOne(); T.Z.toSpawn = 0; const z = T.Z.zs.get(id); z.st = 'in'; z.hp = z.maxHp = 1e5;
+    z.body.pos.set(p.pos[0] + 1, 0, p.pos[2]); p.ultDireto = 0;
+    T.sim(.6); const h0 = z.hp; T.sendToHost({ t: 'zhit', v: id, dmg: 5000, z: 'body', w: 'knife' }); T.sim(1 / 60); const tirou = h0 - z.hp;
+    T.Z.zs.delete(id); p.bowie = false; return { tirou, bowie: T.ZBAL.armas.bowie, anom: p.anom?.by, pos: p.pos, zp: [z.body.pos.x, z.body.pos.y, z.body.pos.z], alive: p.alive, downed: p.downed, st: z.st };
+  });
+  assert.ok(r.tirou > 0 && r.tirou <= r.bowie * 1.001, JSON.stringify(r));
+  assert.deepEqual(J.erros, []);
+});
+
+test('rajada das automáticas abre a mira no zumbi (antes o recuo era só desenho)', { timeout: 60000 }, async () => {
+  const r = await noJogo(J.page, T => {
+    const G = T.G, w = T.W.mg42; G.cur = 'mg42'; G.ads = 0; G.lastShot = window.__simNow;
+    G.shots = 1; const s1 = T.calcSpread(w); G.shots = 9; const s9 = T.calcSpread(w); G.shots = 40; const s40 = T.calcSpread(w); G.shots = 0;
+    return { s1, s9, s40, A: T.ZBAL.armas.abre };
+  });
+  assert.ok(r.s9 > r.s1 * 1.5, JSON.stringify(r)); assert.ok(Math.abs(r.s40 - r.s9) < 1e-9, 'teto em max tiros');
+  assert.deepEqual(J.erros, []);
+});
