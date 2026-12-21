@@ -109,7 +109,7 @@ test('barricada: segurar F conserta 1 tábua a cada conserto s, com pontos no te
   assert.ok(r.torta, 'mensagem torta mudou algum interativo'); assert.equal(r.cliTorta, '1', 'estado inválido aceito no cliente');
 });
 
-test('barricada: quem entra no meio recebe as tábuas; Sanatório monta 3', { timeout: 240000 }, async () => {
+test('barricada: quem entra no meio recebe as tábuas', { timeout: 60000 }, async () => {
   const r = await noJogo(J.page, (T, PREP) => {
     const { L, bar, poeEst } = (new Function('return ' + PREP)())(T), i = bar[3], D = T.ZINT.barricada;
     poeEst(i, 'pronto'); const E = T.Z.zint[i]; E.st = '2'; // só no host: o cliente "novo" ainda acha que está inteira
@@ -118,10 +118,16 @@ test('barricada: quem entra no meio recebe as tábuas; Sanatório monta 3', { ti
     return { cli: T.ZC.zint[i].st, vis, restos: T.ZC.world.zint[i].restos.visible, n: L.length };
   }, PREP);
   assert.equal(r.cli, '2'); assert.equal(r.vis, 2); assert.equal(r.restos, true);
-  const J2 = await abrirJogo();
-  try {
-    await criarSala(J2.page, { mode: 'zombies', map: 'sanatorio', zdiff: 1 });
-    const s = await noJogo(J2.page, (T, PREP) => { if (T.Z.phase !== 'round') T.zStartRound(); T.sim(.2);
+  assert.deepEqual(J.erros, []);
+});
+
+// zumbi-pro F1-14: o Sanatório num teste à parte e com a página da Vila fechada antes (dois jogos montando e desenhando no mesmo
+// SwiftShader estouravam os 240 s: o tempo era abrirJogo + criarSala da segunda página com a primeira ainda renderizando)
+test('barricada: Sanatório monta 3, sem softlock', { timeout: 300000 }, async () => {
+  await J?.fechar(); J = await abrirJogo();
+  {
+    await criarSala(J.page, { mode: 'zombies', map: 'sanatorio', zdiff: 1 });
+    const s = await noJogo(J.page, (T, PREP) => { if (T.Z.phase !== 'round') T.zStartRound(); T.sim(.2);
       const { p, L, bar, poe, segura, zumbi, em, abre } = (new Function('return ' + PREP)())(T), b = bar, ok = b.every(i => T.Z.zint[i].st === 'pronto' && T.ZC.world.zint[i].im && !T.ZC.world.zint[i].col), res = [];
       for (const i of b) { const o = L[i]; segura(); abre(o); p.dwEnd = 1e12; poe(...em(o, 5)); const z = zumbi(...em(o, -5)); z.hp = z.maxHp = 1e6; let t = 0, d = 1e9; // sem softlock aqui também
         for (; t < 25 && d > 1.6; t += .25) { T.sim(.25); d = Math.hypot(z.body.pos.x - p.pos[0], z.body.pos.z - p.pos[2]); poe(...em(o, 5)); p.hp = 100; p.downed = false; }
@@ -129,7 +135,6 @@ test('barricada: quem entra no meio recebe as tábuas; Sanatório monta 3', { ti
       return { n: b.length, v: b.map(i => L[i].v), ok, res }; }, PREP);
     assert.equal(s.n, 3); assert.ok(s.ok); assert.deepEqual(s.v, ['hospital', 'hospital', 'hospital']);
     for (const x of s.res) { assert.ok(x.d <= 1.6, `Sanatório, barricada ${x.i}: o zumbi não chegou ao jogador (${x.d} m)`); assert.equal(x.st, '4'); }
-    assert.deepEqual(J2.erros, []);
-  } finally { await J2.fechar(); }
-  assert.deepEqual(J.erros, []);
+    assert.deepEqual(J.erros, []);
+  }
 });
