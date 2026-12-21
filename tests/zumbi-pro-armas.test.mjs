@@ -125,3 +125,16 @@ test('F4: partida nova e renascer não herdam a vida mostrada da anterior (barra
   assert.equal(r.renasce, 100, 'renasce com a vida cheia na barra');
   assert.deepEqual(J.erros, []);
 });
+
+test('F4: os números escritos no texto de cada dificuldade são os do jogo (golpe máximo, volta da vida, pontos iniciais)', { timeout: 180000 }, async () => {
+  if (!J) { J = await abrirJogo(); await criarSala(J.page, { mode: 'zombies', map: 'sanatorio', zdiff: 1 }); }
+  const r = await noJogo(J.page, T => {
+    const z0 = T.S.st.zdiff, L = [];
+    for (let d = 0; d < 4; d++) { T.S.st.zdiff = d; const D = T.zDf(), t = D.desc || '';
+      const golpe = t.match(/no máximo (\d+)/), volta = t.match(/volta (\d+(?:[.,]\d+)?) s/), pts = t.match(/(\d+) pontos iniciais|começa com (\d+) pontos/);
+      L.push({ d, golpe: golpe && [+golpe[1], T.ZBAL.comum.danoMax], volta: volta && [+volta[1].replace(',', '.'), D.regen], pts: pts && [+(pts[1] || pts[2]), D.pts] }); }
+    T.S.st.zdiff = z0; return L;
+  });
+  for (const x of r) for (const k of ['golpe', 'volta', 'pts']) if (x[k]) assert.equal(x[k][0], x[k][1], `dificuldade ${x.d}, ${k}`);
+  assert.ok(r.some(x => x.golpe) && r.some(x => x.pts), JSON.stringify(r));
+});

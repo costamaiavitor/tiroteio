@@ -14,7 +14,7 @@ export const ZBAL = {
     velMax: [5.6, 5.8, 6.4, 6.4], // zumbi-pro F4: o Normal dizia 6,1, mas o cão do Normal (spd .95) chega só a 5,8
   },
   // zumbi-pro F4: números que moravam soltos no index.html (mesmos valores). O teto de velocidade (tamanho.velMax) é o cão mais
-  // rápido de cada dificuldade: cao.vel[1] × min(spd da dificuldade, cao.spdMax); o teste zumbi-pro-config confere que os dois batem
+  // rápido de cada dificuldade: cao.vel[1] × min(spd da dificuldade, cao.spdMax); o teste F4 de tests/zumbi-pro-armas.test.mjs confere que os dois batem
   cao: { vel: [5.6, 6.1], spdMax: 1.05, vida: [150, 50, 1800], qtdPorJog: 6, cntMax: 1.25, qtdMax: 24, dist: [6, 13] }, // vida: base + por rodada, teto
   carniceiro: { vida: [4, 3], vel: 2.4, preparo: .95, alcance: 1.7, dist: [9, 16] }, // vida: × vida do comum da rodada × (base + por jogador)
   drops: { dura: 26, pega: 1.6, porRodada: 4, sorte: .02 }, // power-up no chão: some em s, pega a m; por rodada; chance por abate além da conta de pontos
