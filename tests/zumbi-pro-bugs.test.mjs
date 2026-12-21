@@ -58,3 +58,31 @@ test('F1-03: escopeta com o gatilho segurado desde o fim do pente recarrega até
   for (const [id, [mag, cheio]] of Object.entries(r)) assert.equal(mag, cheio, `${id}: pente cheio com o gatilho segurado`);
   assert.deepEqual(J.erros, []);
 });
+
+test('F1-04/05: reconectar mantém bebidas, Bowie e a arma do Pack-a-Punch; caído que sai volta só com os pontos; Quick Revive com o parceiro saindo', { timeout: 120000 }, async () => {
+  const r = await noJogo(J.page, T => {
+    const o = {}, rk = 'abcdef0123456789';
+    for (const z of [...T.Z.zs.values()]) T.zKill(z, null, 'body', 'nuke', false, true); T.Z.toSpawn = 0; T.Z.phase = 'round';
+    const entra = () => { const c = { open: true, out: [], send(m) { this.out.push(m); }, close() { this.open = false; }, peerConnection: null }; T.srvOnData(c, { t: 'join', v: 2, pv: 9, name: 'Volta', rk }); return [c, T.S.players.get(c.pid)]; };
+    let [c, q] = entra(); q.alive = true; q.downed = false;
+    q.perks = ['jug', 'speed']; q.maxHp = 250; q.bowie = true; q.money = 7777; q.inv.primary = null; q.inv.secondary = 'm1911';
+    T.Z.pap = { st: 'ready', user: q.id, w: 'mp40_pap', t: window.__simNow + 20, slot: 'primary' };
+    T.srvDrop(c); o.papLivre = T.Z.pap.st;
+    [c, q] = entra(); o.volta = { perks: q.perks.slice().sort(), mh: q.maxHp, bowie: q.bowie, prim: q.inv.primary, money: q.money };
+    // caído que sai: volta só com os pontos
+    q.alive = true; q.downed = true; q.inv.primary = 'galil'; q.money = 4321; T.srvDrop(c); [c, q] = entra();
+    o.caido = { prim: q.inv.primary, money: q.money, alive: q.alive };
+    // Quick Revive: o host cai com o parceiro na sala; o parceiro sai: o host levanta sozinho
+    q.alive = true; q.downed = false; const h = T.S.players.get('h'); h.dwEnd = 0; h.perks = ['qr']; h.alive = true; h.downed = false; T.Z.phase = 'round';
+    T.zHurt(h, 9999); o.qr0 = [h.downed, h.selfRev > 0];
+    T.srvDrop(c); o.qr1 = [T.S.phase, h.selfRev > 0]; T.sim(7); o.qr2 = [h.downed, T.S.phase];
+    h.dwEnd = 1e12; return o;
+  });
+  assert.equal(r.papLivre, 'idle', 'o Pack-a-Punch fica livre para os outros');
+  assert.deepEqual(r.volta, { perks: ['jug', 'speed'], mh: 250, bowie: true, prim: 'mp40_pap', money: 7777 });
+  assert.equal(r.caido.prim, 'm1911', 'caído que sai volta com a pistola inicial'); assert.equal(r.caido.money, 4321);
+  assert.deepEqual(r.qr0, [true, false], 'com o parceiro na sala, o Quick Revive não levanta sozinho');
+  assert.notEqual(r.qr1[0], 'over', 'a partida não acaba quando o parceiro sai'); assert.equal(r.qr1[1], true);
+  assert.equal(r.qr2[0], false, 'levantou sozinho');
+  assert.deepEqual(J.erros, []);
+});

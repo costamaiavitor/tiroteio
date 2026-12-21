@@ -26397,10 +26397,12 @@ function srvOnData(conn, d) {
       if (S.st.mode === 'dm' && dmv() === 2) np.inv = ggInv(np); // Corrida de armas: volta na arma do nível em que estava
       if (isR() && L0.inv) np.inv = L0.inv; // Rodadas: as armas que tinha comprado continuam com ele (quem cai não larga nada no mapa, só a bomba)
     }
-    if (S.st.mode === 'zombies' && Z.on && S.phase !== 'over') { // entra já jogando, com os pontos da dificuldade; quem caiu e voltou (até 5 min, mesmo nome e mesmo token) recupera pontos e armas,
+    if (S.st.mode === 'zombies' && Z.on && S.phase !== 'over') { // entra já jogando, com os pontos da dificuldade; quem caiu e voltou (até 5 min, mesmo nome e mesmo token) recupera pontos, armas, bebidas e a Bowie,
       // e quem estava caído/morto na rodada só volta na próxima (sair e entrar não ressuscita mais)
       zResetPlayer(np); const L = S.left?.get(chaveLeft); if (L) S.left.delete(chaveLeft);
-      if (L && now - L.at < 300) { Object.assign(np, { money: L.money, kills: L.kills, hs: L.hs, downs: L.downs, revives: L.revives }); np.inv = L.inv; } else np.money = zDf().pts;
+      if (L && now - L.at < 300) { Object.assign(np, { money: L.money, kills: L.kills, hs: L.hs, downs: L.downs, revives: L.revives });
+        if (!L.dead) { np.inv = L.inv; for (const k of L.perks || []) if (ZPERKS[k] && !np.perks.includes(k)) zPerkGot(np, k); np.bowie = !!L.bowie; if (L.lethal === 'semtex') np.lethal = 'semtex'; np.clayHad = !!L.clayHad; } // zumbi-pro F1-04: quem saiu caído ou morto volta como quem sangrou (só os pontos; antes as armas voltavam e o zResetPlayer da rodada seguinte as tirava)
+      } else np.money = zDf().pts;
       if (!(L && L.dead && Z.phase === 'round' && now - L.at < 300)) srvSpawn(np, zSpawnPoint(S.players.size - 1), true, Math.PI);
     }
     S.zKey = null; srvState(); // quem entrou recebe o mundo dos zumbis já
@@ -26416,7 +26418,10 @@ function srvDrop(conn, voltando) { // voltando: a mesma pessoa já entrou de nov
   const lp = S.players.get(id), name = lp.name;
   if (isTDM() && lp.kills > 0 && S.tdmLeft) S.tdmLeft[lp.team] = (S.tdmLeft[lp.team] || 0) + lp.kills; // QA: abates de quem sai continuam no placar do time
   if (S.st.mode === 'zombies' && Z.on && S.phase !== 'over') { // para quem voltar (chave = nome + token de reentrada)
-    const L = (S.left ||= new Map()); L.set(lp.chaveLeft || name, { money: lp.money, inv: { ...lp.inv, third: null }, kills: lp.kills, hs: lp.hs, downs: lp.downs, revives: lp.revives, dead: !lp.alive || lp.downed, at: now });
+    const dead = !lp.alive || lp.downed, inv = { ...lp.inv, third: null };
+    if (!dead && Z.pap.user === id && Z.pap.st !== 'idle' && Z.pap.slot && Z.pap.slot !== 'third') { inv[Z.pap.slot] = Z.pap.w; Z.pap = { st: 'idle', user: null, w: null, t: 0, slot: null }; broadcast({ t: 'zpap', st: 'idle' }); } // zumbi-pro F1-04: a arma que estava no Pack-a-Punch vai junto (antes sumia)
+    const L = (S.left ||= new Map()); L.set(lp.chaveLeft || name, { money: lp.money, inv, kills: lp.kills, hs: lp.hs, downs: lp.downs, revives: lp.revives, dead, at: now,
+      perks: dead ? [] : lp.perks.slice(), bowie: !dead && lp.bowie, lethal: lp.lethal, clayHad: lp.clayHad }); // zumbi-pro F1-04: bebidas, faca Bowie e letal voltam com quem reconecta
     for (const [k, v] of L) if (now - v.at > 300) L.delete(k); // quem não voltou em 5 min não volta mais
     while (L.size > 32) L.delete(L.keys().next().value); // teto: entrar e sair com nomes diferentes não enche a memória
   } else if (!S.lobby && S.phase !== 'over' && S.st.mode !== 'zombies') { // Mata-mata e Rodadas: quem cair e voltar (reconexão automática do cliente) continua com abates, mortes, time e dinheiro
@@ -26427,6 +26432,7 @@ function srvDrop(conn, voltando) { // voltando: a mesma pessoa já entrou de nov
   S.players.delete(id); NET.conns.delete(id);
   try { conn.close(); } catch (e) { } // derrubado por erro: fecha de verdade, senão o cliente fica 12 s num jogo que não anda
   broadcast({ t: 'bye', id }); if (!voltando) broadcast({ t: 'info', txt: name + ' saiu' });
+  if (S.st.mode === 'zombies' && Z.on && Z.phase !== 'over' && S.players.size === 1) { const q = [...S.players.values()][0]; if (q.downed && q.qrQueda && !q.selfRev) { q.selfRev = now + 6; sendTo(q.id, { t: 'info', txt: 'Quick Revive: você vai levantar sozinho' }); } } // zumbi-pro F1-05: caído com Quick Revive e o parceiro sai: agora está sozinho (antes a partida acabava na hora)
   if (S.st.mode === 'zombies' && Z.on) zCheckOver();
   if (S.lobby) lobbySync();
 }
@@ -29525,7 +29531,7 @@ function zWidow(p) { // Widow's Wine: golpe recebido solta a teia (prende quem e
   broadcast({ t: 'zfx', k: 'web', id: p.id, n: p.widow });
 }
 function zDown(p) {
-  const qr = p.perks.includes('qr');
+  const qr = p.perks.includes('qr'); p.qrQueda = qr; // zumbi-pro F1-05: lembra o Quick Revive (se o parceiro sair, levanta sozinho)
   p.downed = true; p.hp = 0; p.downs++; p.perks = []; p.maxHp = 100; p.revBy = null; p.revProg = 0; p.selfRev = 0; p.bleedAt = now + zDf().bleed; p.dmEnd = 0; p.widow = 0; p.dwEnd = 0; p.zbEnd = 0;
   if (p.inv.third) { p.inv.third = null; zSendInv(p); } // sem Mule Kick a terceira arma se perde
   if (S.players.size === 1 && qr) p.selfRev = now + 6; // Quick Revive sozinho te levanta
