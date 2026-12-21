@@ -34451,6 +34451,9 @@ function campVilaTick() {
   if (o4?.st === 'ativo' && !o4.falou) { // "eu seguro a porta": a fala sai enquanto o alçapão abre (espera o intervalo de falas do personagem)
     const i = o4.zi?.[0], E = i >= 0 ? Z.zint[i] : null, id = CAMP_NPC.cabo.falas.chegou;
     if (E?.st === 'abrindo' && now >= (CAMP.falaT[id.split('-')[0]] || 0)) { o4.falou = true; campFala(id); } }
+  // zumbi-pro F1-09: como no Sanatório (campSanTick), a etapa que acaba no intervalo (o alçapão do II.4 dá para abrir fora da rodada) já libera
+  // a seguinte; antes o painel dizia "aguente até o fim da rodada" durante o intervalo e a rodada inteira seguinte
+  const et = CAMP_ATOS[CAMP.et]?.id; if (et === 'II' && (Z.phase === 'break' || Z.phase === 'pre') && campEtapaFeita()) campProxObjetivos();
 }
 CAMP_GANCHOS.tick.push(campVilaTick);
 // ---------- cliente: o Cabo Nogueira (visual procedural) ----------
