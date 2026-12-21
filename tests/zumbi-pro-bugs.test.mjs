@@ -86,3 +86,14 @@ test('F1-04/05: reconectar mantém bebidas, Bowie e a arma do Pack-a-Punch; caí
   assert.equal(r.qr2[0], false, 'levantou sozinho');
   assert.deepEqual(J.erros, []);
 });
+
+test('F1-06: Max Ammo no cliente enche a Semtex de quem usa Semtex (antes punha 4 HE até chegar o inventário do host)', { timeout: 60000 }, async () => {
+  const r = await noJogo(J.page, T => {
+    const G = T.G, o = {};
+    G.inv.he = 0; G.inv.semtex = 1; T.onMsg({ t: 'zpwr', k: 'max', by: 'h' }); o.semtex = [G.inv.he | 0, G.inv.semtex];
+    G.inv.semtex = 0; G.inv.he = 1; T.onMsg({ t: 'zpwr', k: 'max', by: 'h' }); o.he = [G.inv.he, G.inv.semtex | 0];
+    return o;
+  });
+  assert.deepEqual(r, { semtex: [0, 4], he: [4, 0] });
+  assert.deepEqual(J.erros, []);
+});

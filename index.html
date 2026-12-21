@@ -29010,7 +29010,7 @@ function zPowerFx(k, by) {
   if (k === 'max') {
     for (const w of [G.inv.primary, G.inv.secondary, G.inv.third]) if (w && W[w]) { const a = G.ammo[w] || (G.ammo[w] = { mag: wMag(w), res: 0 }); a.res = W[w].res; }
     if (G.ammo.m1911_ls) G.ammo.m1911_ls.res = 24;
-    if (me.alive) G.inv.he = 4;
+    if (me.alive) { if (G.inv.semtex > 0) G.inv.semtex = 4; else G.inv.he = 4; } // zumbi-pro F1-06: quem usa Semtex recebe Semtex (o host faz igual; antes o cliente punha 4 HE até o inventário chegar)
   }
   if (k === 'nuke') { const f = $('#zflash'); f.style.transition = 'none'; f.style.opacity = .9; requestAnimationFrame(() => { f.style.transition = 'opacity 1.5s'; f.style.opacity = 0; }); play('boom'); }
 }
