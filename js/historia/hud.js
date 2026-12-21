@@ -5,6 +5,7 @@ import { tempoLegenda } from './texto.js';
 import { retrato } from './retratos.js';
 
 const CSS = `
+#hud.hist:not(.histR) :is(#top,#feed,#money,#zround,#zpts,#zteam,#zinfo,#zobj,#zrem,#zstreak,#zperks,#zpw,#msum,#drep){display:none!important}#hud.hist #room{display:none!important}#hud.histV :is(#slots,#ammo,#xhair){display:none!important}
 #hs{position:fixed;inset:0;z-index:30;pointer-events:none;font-family:var(--ds-f-ui);color:var(--ds-tx);text-shadow:var(--ds-sh-txt);--k:1;--hsc:var(--ds-acc)}
 #hs *{box-sizing:border-box}#hs .hsh{display:none!important}
 #hs.z{--hsc:var(--ds-z-hi)}#hs.lilas{--hsc:#c9a7ff}

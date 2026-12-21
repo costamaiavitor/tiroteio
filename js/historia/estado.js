@@ -10,7 +10,7 @@ const NASCE_CASO = { segredoBia: 1, ferrugem: 3, dentinhoHesita: 3, caes: 4, pip
 export function histNovo() {
   return { v: 1, criado: false, nome: 'Dan', sexo: 'm', av: '', cores: null, dificuldade: 1, parte: 1, vencidas: 0, checkpoint: null, cpAto: null, mortesCp: 0, escolha: '', aldeoes: 0, maoAbenhata: null,
     corujaViva: false, marretaLivre: false, vespaLivre: false, casos: {}, resolvidos: [], cartoes: '', fitas: [], pistas: [], falas: [], vistas: [], medalhas: {}, pago: {}, deducao: [],
-    tentativas: 0, nivelTeste: 2, pisoTeste: false, bonusTeste: '', desempenho: .5, trajes: [], ngPlus: 0, tempo: {}, visto: 0, conforto: confortoPadrao() };
+    tentativas: 0, kdTeste: 0, testeAberto: false, nivelTeste: 2, pisoTeste: false, bonusTeste: '', desempenho: .5, trajes: [], ngPlus: 0, tempo: {}, visto: 0, conforto: confortoPadrao() };
 }
 export const confortoPadrao = () => ({ texto: 'letra', legenda: 1, reduzir: false, tremor: 1, flashes: false, semPressa: false, alternar: false, daltonico: false, sons: true, aberturas: 'completas', avisoFoto: false });
 
@@ -45,7 +45,7 @@ export function histLimpa(d) {
   for (const [k, v] of Object.entries(obj(d.medalhas)).slice(0, 40)) if (ID.test(k)) h.medalhas[k] = int(v, 0, 3, 0);
   for (const [k, v] of Object.entries(obj(d.pago)).slice(0, 80)) if (ID.test(k) && v) h.pago[k] = 1;
   for (const [k, v] of Object.entries(obj(d.tempo)).slice(0, 400)) if (ID.test(k)) h.tempo[k] = num(v, 0, 1e6, 0);
-  h.tentativas = int(d.tentativas, 0, 999, 0); h.nivelTeste = int(d.nivelTeste, -2, 2, 2); h.bonusTeste = ['ouro', 'max', 'normal'].includes(d.bonusTeste) ? d.bonusTeste : '';
+  h.kdTeste = int(d.kdTeste, -99, 99, 0); h.testeAberto = d.testeAberto === true; h.tentativas = int(d.tentativas, 0, 999, 0); h.nivelTeste = int(d.nivelTeste, -2, 2, 2); h.bonusTeste = ['ouro', 'max', 'normal'].includes(d.bonusTeste) ? d.bonusTeste : '';
   h.pisoTeste = d.pisoTeste === true; h.desempenho = num(d.desempenho, 0, 1, .5); h.ngPlus = int(d.ngPlus, 0, 9, 0); h.visto = num(d.visto, 0, 1e14, 0);
   const f = obj(d.conforto), p = h.conforto;
   for (const k of ['reduzir', 'flashes', 'semPressa', 'alternar', 'daltonico', 'avisoFoto']) p[k] = f[k] === true;

@@ -9,7 +9,8 @@ import { derivaMapa } from './mapa.js';
 import { criaAtores } from './atores.js';
 import { criaHud } from './hud.js';
 import { corDe } from './retratos.js';
-import { contexto } from './contexto.js';
+import { contexto, luz } from './contexto.js';
+import { criaAbertura } from './aberturas.js';
 import { criaMenu } from './menu.js';
 import { criaPartida } from './partida.js';
 
@@ -19,7 +20,7 @@ export function cria(base) {
   const paradas = new Set(), travas = new Set(); let pend = null, tFala = 0;
   const M = {
     api, HIST, hist: histNovo(), n: 0, parte: null, tab: {}, etapa: null, mapaDef: null, mapaId: '', vars: {}, itens: new Set(), prazo: null, mortes: 0, treino: false, real: 0, dt: 0, dtReal: 0,
-    escondido: false, escuro: false, invencivel: false, semArma: false, cam: null, dlg: null, esc: null, morto: null, usaveis: new Set(), uso: null, visto: null, robo: null, faixas: false, ultTiro: -9, registro: [], erros: 0, regra: {},
+    escondido: false, escuro: false, invencivel: false, semArma: false, cam: null, dlg: null, esc: null, morto: null, usaveis: new Set(), alvos: new Map(), painel: null, uso: null, visto: null, robo: null, faixas: false, ultTiro: -9, registro: [], erros: 0, regra: {},
     // ---------- perfil ----------
     carrega() { M.hist = histLimpa(base.load(chave(), null) || base.PROF.data?.hist); return M.hist; },
     grava() { M.hist.visto = Date.now(); base.save(chave(), M.hist); if (base.PROF.data) base.PROF.data.hist = M.hist; },
@@ -35,7 +36,7 @@ export function cria(base) {
         const { p, t } = await M.carregaParte(n); await new Promise(r => requestAnimationFrame(() => r()));
         M.n = n; M.parte = p; M.tab = t; M.treino = !!op.treino; M.mortes = op.cp ? M.hist.mortesCp | 0 : 0; M.vars = {}; M.itens = new Set(); M.prazo = null; M.cp = M.cpAto = null; M.fimParte = false; if (op.cp) { M.cp = M.hist.checkpoint; M.cpAto = M.hist.cpAto; }
         const cp = op.cp ? M.hist.checkpoint : null, id = cp && p.etapas.some(e => e.id === cp.etapa) ? cp.etapa : op.etapa || p.etapas[0].id;
-        M.menu.fecha(); M.hud ||= criaHud({ kN: base.kN, toca, conf: () => M.hist.conforto }); M.hud.conforto(); M.vaiPara(id, cp && cp.etapa === id ? cp : null); M.troca();
+        M.menu.fecha(); M.hud ||= criaHud({ kN: base.kN, toca, conf: () => M.hist.conforto }); M.hud.conforto(); M.vaiPara(id, cp && cp.etapa === id ? cp : null); M.troca(); if (cp) M.aberturaCurta(n);
       } catch (e) { console.warn('história', e); base.warmMsg(); base.toast('Não consegui abrir esta parte da história', 4); throw e; } finally { M.indo = false; }
     },
     monta(def, id) { // sem await daqui até o fim: buildMap e srvStartMatch na mesma tarefa
@@ -89,14 +90,14 @@ export function cria(base) {
     caiuDoMapa() { me.suicided = false; if (M.regime === 'rodadas') return false; M.morre(); return true; },
     morre(motivo) { if (M.morto || M.imune({ id: 'h' })) return; const p = S.players.get('h'); if (p) { p.alive = false; p.hp = 0; p.downed = false; p.respawnAt = Infinity; } me.alive = false; C.deadAt = base.now; C.killer = null; M.mortes++; if (!M.treino) { M.hist.mortesCp = M.mortes; M.grava(); } M.hud.dialogo(null); M.morto = { t: 0, ato: M.mortes >= HIST.checkpoint.mortesAto, sel: 0, motivo }; telaMorte(); toca('hsRasga'); },
     // ---------- respostas aos ganchos do index.html ----------
-    mapa: (id, M0) => derivaMapa(api, M.mapaDef, M0), cands: () => M.atores ? M.atores.cands() : [],
+    mapa: (id, M0) => derivaMapa(api, M.mapaDef, M0), cands: () => { const L = M.atores ? M.atores.cands() : []; for (const [id, a] of M.alvos) if (a.vivo) L.push({ id, pos: a.g.position, boxes: a.caixas() }); return L; },
     pelota(res, w) { M.ultTiro = base.now; if (w.splash) M.explosao(res.p, 'splash', 'h', w.splash.r, w.dmg); },
-    tiro(dmgBy, w) { M.ultTiro = base.now; M.regra.tiro?.(w); let n = 0, hs = false; for (const [id, h] of [...dmgBy]) if (typeof id === 'string' && id.startsWith('hs:')) { dmgBy.delete(id); const a = M.atores.porId.get(id); if (!a) continue; const r = M.atores.fere(a, h.dmg * (M.regra.dano ?? 1), h.zone); if (r) { n++; hs ||= h.zone === 'head'; } } if (n) { base.showHitmarker(hs); base.play(hs ? 'hs' : 'hit'); if (C.ms) { C.ms.h++; } } },
-    faca(res, forte) { if (typeof res.id !== 'string' || !res.id.startsWith('hs:')) return false; const a = M.atores.porId.get(res.id); if (a) { const r = M.atores.fere(a, forte ? 95 : 55, res.zone === 'head' ? 'head' : 'body'); if (r) { base.showHitmarker(false); base.play('hit'); } M.regra.faca?.(a, r); } return true; },
-    explosao(p, w, dono, r = 6, dmg = 130) { M.regra.explosao?.(p, w); if (!M.atores) return; for (const a of M.atores.vivos()) { const d = Math.hypot(a.pos.x - p.x, a.pos.y + .9 - p.y, a.pos.z - p.z); if (d < r && a.tipo !== 'gato' && base.losClear(new V3(p.x, p.y + .25, p.z), new V3(a.pos.x, a.pos.y + 1, a.pos.z))) M.atores.fere(a, dmg * (1 - d / r * .75), 'body'); } },
+    tiro(dmgBy, w) { M.ultTiro = base.now; M.regra.tiro?.(w); let n = 0, hs = false; for (const [id, h] of [...dmgBy]) if (typeof id === 'string' && id.startsWith('hs:')) { dmgBy.delete(id); const v = M.alvos.get(id); if (v) { if (v.fere(h.dmg, h.zone)) { n++; hs ||= h.zone === 'head'; } continue; } const a = M.atores.porId.get(id); if (!a) continue; const r = M.atores.fere(a, h.dmg * (M.regra.dano ?? 1), h.zone); if (r) { n++; hs ||= h.zone === 'head'; } } if (n) { base.showHitmarker(hs); base.play(hs ? 'hs' : 'hit'); if (C.ms) { C.ms.h++; } } },
+    faca(res, forte) { if (typeof res.id !== 'string' || !res.id.startsWith('hs:')) return false; const v = M.alvos.get(res.id); if (v) { if (v.fere(forte ? 95 : 55, 'faca')) { base.showHitmarker(false); base.play('hit'); } return true; } const a = M.atores.porId.get(res.id); if (a) { const r = M.atores.fere(a, forte ? 95 : 55, res.zone === 'head' ? 'head' : 'body'); if (r) { base.showHitmarker(false); base.play('hit'); } M.regra.faca?.(a, r); } return true; },
+    explosao(p, w, dono, r = 6, dmg = 130) { M.regra.explosao?.(p, w); for (const v of M.alvos.values()) if (v.vivo && v.g.position.distanceTo(p) < r * .8) v.fere(dmg, 'explosao'); if (!M.atores) return; for (const a of M.atores.vivos()) { const d = Math.hypot(a.pos.x - p.x, a.pos.y + .9 - p.y, a.pos.z - p.z); if (d < r && a.tipo !== 'gato' && base.losClear(new V3(p.x, p.y + .25, p.z), new V3(a.pos.x, a.pos.y + 1, a.pos.z))) M.atores.fere(a, dmg * (1 - d / r * .75), 'body'); } },
     cega(p) { for (const a of M.atores?.vivos() || []) if (p?.distanceTo && a.pos.distanceTo(p) < 12) a.pronto = Math.max(a.pronto || 0, 2.2); }, fogo(f, dt) { const p = f.p || f.pos; if (!p) return; for (const a of M.atores?.vivos() || []) if (Math.hypot(a.pos.x - p.x, a.pos.z - p.z) < (f.r || 2.6) && (a.queima = (a.queima || 0) - dt) <= 0) { a.queima = .25; M.atores.fere(a, 10, 'body'); } },
     cone(o, f, L, cosA) { let n = 0; for (const a of M.atores?.vivos() || []) { const d = a.pos.clone().setY(a.pos.y + 1).sub(o), l = d.length(); if (l < L && d.multiplyScalar(1 / l).dot(f) > cosA && M.atores.fere(a, 999, 'body')) n++; } return n; }, gelo(o, f) { return M.cone(o, f, 9, .8) > 0; }, perto: (c, r) => (M.atores?.vivos() || []).some(a => base_inimigo(a) && Math.hypot(a.pos.x - c.x, a.pos.z - c.z) < r),
-    trava: () => HS.parado || travas.size > 0 || !!M.morto || !!M.cam, semTiro: () => HS.parado || travas.has('tiro') || M.semArma || !!M.cam || (travas.size > 0 && !travas.has('senta')), semOlhar: () => HS.parado || !!M.cam || travas.has('olhar'),
+    trava: () => HS.parado || travas.size > 0 || !!M.morto || !!M.cam, semTiro: () => HS.parado || M.maosVazias || travas.has('tiro') || M.semArma || !!M.cam || (travas.size > 0 && !travas.has('senta')), semOlhar: () => HS.parado || !!M.cam || travas.has('olhar'),
     imune: v => v.id === 'h' && (HS.parado || !!M.morto || !!M.cam || M.invencivel || !M.pronto && M.regime === 'explora'),
     dano(v, d, de) { if (v.id !== 'h' || M.regime === 'rodadas') return d; d *= HIST.dific[M.hist.dificuldade].dano; return de === 'z' ? Math.min(40, d) : d; },
     morreu(v) { if (v.id !== 'h' || M.regime === 'rodadas') return false; if (!M.morto) M.morre(); return true; },
@@ -106,6 +107,7 @@ export function cria(base) {
     acao(a, code) { // ações do jogo; true = a história ficou com ela
       if (M.morto) { if (a === 'fire' || a === 'use' || a === 'jump') teclaMorte('Enter'); return true; } if (M.dlg || M.esc || M.nota || M.digita) { if (a === 'fire' || a === 'use') { if (M.dlg) M.dlg.avanca(); else if (M.nota) M.nota.fecha(); } return true; } if (HS.parado || M.cam) return true;
       if (a === 'use') { if (M.uso && !M.uso.segura) { const u = M.uso; u.fn(); return true; } if (M.uso) return true; if (M.regime === 'rodadas') { base.sendToHost({ t: 'pick' }); return true; } return false; }
+      if (a === 'mark' && M.regra.marca) { M.regra.marca(); return true; }
       return a === 'pick' || a === 'team' || a === 'chat' || a === 'teamchat' || (a === 'drop' && M.regime !== 'rodadas');
     },
     tecla(e) { // teclado cru, antes do jogo; true = consumida
@@ -115,15 +117,16 @@ export function cria(base) {
     },
     pausa() { document.querySelectorAll('#pause [data-pz="match"], #pause [data-pz="room"]').forEach(b => b.classList.add('hidden')); for (const id of ['pHostBox', 'pGuestBox', 'pMusic', 'voteRow', 'btnTeam', 'pRoom']) { const x = document.getElementById(id); if (x) x.style.display = 'none'; } const s = document.getElementById('pzSub'); if (s) s.textContent = `História · Parte ${EXTENSO[M.n]} · jogo parado`; M.menu.pausa(); },
     dicas(L) { const k = base.kN; L.splice(0, L.length, [['fwd', 'left', 'back', 'right'].map(k).join(' '), 'andar'], [k('sprint'), 'correr'], [k('jump'), 'pular'], [k('crouch'), 'agachar'], [k('use'), 'usar'], [k('flashlight'), 'lanterna'], [k('caderneta'), 'caderneta'], ['Esc', 'pausa']); },
-    sair() { M.grava(); try { sessionStorage.setItem('tiroteio.hist', '1'); } catch (e) { } },
+    sair() { if (M.hist.testeAberto && M.regime === 'rodadas') M.partida.abandona(); M.grava(); try { sessionStorage.setItem('tiroteio.hist', '1'); } catch (e) { } },
     tick(dt) { if (!M.etapa) return M.anda(0); M.dt = dt; M.real += dt; M.dtReal = dt; try { if (!M.morto) { M.atores.tick(dt); regenera(dt); } escolheUso(dt); M.partida.tick(dt); passo(dt); } catch (e) { M.cai(e); } },
     quadroParado(dt) { M.dt = 0; M.dtReal = dt; M.real += dt; try { passo(0); M.camera(0); M.hud?.tick(dt); M.menu.tick?.(dt); base.updateListener(); } catch (e) { M.cai(e); } },
-    camera() { const c = M.cam; if (base.vmScene.visible !== !c) base.vmScene.visible = !c; if (!c) return; base.camera.position.set(c.p[0], c.p[1], c.p[2]); base.camera.lookAt(c.a[0], c.a[1], c.a[2]); if (c.fov && base.camera.fov !== c.fov) { base.camera.fov = c.fov; base.camera.updateProjectionMatrix(); } },
-    hudQuadro(dt) { M.atores?.quadro(dt); M.hud.tick(dt); const v = Math.max(0, ...(M.atores?.L || []).filter(a => a.vivo && (a.modo === 'ronda' || a.modo === 'vigia')).map(a => a.ve)); M.hud.mira(v, v >= 1, v > .35 ? '?' : ''); M.quadroHud?.(dt); },
+    get maosVazias() { const v = S.players.get('h')?.inv; return M.regime === 'explora' && !M.comFaca && !!v && !v.primary && !v.secondary && !v.third && !GRAN.some(k => v[k] > 0); }, // cena de paz: sem faca na mão
+    camera() { const c = M.cam, some = !!c || M.maosVazias; if (base.vmScene.visible !== !some) base.vmScene.visible = !some; if (!c) return; base.camera.position.set(c.p[0], c.p[1], c.p[2]); base.camera.lookAt(c.a[0], c.a[1], c.a[2]); if (c.fov && base.camera.fov !== c.fov) { base.camera.fov = c.fov; base.camera.updateProjectionMatrix(); } },
+    hudQuadro(dt) { document.getElementById('hud').classList.toggle('histV', M.maosVazias); M.atores?.quadro(dt); M.hud.tick(dt); const v = Math.max(0, ...(M.atores?.L || []).filter(a => a.vivo && (a.modo === 'ronda' || a.modo === 'vigia')).map(a => a.ve)); M.hud.mira(v, v >= 1, v > .35 ? '?' : ''); M.quadroHud?.(dt); },
   };
   const GRAN = ['he', 'flash', 'smoke', 'molotov', 'inc', 'decoy', 'semtex', 'monkey', 'clay'];
   const base_inimigo = a => ['gangue', 'zumbi', 'la'].includes(a.faccao);
-  M.ag = agenda(); M.partida = criaPartida(M); M.menu = criaMenu(M);
+  M.ag = agenda(); M.partida = criaPartida(M); M.menu = criaMenu(M); M.abertura = criaAbertura(M);
   function passo(dt) { if (M.morto) { M.morto.t += M.dtReal; if (M.morto.t > HIST.morte.dura && !M.morto.ato) M.volta(); if (pend) M.anda(0); return; } M.anda(dt); }
   function toca(n, quem) { if (n === 'hsLetra') { if (M.real - tFala < .05) return; tFala = M.real; let h = 0; for (const c of quem || '') h = (h * 31 + c.charCodeAt(0)) >>> 0; api.tomVoz = 260 + h % 340; } base.play(n); } M.toca = toca;
   base.SND.hsRasga = o => { for (let i = 0; i < 4; i++) base.nz(o, .1, 2600, 1200, .22, 'bandpass', 1.4, i * .06); };
@@ -134,7 +137,7 @@ export function cria(base) {
     if (M.regime === 'explora') { const slot = { primary: null, secondary: null }; for (const a of cp.armas) if (W[a.id]) slot[W[a.id].slot === 'secondary' && !slot.secondary ? 'secondary' : !slot.primary ? 'primary' : 'third'] = a.id; p.inv = { ...slot, he: 0, smoke: 0, ...cp.granadas }; G.ammo = {}; for (const a of cp.armas) if (W[a.id]) G.ammo[a.id] = { mag: Math.min(a.mag, base.wMag(a.id)), res: a.res }; p.armor = cp.colete; p.helmet = cp.capacete; p.money = cp.pontos; p.hp = cp.vida; me.hp = cp.vida; base.srvInvSync(p); const w = cp.cur && (cp.cur === 'knife' || cp.armas.some(a => a.id === cp.cur)) ? cp.cur : 'knife'; base.equip(w, true); }
     M.prazoCp = cp.prazo; M.cp = M.cp || cp; base.srvState();
   }
-  function limpaEtapa() { M.principal?.cancela(); M.principal = null; M.ag.limpa(); M.atores?.limpa(); M.usaveis.clear(); M.uso = null; M.prazo = null; M.prazoCp = null; M.cam = null; M.dlg = M.esc = M.nota = M.digita = null; M.morto = null; M.visto = null; M.escondido = M.invencivel = M.semArma = false; M.regra = {}; M.pontoZ = null; M.quadroHud = null; M.aoTiro = null; paradas.clear(); travas.clear(); HS.parado = false; M.hud?.limpa(); for (const f of M.saida || []) f(); M.saida = []; base.vmScene.visible = true; }
+  function limpaEtapa() { M.principal?.cancela(); M.principal = null; M.ag.limpa(); M.atores?.limpa(); M.usaveis.clear(); M.alvos.clear(); M.painel = null; if (M.luz0) luz(M, 1); M.escuro = !!M.mapaDef?.escuro; M.uso = null; M.prazo = null; M.prazoCp = null; M.cam = null; M.dlg = M.esc = M.nota = M.digita = null; M.morto = null; M.visto = null; M.escondido = M.invencivel = M.semArma = M.comFaca = false; M.regra = {}; M.pontoZ = null; M.quadroHud = null; M.aoTiro = null; paradas.clear(); travas.clear(); HS.parado = false; M.hud?.limpa(); for (const f of M.saida || []) f(); M.saida = []; base.vmScene.visible = true; }
   function fere(p, d, pos) { d = Math.max(1, Math.round(d)); p.hp = Math.max(0, p.hp - d); p.lastHurt = base.now; M.feridoT = base.now; base.broadcast({ t: 'dmg', v: 'h', a: null, hp: Math.round(p.hp), ar: p.armor, d, ap: pos ? [pos.x, pos.z] : null }); if (p.hp <= 0) M.morreu(p); }
   function regenera(dt) { const p = S.players.get('h'); if (M.regime !== 'explora' || base.ZC.on || !p?.alive || p.hp >= 100 || base.now - (M.feridoT ?? -9) < HIST.vidaVolta.espera) return; p.hp = Math.min(100, p.hp + HIST.vidaVolta.porS * dt); me.hp = Math.round(p.hp); }
   function telaMorte() { const m = M.morto, b = [M.tx('ui.morte.volta'), ...(m.ato ? [M.tx('ui.morte.ato')] : [])]; M.hud.meio('morte', `<div class="fl"></div><div class="fl"></div><h1>${M.tx('ui.morte')}</h1>${m.motivo ? `<p>${M.tx(m.motivo)}</p>` : ''}${m.ato ? b.map((t, i) => `<p><span class="hsk">${i + 1}</span>${i === m.sel ? '<u>' + t + '</u>' : t}</p>`).join('') : ''}`, '#fff3d8'); }
