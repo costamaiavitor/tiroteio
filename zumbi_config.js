@@ -11,8 +11,14 @@ export const ZBAL = {
     pisoGolpe: 15, // nem o menor zumbi no Fácil fica inofensivo
     // teto de velocidade (m/s) por dificuldade (Fácil, Normal, Difícil, Pesadelo) = o cão mais rápido de cada uma: o Veloz chegava a 8 m/s no
     // Pesadelo, mais que os cães e que o jogador correndo (7,4). Quem passa do teto fica entre 96% e 100% dele (não andam todos iguais).
-    velMax: [5.6, 6.1, 6.4, 6.4],
+    velMax: [5.6, 5.8, 6.4, 6.4], // zumbi-pro F4: o Normal dizia 6,1, mas o cão do Normal (spd .95) chega só a 5,8
   },
+  // zumbi-pro F4: números que moravam soltos no index.html (mesmos valores). O teto de velocidade (tamanho.velMax) é o cão mais
+  // rápido de cada dificuldade: cao.vel[1] × min(spd da dificuldade, cao.spdMax); o teste zumbi-pro-config confere que os dois batem
+  cao: { vel: [5.6, 6.1], spdMax: 1.05, vida: [150, 50, 1800], qtdPorJog: 6, cntMax: 1.25, qtdMax: 24, dist: [6, 13] }, // vida: base + por rodada, teto
+  carniceiro: { vida: [4, 3], vel: 2.4, preparo: .95, alcance: 1.7, dist: [9, 16] }, // vida: × vida do comum da rodada × (base + por jogador)
+  drops: { dura: 26, pega: 1.6, porRodada: 4, sorte: .02 }, // power-up no chão: some em s, pega a m; por rodada; chance por abate além da conta de pontos
+  toxico: { dano: .15, dura: 7 }, // nuvem do Tóxico: fração do golpe da dificuldade a cada .5 s; dura s
   // passo do zumbi comum por marcha (0 anda, 1 trota, 2 corre), m/s, antes do tamanho e da dificuldade
   marcha: [[1.3, 1.8], [3.6, 4.3], [5, 5.5]],
   // Etapa 4: zumbis nas janelas

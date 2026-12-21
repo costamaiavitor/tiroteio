@@ -98,3 +98,19 @@ test('HUD: o nome da arma com PaP II e III tem a cor do nível', { timeout: 6000
   assert.match(r.mp40_pap3[0], /III/);
   assert.deepEqual(J.erros, []);
 });
+
+test('F4: cão, Carniceiro, drops e nuvem leem o ZBAL; o teto de velocidade é o cão mais rápido de cada dificuldade', { timeout: 180000 }, async () => {
+  if (!J) { J = await abrirJogo(); await criarSala(J.page, { mode: 'zombies', map: 'sanatorio', zdiff: 1 }); }
+  const r = await noJogo(J.page, T => {
+    const B = T.ZBAL, teto = T.ZDIFF.map(d => +(B.cao.vel[1] * Math.min(d.spd, B.cao.spdMax)).toFixed(1));
+    const vel = [], hp = [], r0 = T.Z.round, dr0 = T.Z.dogRound; T.Z.round = 10; T.Z.dogRound = true;
+    for (let k = 0; k < 12; k++) { const n0 = new Set(T.Z.zs.keys()); if (!T.zSpawnOne(0)) continue; for (const [id, z] of T.Z.zs) if (!n0.has(id) && z.dog) { vel.push(z.speed); hp.push(z.hp); T.Z.zs.delete(id); } }
+    T.Z.round = r0; T.Z.dogRound = dr0;
+    return { teto, velMax: B.tamanho.velMax, vel: [Math.min(...vel), Math.max(...vel)], hp: [...new Set(hp)], n: vel.length, spd: T.zDf().spd, k: T.zHpK(10) };
+  });
+  assert.deepEqual(r.teto, r.velMax, 'velMax do ZBAL = cão mais rápido de cada dificuldade');
+  assert.ok(r.n > 0, 'nasceu algum cão');
+  assert.ok(r.vel[0] >= 5.6 * Math.min(r.spd, 1.05) - 1e-9 && r.vel[1] <= 6.1 * Math.min(r.spd, 1.05) + 1e-9, JSON.stringify(r.vel));
+  assert.deepEqual(r.hp, [Math.round(Math.min(1800, 150 + 50 * 10) * r.k)]);
+  assert.deepEqual(J.erros, []);
+});

@@ -29284,26 +29284,26 @@ function zHud(dt) {
   ZC.hpS = hs;
   const hf = hs / mh, vig = !me.alive ? 0 : me.downed ? 1 : hf < 1 ? clamp((1 - hf) * 1.2, 0, 1) * (hf < .35 ? .85 + .15 * Math.sin(now * 7) : 1) : 0; // pulsa com pouca vida
   $('#zvig').style.opacity = vig.toFixed(2);
-  let mk = '';
+  const mk = HUD_MK.zm; mk.length = 0; // zumbi-pro F4: marcadores por pool (hudMarcas), sem refazer o innerHTML a cada quadro
   for (const rp of R.values()) if (rp.alive && rp.downed) {
     const v = visScr(rp.pos.x, rp.pos.y + 1.2, rp.pos.z);
-    mk += `<span${v.off ? ' class="off"' : ''} style="left:${v.x}px;top:${v.y}px">✚<br><small>${Math.round(rp.pos.distanceTo(me.pos))}m</small></span>`;
+    mk.push([v.off ? 'off' : '', v.x, v.y, `✚<br><small>${Math.round(rp.pos.distanceTo(me.pos))}m</small>`]);
   }
-  setHTML('zmarks', mk);
-  let ob = ''; // objetivos: energia enquanto desligada; caixa ao começar/trocar de lugar; Pack-a-Punch quando a energia liga
+  hudMarcas('zmarks', mk);
+  const ob = HUD_MK.zo; ob.length = 0; // objetivos: energia enquanto desligada; caixa ao começar/trocar de lugar; Pack-a-Punch quando a energia liga
   if (CFG.zmarks && me.alive && ZD) {
     let nOff = 0; // fora da tela: grudam na borda, um embaixo do outro, sem sair da tela
     const add = (o, txt, edge) => { if (!o) return; const v = visScr(o.x, 1.4, o.z); if (v.off && !edge) return; const d = Math.hypot(o.x - me.pos.x, o.z - me.pos.z); if (d < 3) return;
       if (v.off) { v.x = clamp(v.x, 70, innerWidth - 70); v.y = clamp(v.y + nOff++ * 34, 40, innerHeight - 40); }
-      ob += `<span${v.off ? ' class="off"' : ''} style="left:${v.x}px;top:${v.y}px"><i>◆</i>${txt} ${Math.round(d)}m</span>`; };
+      ob.push([v.off ? 'off' : '', v.x, v.y, `<i>◆</i>${txt} ${Math.round(d)}m`]); };
     if (ZBAL.dicas.dificuldades.includes(C.st?.zdiff ?? 1)) { // zumbi-v2 (Etapa 6): onde fica a energia e o Pack-a-Punch só no Fácil
       if (!ZC.power) add(ZD.power, 'ENERGIA', true);
       else if (now - (ZC.powT || 0) < 15) add(ZD.pap, 'PACK-A-PUNCH', true);
     }
     if (ZC.box.st !== 'gone' && now - (ZC.boxT || 0) < 15) add(ZD.boxes?.[ZC.box.loc], 'CAIXA', true);
   }
-  ob += zPecasHud(); // zumbi-v2 (Etapa 8): peças (contagem; marcador só no Fácil)
-  setHTML('zobj', ob);
+  zPecasHud(ob); // zumbi-v2 (Etapa 8): peças (contagem; marcador só no Fácil)
+  hudMarcas('zobj', ob);
   campHud(dt); // O3-D02 (fora da campanha devolve na hora)
 }
 
@@ -29480,7 +29480,7 @@ function zStartRound() {
   const D = zDf();
   Z.dogRound = Z.round === Z.nextDog; if (Z.dogRound) Z.nextDog = Z.round + D.dog[1] + Math.floor(Math.random() * 2);
   const np = Math.max(1, S.players.size);
-  Z.toSpawn = Z.dogRound ? Math.min(24, Math.round(6 * np * Math.min(D.cnt, 1.25))) : Math.max(1, Math.round(zCount(Z.round, np) * D.cnt));
+  Z.toSpawn = Z.dogRound ? Math.min(ZBAL.cao.qtdMax, Math.round(ZBAL.cao.qtdPorJog * np * Math.min(D.cnt, ZBAL.cao.cntMax))) : Math.max(1, Math.round(zCount(Z.round, np) * D.cnt));
   Z.spawnDelay = (Z.dogRound ? 1.4 : Math.max(.15, 2 * Math.pow(.95, Z.round - 1))) * D.spawn;
   Z.spawnT = now + (Z.dogRound ? 3 : 1.5); Z.dropsRound = 0; Z.repPts = new Map();
   Z.mix = ZKIND.map(() => 0); Z.mixN = 0; Z.reQ = []; Z.bossQ = 0; Z.mistaCaes = 0; // mistaCaes: cães de uma rodada mista do infinito (zInfRodada)
@@ -29535,8 +29535,8 @@ function zTickPlayers(dt) {
   }
   for (let i = Z.drops.length - 1; i >= 0; i--) {
     const d = Z.drops[i];
-    if (now - d.t0 > 26) { Z.drops.splice(i, 1); broadcast({ t: 'zdropgone', id: d.id }); continue; }
-    for (const p of S.players.values()) if (p.alive && !p.downed && Math.hypot(p.pos[0] - d.x, p.pos[2] - d.z) < 1.6) { Z.drops.splice(i, 1); broadcast({ t: 'zdropgone', id: d.id }); zPower(d.type, p); break; }
+    if (now - d.t0 > ZBAL.drops.dura) { Z.drops.splice(i, 1); broadcast({ t: 'zdropgone', id: d.id }); continue; }
+    for (const p of S.players.values()) if (p.alive && !p.downed && Math.hypot(p.pos[0] - d.x, p.pos[2] - d.z) < ZBAL.drops.pega) { Z.drops.splice(i, 1); broadcast({ t: 'zdropgone', id: d.id }); zPower(d.type, p); break; }
   }
 }
 function zHurt(p, dmg, from, semDW) { // semDW: dano autoinfligido não aciona o Dying Wish (senão ficava intocável quando quisesse)
@@ -29597,7 +29597,7 @@ function zSpawnOne() {
     if (!tg.length) return false;
     const q = tg[Math.floor(Math.random() * tg.length)]; let ok = false;
     for (let k = 0; k < 30 && !ok; k++) {
-      const a = Math.random() * Math.PI * 2, d = kind ? rand(9, 16) : rand(6, 13), x = q.pos[0] + Math.cos(a) * d, zz = q.pos[2] + Math.sin(a) * d, c = ffCell(x, zz);
+      const a = Math.random() * Math.PI * 2, d = kind ? rand(...ZBAL.carniceiro.dist) : rand(...ZBAL.cao.dist), x = q.pos[0] + Math.cos(a) * d, zz = q.pos[2] + Math.sin(a) * d, c = ffCell(x, zz);
       if (c >= 0 && FF.walk[c] && act.has(zRoomAt(x, zz)) && isFinite(FF.dist[c]) && (!kind || footFreeR(x, zz, .6))) { P.set(x, 0, zz); ok = true; }
     }
     if (!ok) { // zumbi-pro F1-01: sem lugar no anel (time num canto fechado), a rodada parava: todo nascimento era tentado de novo como Carniceiro/cão
@@ -29608,8 +29608,8 @@ function zSpawnOne() {
       const [x, zz] = livres[Math.floor(Math.random() * livres.length)]; P.set(x, 0, zz);
     }
     Z.spFalha = 0;
-    if (kind) { const D = zDf(), np = Math.max(1, S.players.size); z.hp = Math.round(zHp(r) * zHpK(r) * (4 + 3 * np)); z.speed = 2.4 * D.spd; z.aw = .95; z.ac = 1.7; z.yaw = Math.atan2(-(q.pos[0] - P.x), -(q.pos[2] - P.z)); } // Carniceiro: lento, muita vida, golpe em área
-    else { z.dog = true; z.hp = Math.round(Math.min(1800, 150 + 50 * r) * zHpK(r)); z.speed = rand(5.6, 6.1) * Math.min(zDf().spd, 1.05); z.sc = 2; }
+    if (kind) { const D = zDf(), np = Math.max(1, S.players.size); const K_ = ZBAL.carniceiro; z.hp = Math.round(zHp(r) * zHpK(r) * (K_.vida[0] + K_.vida[1] * np)); z.speed = K_.vel * D.spd; z.aw = K_.preparo; z.ac = K_.alcance; z.yaw = Math.atan2(-(q.pos[0] - P.x), -(q.pos[2] - P.z)); } // Carniceiro: lento, muita vida, golpe em área
+    else { const C_ = ZBAL.cao; z.dog = true; z.hp = Math.round(Math.min(C_.vida[2], C_.vida[0] + C_.vida[1] * r) * zHpK(r)); z.speed = rand(...C_.vel) * Math.min(zDf().spd, C_.spdMax); z.sc = 2; }
   } else {
     const cands = [];
     ZD.windows.forEach((w, i) => { if (act.has(w.room)) cands.push({ i, x: w.x, z: w.z }); });
@@ -29813,7 +29813,7 @@ function zBloatBoom(x, y, zz, p) { // Explosivo estoura: muito dano nos zumbis e
 function zTickClouds() { // nuvem do Tóxico (7 s, 2,8 m): tira vida de quem fica dentro, a cada 0,5 s
   if (!Z.clouds?.length) return;
   for (let i = Z.clouds.length - 1; i >= 0; i--) if (now >= Z.clouds[i].end) Z.clouds.splice(i, 1);
-  const dmg = Math.round(zDf().dmg * .15);
+  const dmg = Math.round(zDf().dmg * ZBAL.toxico.dano);
   for (const p of S.players.values()) {
     if (!p.alive || p.downed || (now < p.toxT && p.toxT - now < 1)) continue;
     for (const c of Z.clouds) if (Math.hypot(p.pos[0] - c.x, p.pos[2] - c.z) < 2.8 && Math.abs(p.pos[1] - c.y) < 2.5) { p.toxT = now + .5; zHurt(p, dmg, null); break; }
@@ -29866,9 +29866,9 @@ function zKill(z, p, zone, w, splash, nuke, dono) { // dono: quem ligou a armadi
   if (K === 6) { const quem = p || dono; if (quem) for (const q of S.players.values()) if (q !== quem && q.alive) zPts(q, 300); zDrop(null, dx, dz, true); } // Carniceiro: pontos para o time e power-up garantido
   if (msg.ex) zBloatBoom(bx, Math.max(0, z.body.pos.y), bz, p);
   if (p && !nuke && !z.dog && p.perks.includes('vult') && Math.random() < ZPK.vultP) zVultDrop(p, dx, dz);
-  if (K === 4 && !nuke) { const c = { id: Z.cloudId++, x: bx, y: Math.max(0, z.body.pos.y), z: bz, end: now + 7 }; Z.clouds.push(c); }
+  if (K === 4 && !nuke) { const c = { id: Z.cloudId++, x: bx, y: Math.max(0, z.body.pos.y), z: bz, end: now + ZBAL.toxico.dura }; Z.clouds.push(c); }
   if (z.dog && Z.dogRound && Z.toSpawn <= 0 && Z.zs.size === 0) zDrop('max', dx, dz, true); // último cão sempre solta Munição Máxima
-  else if (!nuke && p && Z.dropsRound < 4) { Z.dropScore += pts; if (Z.dropScore >= Z.dropThresh || Math.random() < .02) zDrop(null, dx, dz, false); }
+  else if (!nuke && p && Z.dropsRound < ZBAL.drops.porRodada) { Z.dropScore += pts; if (Z.dropScore >= Z.dropThresh || Math.random() < ZBAL.drops.sorte) zDrop(null, dx, dz, false); }
 }
 function zVultDrop(p, x, z) { // Vulture Aid: carniça que só o dono vê e pega (pontos + munição da arma na mão)
   const mine = Z.vult.filter(v => v.own === p.id); if (mine.length >= 6) { const o = mine[0]; Z.vult.splice(Z.vult.indexOf(o), 1); sendTo(p.id, { t: 'zvultx', id: o.id }); }
@@ -31356,15 +31356,15 @@ function zColEsq() { // coluna do alto à esquerda (#zcolE, no #zhud): o painel 
   let c = document.getElementById('zcolE'); if (c) return c;
   c = document.createElement('div'); c.id = 'zcolE'; ($('#zhud') || document.body).appendChild(c); return c;
 }
-function zPecasHud() { // HUD: peças pegas (sem dizer onde); no Fácil, marcador nas peças
+function zPecasHud(ob = []) { // HUD: peças pegas (sem dizer onde); no Fácil, marcador nas peças (em ob: [classe, x, y, html])
   let el = $('#zpecas'); if (!ZD?.pecas || !ZC.on || !inGame) { if (el) el.style.display = 'none'; return ''; }
   if (!el) { el = document.createElement('div'); el.id = 'zpecas'; el.style.cssText = 'font:700 15px Rajdhani,sans-serif;color:#e8e8e8;text-shadow:0 1px 3px #000;line-height:1.35;pointer-events:none'; zColEsq().appendChild(el); } // abaixo do painel do objetivo (a coluna empilha os dois)
   el.style.display = '';
   const t = maq => `${maq === 'pap' ? 'Pack-a-Punch' : 'Energia'}: ${zConstruida(maq) ? 'montado' : `peças ${zPecasPegas(maq)}/${ZD.pecas[maq]}`}`;
   setHTML('zpecas', ['power', 'pap'].filter(m => ZD.pecas[m]).map(t).join('<br>'));
   zBuiltVis();
-  if (!ZBAL.dicas.dificuldades.includes(C.st?.zdiff ?? 1) || !CFG.zmarks || !me.alive) return '';
-  let ob = ''; (ZD.zint || []).forEach((o, i) => { if (o.t !== 'peca' || ZC.zint?.[i]?.st === 'pega') return; const v = visScr(o.x, .6, o.z); if (v.off) return; const d = Math.hypot(o.x - me.pos.x, o.z - me.pos.z); if (d < 3) return; ob += `<span style="left:${v.x}px;top:${v.y}px"><i>◆</i>PEÇA ${Math.round(d)}m</span>`; });
+  if (!ZBAL.dicas.dificuldades.includes(C.st?.zdiff ?? 1) || !CFG.zmarks || !me.alive) return ob;
+  (ZD.zint || []).forEach((o, i) => { if (o.t !== 'peca' || ZC.zint?.[i]?.st === 'pega') return; const v = visScr(o.x, .6, o.z); if (v.off) return; const d = Math.hypot(o.x - me.pos.x, o.z - me.pos.z); if (d < 3) return; ob.push(['', v.x, v.y, `<i>◆</i>PEÇA ${Math.round(d)}m`]); });
   return ob;
 }
 // ===== FIM zumbi-v2 (Etapa 8) =====
@@ -31947,7 +31947,7 @@ const CAMP_CSS = `#campHud{position:absolute;inset:0;pointer-events:none}
 #campObj .o i.h b{background:#ff5a3a}#campObj small{color:#aaa}
 #campMark span{position:absolute;transform:translate(-50%,-50%);color:#ffd36a;font-size:13px;font-weight:700;letter-spacing:1px;text-align:center;line-height:1.1;white-space:nowrap}
 #campMark span u{display:block;text-decoration:none;font-size:20px;line-height:1}#campMark span.off{opacity:.7}
-#campRadio{position:absolute;left:50%;top:118px;transform:translateX(-50%);width:640px;max-width:92vw;text-align:center;font-size:18px;color:#eee;background:rgba(0,0,0,.55);padding:6px 12px;border-radius:4px;opacity:0;transition:opacity .25s;text-shadow:0 1px 2px #000}
+#campRadio{position:absolute;left:50%;top:64%;transform:translateX(-50%);width:640px;max-width:92vw;text-align:center;font-size:18px;color:#eee;background:rgba(0,0,0,.55);padding:6px 12px;border-radius:4px;opacity:0;transition:opacity .25s;text-shadow:0 1px 2px #000}
 #campRadio b{color:#9fd0ff;letter-spacing:1px}#campRadio.fala b{color:#ffb070}
 @media (max-width:600px){#campObj{font-size:12px}#campRadio{font-size:15px;top:178px}}`;
 function campHudEl() { // cria o HUD dos objetivos uma vez (dentro do #zhud)
@@ -35614,6 +35614,16 @@ function hpBar(mh, hv = me.hp, outro = null) { // outro: jogador assistido (espe
   el.querySelector('b').textContent = dn ? 'CAÍDO' : hp; el.querySelector('small').textContent = dn ? '' : '/ ' + mh;
   const k = `scaleX(${f.toFixed(3)})`; el.querySelector('.fill').style.transform = k; el.querySelector('.trail').style.transform = k;
   $('#lowhp').classList.toggle('on', !outro && f <= .3 && f > 0 && !ZC.on);
+}
+const HUD_MK = { zm: [], zo: [] }; // listas reaproveitadas a cada quadro
+function hudMarcas(id, L) { // zumbi-pro F4: marcadores na tela por pool de span: muda só a posição e, quando muda, a classe e o texto
+  const el = document.getElementById(id); if (!el) return; const P = el._pool ||= [];
+  if (el.childElementCount !== P.length) { el.textContent = ''; P.length = 0; } // escreveram no contêiner por fora: recomeça
+  for (let i = 0; i < L.length; i++) { const [cls, x, y, h] = L[i]; let sp = P[i];
+    if (!sp) { sp = P[i] = document.createElement('span'); el.appendChild(sp); sp._c = sp._h = null; sp._x = sp._y = NaN; }
+    if (sp.style.display) sp.style.display = ''; if (sp._c !== cls) { sp._c = cls; sp.className = cls; }
+    if (sp._x !== x) { sp._x = x; sp.style.left = x + 'px'; } if (sp._y !== y) { sp._y = y; sp.style.top = y + 'px'; } if (sp._h !== h) { sp._h = h; sp.innerHTML = h; } }
+  for (let i = L.length; i < P.length; i++) if (P[i].style.display !== 'none') { P[i].style.display = 'none'; P[i]._h = null; }
 }
 function setHTML(id, html) { if (hudCache[id] !== html) { hudCache[id] = html; $('#' + id).innerHTML = html; } }
 // ===== DS: HUD (ícones, medalhas, banners, abertura da partida, tela de carga e tela de fim) =====
