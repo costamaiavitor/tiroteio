@@ -63,7 +63,7 @@ test('F1-04/05: reconectar mantém bebidas, Bowie e a arma do Pack-a-Punch; caí
   const r = await noJogo(J.page, T => {
     const o = {}, rk = 'abcdef0123456789';
     for (const z of [...T.Z.zs.values()]) T.zKill(z, null, 'body', 'nuke', false, true); T.Z.toSpawn = 0; T.Z.phase = 'round';
-    const entra = () => { const c = { open: true, out: [], send(m) { this.out.push(m); }, close() { this.open = false; }, peerConnection: null }; T.srvOnData(c, { t: 'join', v: 2, pv: 9, name: 'Volta', rk }); return [c, T.S.players.get(c.pid)]; };
+    const entra = () => { const c = { open: true, out: [], send(m) { this.out.push(m); }, close() { this.open = false; }, peerConnection: null }; T.srvOnData(c, { t: 'join', v: 2, pv: 10, name: 'Volta', rk }); return [c, T.S.players.get(c.pid)]; };
     let [c, q] = entra(); q.alive = true; q.downed = false;
     q.perks = ['jug', 'speed']; q.maxHp = 250; q.bowie = true; q.money = 7777; q.inv.primary = null; q.inv.secondary = 'm1911';
     T.Z.pap = { st: 'ready', user: q.id, w: 'mp40_pap', t: window.__simNow + 20, slot: 'primary' };
@@ -137,5 +137,18 @@ test('F1-11/12: recomeço zera a barra de vida baixa e a seta da Caixa; cada Car
   assert.ok(r.hpS == null || r.hpS > 50, 'vida mostrada da partida nova: ' + r.hpS);
   assert.equal(r.boxRecente, true, 'seta da Caixa volta no começo'); assert.equal(r.gone, false);
   assert.equal(r.aneis, 2, JSON.stringify(r)); assert.equal(r.distintos, 2);
+  assert.deepEqual(J.erros, []);
+});
+
+test('F1-13: quem entra no meio vê a Caixa no ponto em que ela está (a roleta não recomeça)', { timeout: 60000 }, async () => {
+  const r = await noJogo(J.page, T => {
+    const p = T.S.players.get('h'); T.Z.phase = 'round';
+    T.Z.box.st = 'roll'; T.Z.box.user = p.id; T.Z.box.t = window.__simNow + 4; T.Z.box.w = 'mp40'; T.sim(2.5);
+    const w = T.zWorldState(); T.ZC.box.st = 'idle'; T.ZC.box.t0 = window.__simNow; T.zSyncWorld(w);
+    const idade = window.__simNow - T.ZC.box.t0;
+    T.Z.box.st = 'idle'; T.Z.box.user = null; T.Z.box.w = null; T.sim(.2);
+    return { enviado: w.box[4], idade };
+  });
+  assert.ok(r.enviado >= 2 && r.enviado <= 3, JSON.stringify(r)); assert.ok(Math.abs(r.idade - r.enviado) < .05, JSON.stringify(r));
   assert.deepEqual(J.erros, []);
 });

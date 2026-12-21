@@ -12,7 +12,7 @@ before(async () => {
   await J.page.evaluate(() => {
     const T = window.__T;
     window.__conn = () => ({ open: true, out: [], send(m) { this.out.push(m); }, close() { this.open = false; }, peerConnection: null });
-    window.__entrar = name => { const c = __conn(); T.srvOnData(c, { t: 'join', v: 2, pv: 9, name }); return c; };
+    window.__entrar = name => { const c = __conn(); T.srvOnData(c, { t: 'join', v: 2, pv: 10, name }); return c; };
   });
 }, { timeout: 400000 });
 after(async () => { await J?.fechar(); });

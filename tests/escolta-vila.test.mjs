@@ -43,7 +43,7 @@ test('escolta: números por jogador, Soldado no teto, cercado sozinho segue deva
     a.hp = a.maxHp * .29; a.lastHit = window.__simNow; T.sim(.1); const h0 = a.hp; T.zHurt(a, 200); const inv = a.hp === h0;
     T.sim(5.2); const h1 = a.hp; T.zHurt(a, 200); const volta = h1 - a.hp; a.hp = a.maxHp * .2; T.sim(.1); const h2 = a.hp; T.zHurt(a, 200); const deNovo = h2 - a.hp;
     // nova tentativa com 3 jogadores: números de antes (para cercado, dano inteiro, teto 4)
-    const cons = []; for (let k = 1; k < 3; k++) { const c = { open: true, out: [], send() {}, close() { this.open = false; }, peerConnection: null }; T.srvOnData(c, { t: 'join', v: 2, pv: 9, name: 'B' + k }); cons.push(c); }
+    const cons = []; for (let k = 1; k < 3; k++) { const c = { open: true, out: [], send() {}, close() { this.open = false; }, peerConnection: null }; T.srvOnData(c, { t: 'join', v: 2, pv: 10, name: 'B' + k }); cons.push(c); }
     T.sim(.3); a.hp = 0; T.sim(.1); acaba(); rodada(); segura(); for (const q of T.S.players.values()) { q.alive = true; q.downed = false; }
     const b = T.CAMP.npc.a, tres = { np: T.S.players.size, hp: b.maxHp, max: b.max, danoK: b.danoK, cercK: b.cercK, ini: [b.pos[0], b.pos[2]] };
     T.zHurt(b, 100); tres.dano = b.maxHp - b.hp; b.hp = b.maxHp;
