@@ -121,3 +121,21 @@ test('F1-08: "segurar" uma área vale na sala inteira e não através da parede'
   assert.notEqual(r.teatro, 'J'); assert.equal(r.noTeatro, false, 'do Teatro, atrás da parede, não conta');
   assert.equal(r.meioDaAla, true, 'no meio da Ala Psiquiátrica conta');
 });
+
+test('F1-11/12: recomeço zera a barra de vida baixa e a seta da Caixa; cada Carniceiro tem o seu anel', { timeout: 180000 }, async () => {
+  const r = await noJogo(J.page, T => {
+    const o = {}; T.ZC.hpS = 3; T.ZC.hpTg = 3; T.ZC.boxT = -1e9; T.ZC.gone.add(424242);
+    T.S.st = { ...T.S.st, zmode: 'classico' }; T.srvStartMatch(); T.sim(2);
+    o.hpS = T.ZC.hpS; o.boxRecente = window.__simNow - T.ZC.boxT < 15; o.gone = T.ZC.gone.has(424242);
+    T.Z.phase = 'round'; T.Z.toSpawn = 0; for (const z of [...T.Z.zs.values()]) T.Z.zs.delete(z.id);
+    for (let k = 0; k < 2; k++) { T.Z.bossQ = 1; T.Z.bossAt = 1; T.Z.toSpawn = 1; T.zSpawnOne(); T.Z.toSpawn = 0; } T.sim(.5);
+    const aneis = [...T.ZC.zs.values()].map(zc => zc.model.userData.ring).filter(Boolean);
+    o.aneis = aneis.length; o.distintos = new Set(aneis.map(a => a.material)).size;
+    for (const z of [...T.Z.zs.values()]) T.zKill(z, null, 'body', 'nuke', false, true); T.sim(.3);
+    return o;
+  });
+  assert.ok(r.hpS == null || r.hpS > 50, 'vida mostrada da partida nova: ' + r.hpS);
+  assert.equal(r.boxRecente, true, 'seta da Caixa volta no começo'); assert.equal(r.gone, false);
+  assert.equal(r.aneis, 2, JSON.stringify(r)); assert.equal(r.distintos, 2);
+  assert.deepEqual(J.erros, []);
+});

@@ -28181,7 +28181,7 @@ function zombieModel(dog, kind = 0, id = (Math.random() * 1e6) | 0) {
   t.bones.forEach((b, i) => (b[3] < 0 ? g : bones[b[3]]).add(bones[i]));
   const skel = new THREE.Skeleton(bones, t.inv);
   for (const k of ['L', 'B']) if (t.geo[k]) { const sm = new THREE.SkinnedMesh(t.geo[k], ZVC[k]); sm.bind(skel, ZID4); sm.boundingSphere = ZBS[dog ? 1 : 0]; if (k === 'B') sm.userData.noShadow = true; g.add(sm); }
-  const ex = t.extra.map(s => { const o = new THREE.Mesh(s.geometry, s.material); o.position.copy(s.position); o.quaternion.copy(s.quaternion); o.scale.copy(s.scale); o.visible = s.visible; o.userData.noShadow = true; g.add(o); return o; });
+  const ex = t.extra.map(s => { const o = new THREE.Mesh(s.geometry, s.userData.matProprio ? s.material.clone() : s.material); o.position.copy(s.position); o.quaternion.copy(s.quaternion); o.scale.copy(s.scale); o.visible = s.visible; o.userData.noShadow = true; g.add(o); return o; });
   const ud = { skel }; for (const [k, v] of Object.entries(t.map)) ud[k] = Array.isArray(v) ? v.map(i => bones[i]) : typeof v === 'number' ? bones[v] : v.e !== undefined ? ex[v.e] : v.v;
   g.userData = ud;
   if (!dog) { // variações do mesmo molde
@@ -28312,7 +28312,7 @@ function zBuildModel(dog, kind, L) {
     for (const A of [ud.armL, ud.armR]) zbx(A, .2, .1, .22, 0, .03, 0, rust);
     zbx(ud.handR, .035, .18, .035, 0, -.1, 0, dark); zbx(ud.handR, .025, .32, .26, 0, -.32, -.1, steel); zbx(ud.handR, .03, .3, .03, 0, -.32, -.23, blood); // cutelo
     if (!ZRING) { ZRING = new THREE.Mesh(new THREE.RingGeometry(1.45, 1.81, 40), new THREE.MeshBasicMaterial({ color: 0xff2a10, transparent: true, opacity: .5, depthWrite: false, side: THREE.DoubleSide })); ZRING.geometry.userData.keep = true; }
-    const ring = new THREE.Mesh(ZRING.geometry, ZRING.material); ring.rotation.x = -Math.PI / 2; ring.position.y = .04; ring.visible = false; g.add(ring); ud.ring = ring; // raio 1,81 × escala 1,6 = 2,9 m (alcance do golpe)
+    const ring = new THREE.Mesh(ZRING.geometry, ZRING.material); ring.userData.matProprio = true; /* zumbi-pro F1-12: cada Carniceiro com o seu material (zombieModel clona); a transparência é por zumbi */ ring.rotation.x = -Math.PI / 2; ring.position.y = .04; ring.visible = false; g.add(ring); ud.ring = ring; // raio 1,81 × escala 1,6 = 2,9 m (alcance do golpe)
   }
   g.userData = ud;
   return g;
@@ -28368,6 +28368,7 @@ function zBuildWorld(M) {
   else Object.assign(FF, D.ff);
   Object.assign(ZC, { built: {}, on: true, round: 0, phase: '', power: false, doors: new Set(), box: { loc: 0, st: 'idle', user: null, w: null, t0: now }, pap: { st: 'idle', user: null, w: null, t0: now },
     boards: D.windows.map(() => 6), insta: 0, dbl: 0, dog: false, fogDog: false, perks: [], bowie: false, qrBuys: 0, act: null, over: false, builtAt: now, selfRev: false, gone: new Set(),
+    hpS: null, hpTg: null, hpUp: 0, boxT: now, // zumbi-pro F1-11: na 2ª partida a barra de vida baixa da anterior piscava no nascer e a seta "CAIXA" não aparecia
     fire: 0, bf: 0, dmEnd: 0, traps: (D.traps || []).map(() => ({ st: 'idle', end: 0 })), streak: 0, streakT: 0, rem: 0, nextR: 0, widow: 0, dwEnd: 0, dwCd: 0, zbEnd: 0 }); // snapTs fica: a hora do host só sobe, e uma foto de antes do reinício é descartada
   const Wd = ZC.world = { doors: new Map(), planks: [], perks: new Map(), lights: [], box: null, pap: null, power: null, boxCol: null };
   const woodM = mc(0x6e4b2a), stoneM = mc(0x6a655c);
@@ -28642,7 +28643,7 @@ function zNewClientZombie(id, f) {
   const zc = { id, sid: 'z' + id, model, buf: [], pos: new V3(), last: new V3(), yaw: 0, f, dog, kind, sz: dog ? 1 : zSize(kind, id), dead: false, deadT: 0, anim: Math.random() * 6, spd: 0, groanT: rand(1, 6), lastSeen: now, atk: false, atk0: 0, fling: null, eo: new V3(), rx: 0, rz: 0, rt: 0, xt: false };
   zAnimInit(zc); ZC.zs.set(id, zc); return zc;
 }
-function zRemoveClient(zc) { zGroup.remove(zc.model); zc.model.userData.skel?.dispose(); zc.model.traverse(o => { if (!o.geometry?.userData.keep) o.geometry?.dispose(); }); ZC.zs.delete(zc.id); }
+function zRemoveClient(zc) { zGroup.remove(zc.model); zc.model.userData.skel?.dispose(); zc.model.userData.ring?.material.dispose(); /* F1-12 */ zc.model.traverse(o => { if (!o.geometry?.userData.keep) o.geometry?.dispose(); }); ZC.zs.delete(zc.id); }
 function zOnSnap(m) {
   if (m.ts) { if (m.ts <= (ZC.snapTs || 0)) return; ZC.snapTs = m.ts; } // canal sem ordem: foto velha é descartada
   const a = m.z, t = netTime('z', m.ts); ZC.snapAt = now;
@@ -35265,6 +35266,7 @@ function onMsgInner(m) {
       if (curMapId && MAPA_FRESCO !== curMapId && !(MAPA_CLI === curMapId && !me.alive)) buildMap(curMapId); // 6-g06: o mapa que acabou de ser montado nesta mesma tarefa já está no estado inicial
       cargaPronta(); // QA onda 4: o recomeço dos Zumbis espera quem remonta o mapa (srvSeguraCarga); sem remontar, avisa na hora
       MAPA_CLI = null; // 6-g07
+      ZC.gone?.clear(); // zumbi-pro F1-11: zumbis mortos da partida anterior (ids podem voltar no recomeço)
       me.alive = false; me.downed = false; C.spec = null;
       for (const rp of R.values()) { rp.alive = rp.dead = rp.downed = false; rp.buf = []; }
       break;
