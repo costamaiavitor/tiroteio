@@ -1659,6 +1659,7 @@ input[type=range]:focus{outline:0}input[type=range]:focus-visible::-webkit-slide
             <div id="joinStatus" class="status"></div>
           </div>
           <button type="button" id="btnCampo" class="ghost campo hidden"><span>Campo de Tiro</span><small>Treino sozinho, sem sala</small></button>
+          <button type="button" id="btnHist" class="ghost campo hidden"><span>História</span><small>O Caso 413 · um jogador</small></button>
           <div id="sideFr" class="sidefr"></div>
         </div>
         <div class="pkeys" id="pKeys"></div>
@@ -1805,6 +1806,7 @@ let now = performance.now() / 1000;
 // Ambiente de desenvolvimento (testes e ferramentas rodam em localhost/127.0.0.1): só aqui o jogo expõe os ganchos de depuração
 // (window.__T, relógio travável). No site publicado eles não existem: davam a qualquer um, no console, atalhos prontos para trapacear.
 const DEBUG = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+const HS = { on: false, m: null, parado: false, paga: false }; // modo história (js/historia/): com HS.on falso nenhum gancho faz nada. parado: mundo congelado (diálogo, escolha, cena)
 const PROTO = 10; /* 21/12 (10): zumbi-pro (idade da Caixa no zworld, armas e missões novas do modo zumbi); antes (9), 15/10 (9): formato de fio R1 ('state' em diferença por conexão, 'pos' em lista e as do mesmo quadro juntas; ver R1enc); antes (8), 14/10: etapas novas (VA, VB, VC, SA, SB e pausas P0-P4) e cp.px (rodada do próximo objetivo); antes (7): objetivos do mapa (13/10): sem troca de mapa, cena, créditos, salvo nem checkpoint ({ t: 'camp', k: 'trans' | 'pronto' | 'cena' | 'salva' | 'over' | 'fim' | 'creditos' | 'final' | 'fuga' } e o cp tr/ov/fg saíram), arenas forte/forno/galeria7 fora; antes (6): escalada do infinito; zumbi-v2: peças e montagem (zbuild/zbuilt), armas mudadas; overhaul Ondas 2-3: interativos (zint/zi), campanha (camp/cp), tipo de zumbi com 5 bits, mapas forte/forno/galeria7 */ // versão do protocolo de rede: subir quando mensagens, armas (W) ou mapas mudarem; host e cliente precisam ser iguais
 // Primeira vez neste navegador (nada do jogo no localStorage): sensibilidade de quem chega. A de sempre (1 = 0,126° por contagem do
 // mouse, ~9 cm por volta a 800 DPI) é mais que o dobro da padrão do CS (2,5 = 0,055°); 0,5 fica perto dela. Quem já jogava continua
@@ -1830,7 +1832,7 @@ const H_STAND = 1.8, H_CROUCH = 1.25, EYE_STAND = 1.62, EYE_CROUCH = 1.08, STEP 
 // de zumbi o jogador não fica de pé em nada mais alto que ZTOP (muro, telhado, pilha de caixotes, pedra alta) nem na água:
 // para ele essas caixas são paredes até o céu (zHigh). Como em todo o mapa o chão é y = 0, a altura absoluta basta.
 const ZVAULT = JUMP_V * JUMP_V / (2 * GRAV), ZTOP = ZVAULT;
-const zHigh = b => b.maxY > ZTOP || (b.ns && b.minY < .1); // ns + chão = água (o 'inv' da janela começa no peitoril)
+const zHigh = b => !b.livre && (b.maxY > ZTOP || (b.ns && b.minY < .1)); /* livre: só colisor posto pela história */ // ns + chão = água (o 'inv' da janela começa no peitoril)
 // 12/2026: a água tem 1,2 m e o pulo chega a ~1,21 m (de uma caixa baixa ao lado, bem mais): o jogador pulava e ficava de pé em cima
 // dela, onde o zumbi não chega. Para o jogador num mapa de zumbi, 'inv' do chão (água, grades) é parede até o céu e não tem chão em cima.
 const zAgua = b => b.ns && b.minY < .1 && b.maxY > .1;
@@ -14682,13 +14684,13 @@ if (DEBUG) { const ganchos = () => window.__T ? Object.assign(window.__T, { B05 
 function visApply() { // brilho (configuração) e luzes extras; roda ao montar o mapa e ao mudar as configurações
   const M = curMap; if (!M) return;
   renderer.toneMappingExposure = (M.exposure ?? 1) * (M.zombie ? VIS.k.exp : 1) * clamp(+CFG.bright || 1, .5, 2);
-  if (M.zombie) { if (!VIS.fill.parent) camera.add(VIS.fill, VIS.lant, VIS.lant.target); VIS.fill.intensity = VIS.k.fill; }
+  if (M.zombie || (HS.on && M.lanterna)) { if (!VIS.fill.parent) camera.add(VIS.fill, VIS.lant, VIS.lant.target); VIS.fill.intensity = M.zombie ? VIS.k.fill : 0; }
   else if (VIS.fill.parent) camera.remove(VIS.fill, VIS.lant, VIS.lant.target);
   gradePass.uniforms.sc.value = M.zombie ? VIS.k.grade : .28;
 }
 function visTick() { // lanterna: segue o estado (L) só com o jogador vivo e na própria câmera
   if (VIS.sh.r) visShadowTick(); // 3A-7: sombra do luar acompanha o jogador
-  VIS.lant.intensity = CFG.lant && ZC.on && me.alive && !C.spec ? VIS.k.lant * (CFG.gfx === 'alto' ? 1.1 : 1) : 0;
+  VIS.lant.intensity = CFG.lant && (ZC.on || (HS.on && curMap?.lanterna)) && me.alive && !C.spec ? VIS.k.lant * (CFG.gfx === 'alto' ? 1.1 : 1) : 0;
 }
 let world = a30Fixa(new THREE.Group()); scene.add(world); // O1-A30
 let fxGroup = new THREE.Group(); scene.add(fxGroup);
@@ -17925,7 +17927,7 @@ function cargaMarca(nome, ini) {
 }
 function buildMap(id) {
   cargaMarca('buildMap: início', !CARGA.aberta); if (DEBUG) CARGA.passos.push(['quem', String(new Error().stack).split('\n').slice(2, 9).map(l => l.trim().replace(/^at /, '').replace(/ \(.*:(\d+):\d+\)$/, ':$1')).join(' < ')]);
-  const M = MAPS[id] || MAPS.arena; curMapId = MAPS[id] ? id : 'arena'; curMap = M; texZ = curMapId === 'vila'; // texturas da fase 3 só na Vila (o Sanatório recebe as dele na fase 5)
+  const M0 = MAPS[id] || MAPS.arena, M = HS.on ? HS.m.mapa(id, M0) : M0; curMapId = MAPS[id] ? id : 'arena'; curMap = M; texZ = curMapId === 'vila'; // texturas da fase 3 só na Vila (o Sanatório recebe as dele na fase 5)
   texS = curMapId === 'sanatorio'; // 5B-1
   scene.remove(world); disposeGroup(world); world = a30Fixa(new THREE.Group()); scene.add(world); // O1-A30
   o3SoltaMapa(); // O3-M1: caches por mapa largam o world anterior
@@ -24817,7 +24819,7 @@ const attHas = (id, k) => attOn(id).some(a => ATT[a][k]);
 const wMag = id => Math.max(1, Math.round(W[id].mag * attStat(id, 'magX')));
 let WXP_SAVE = 0;
 function wxpAdd(id, n) {
-  if (CAMPO.on) return; /* campo de tiro: sem XP de arma */
+  if (CAMPO.on || HS.on) return; /* campo de tiro e história: sem XP de arma */
   if (!PROF.data || !attOK(id)) return;
   const b = attBase(id), before = wLevel(b).l;
   PROF.data.wxp = PROF.data.wxp || {}; PROF.data.wxp[b] = (PROF.data.wxp[b] || 0) + n;
@@ -25257,11 +25259,13 @@ function shoot(esq) {
   else {
     const spread = calcSpread(w), o = camera.position.clone(), base = new V3(0, 0, -1).applyQuaternion(camera.quaternion);
     const zmode = ZC.on, cands = zmode ? zCands() : CAMPO.on ? ctCands() : remoteCands(), ends = [], dmgBy = new Map();
+  if (HS.on) cands.push(...HS.m.cands());
     for (let i = 0; i < (w.pellets || 1); i++) {
       const d = perturb(base, spread), res = trace(o, d, 250, cands);
       ends.push([r3(res.p.x), r3(res.p.y), r3(res.p.z)]);
       if (i < 4) tracer(mz, res.p, w.tracer);
       if (CAMPO.on) ctPelota(res, w, dmgBy); /* campo de tiro: impactos, respingo e o raio da Wunderwaffe nos alvos */
+    if (HS.on) HS.m.pelota(res, w, dmgBy);
       if (res.id) {
         const mult = res.zone === 'head' ? (w.head || 4) * (zPerk('ds') ? 1.5 : 1) : res.zone === 'legs' ? .75 : res.zone === 'fraco' ? campFracoMult(res.id) : 1; // O3-D07: ponto fraco do chefe
         const dmg = w.dmg * mult * Math.pow(w.rm || 1, res.t / 10 / attStat(G.cur, 'rangeX')) * attStat(G.cur, 'dmgX');
@@ -25276,6 +25280,7 @@ function shoot(esq) {
       }
     }
     if (CAMPO.on) ctTiro(dmgBy, w); /* campo de tiro: acertos nos alvos do campo (saem do dmgBy) */
+  if (HS.on) HS.m.tiro(dmgBy, w); /* história: tira os 'hs:' do dmgBy (não vão para o host) */
     let hs = false;
     for (const [id, h] of dmgBy) {
       if (zmode) h.zone = zZonaDoTiro(h, w); // zumbi-pro F2-04
@@ -25302,15 +25307,17 @@ function knifeAttack(heavy) {
   else if (W[G.cur]?.slot !== 'knife') qkStart(); // V com a arma na mão: a mão da faca entra (a9)
   const o = camera.position.clone(), d = new V3(0, 0, -1).applyQuaternion(camera.quaternion);
   if (ZC.on) { // zumbis: 150 de dano (mata na rodada 1 com uma facada), Bowie 1000
-    const res = trace(o, d, 3.4, zCands()); // bote da faca: zumbi até 3,4 m à frente puxa você para o golpe
+    const res = trace(o, d, 3.4, HS.on ? zCands().concat(HS.m.cands()) : zCands()); // bote da faca: zumbi até 3,4 m à frente puxa você para o golpe
     if (res.id && res.t > w.range) { if (!me.onGround || me.downed) res.id = null; else { const hl = Math.hypot(d.x, d.z) || 1, k = (res.t - w.range + .3) / .18; me.lungeX = d.x / hl * k; me.lungeZ = d.z / hl * k; me.lungeEnd = now + .18; play('dive'); } }
+    if (HS.on && res.id && HS.m.faca(res, heavy)) return;
     if (res.id) { sendToHost({ t: 'zhit', v: +res.id.slice(1), dmg: ZC.bowie ? ZBAL.armas.bowie : 150, z: 'body', w: 'knife' }); zFlinch(ZC.zs.get(+res.id.slice(1)), 'body', .75, me.pos); showHitmarker(false); play('stab'); puff(res.p, 0x6a0000, .35, .3, 0); }
     else { play('knife'); if (res.t < w.range) impact(res.p, res.n); }
     return;
   }
   if (W[G.cur]?.slot === 'knife') sendToHost({ t: 'shot', w: G.cur, o: [r3(o.x), r3(o.y), r3(o.z)], e: [], hv: heavy ? 1 : undefined }); // os outros veem o golpe (3ª pessoa)
-  const res = trace(o, d, w.range, CAMPO.on ? ctCands() : remoteCands());
+  const res = trace(o, d, w.range, CAMPO.on ? ctCands() : HS.on ? remoteCands().concat(HS.m.cands()) : remoteCands());
   if (CAMPO.on && res.id && ctFaca(res, heavy)) return; /* campo de tiro */
+  if (HS.on && res.id && HS.m.faca(res, heavy)) return;
   if (res.id) {
     const rp = R.get(res.id); const back = rp && Math.abs(angDiff(rp.yaw, me.yaw)) < 1.1;
     const dmg = heavy ? (back ? 180 : w.alt) : (back ? 90 : w.dmg);
@@ -25391,7 +25398,7 @@ function updateWeapon(dt) {
   const since = now - G.lastShot;
   if (since > .08) { const k = Math.exp(-dt * (since > .3 ? 9 : 4)); G.punchP *= k; G.punchY *= k; }
   if (since > .35) G.shots = 0;
-  if (!me.alive || C.bombAct || C.bombHand || C.chatOpen || C.buyOpen || !locked() || C.phase === 'freeze' || dsIntroLock()) { G.trigger = G.trigger2 = false; G.pin = null; return; }
+  if (!me.alive || C.bombAct || C.bombHand || C.chatOpen || C.buyOpen || !locked() || C.phase === 'freeze' || dsIntroLock() || (HS.on && HS.m.semTiro())) { G.trigger = G.trigger2 = false; G.pin = null; return; }
   if (G.pin) { if (w?.slot !== 'nade' || G.pin.w !== G.cur) G.pin = null; else { if (G.pin.btn === 0 ? !mouseDown : G.pin.up) G.pin.solta = true; if (G.pin.solta && now - G.pin.t0 >= NADE_PINO) { const f = G.pin.forte; G.pin = null; throwNade(f); } G.trigger = false; return; } } // pino puxado: joga ao soltar o botão
   if (ZC.on && bHeld('use') && ZC.act?.k === 'rev') { G.trigger = false; return; } // reanimando: mãos ocupadas
   if (me.sprinting) { // correndo a arma fica abaixada; apertar o gatilho interrompe a corrida (como no CoD)
@@ -25425,7 +25432,7 @@ function cycleWeapon(dir) {
 // ---------- jogador local ----------
 function updateMe(dt) {
   if (!me.alive) { me.sprinting = false; return; }
-  const frozen = C.phase === 'freeze' || dsIntroLock(); /* DS: abertura da partida */
+  const frozen = C.phase === 'freeze' || dsIntroLock() || (HS.on && HS.m.trava()); /* DS: abertura da partida */
   const f = new V3(-Math.sin(me.yaw), 0, -Math.cos(me.yaw)), r = new V3(Math.cos(me.yaw), 0, -Math.sin(me.yaw));
   let fw = (bHeld('fwd') ? 1 : 0) - (bHeld('back') ? 1 : 0), st = (bHeld('right') ? 1 : 0) - (bHeld('left') ? 1 : 0);
   if (C.chatOpen || frozen || C.bombAct) fw = st = 0; // plantando/desarmando fica parado (como no CS)
@@ -25436,10 +25443,10 @@ function updateMe(dt) {
   }
   if (crouchKey && !me.crouch) { me.crouch = true; me.h = H_CROUCH; }
   else if (!crouchKey && me.crouch && !blockedAt(me.pos.x, me.pos.y, me.pos.z, H_STAND)) { me.crouch = false; me.h = H_STAND; }
-  const w = W[G.cur] || W.knife, shift = ZC.on ? bHeld('sprint') : bHeld('walk'); /* Controles: correr (Zumbis) e andar em silêncio (CS) têm tecla própria (as duas no Shift) */
+  const w = W[G.cur] || W.knife, corre = ZC.on || HS.on, shift = corre ? bHeld('sprint') : bHeld('walk'); /* Controles: correr (Zumbis) e andar em silêncio (CS) têm tecla própria (as duas no Shift) */
   // Zumbis: anda um pouco mais devagar e corre com Shift (fôlego limitado; Stamin-Up dobra o fôlego).
   // No modo CS o Shift continua sendo andar em silêncio.
-  const zmode = ZC.on, stamMax = zPerk('stam') ? 8 : 4;
+  const zmode = corre, stamMax = zPerk('stam') ? 8 : 4;
   const wantSprint = zmode && shift && fw > 0 && !me.downed && !me.crouch && !G.reloadEnd && now >= (me.noSprintUntil || 0) && !C.chatOpen;
   if (wantSprint && me.stamina > 0 && (me.onGround || me.sprinting)) { if (!me.sprinting) { G.scope = 0; G.rezoom = 0; } me.sprinting = true; }
   else me.sprinting = false;
@@ -25468,7 +25475,7 @@ function updateMe(dt) {
   me.eye = lerp(me.eye, me.downed ? .55 : me.crouch ? EYE_CROUCH : EYE_STAND, Math.min(1, dt * 14));
   const hs = Math.hypot(me.vel.x, me.vel.z);
   if (me.onGround && hs > 4) { me.stepT -= dt; if (me.stepT <= 0) { me.stepT = me.sprinting ? .27 : .36; play('step'); } }
-  if (me.pos.y < -25 && !me.suicided) { me.suicided = true; sendToHost({ t: 'suicide' }); }
+  if (me.pos.y < -25 && !me.suicided) { me.suicided = true; if (!(HS.on && HS.m.caiuDoMapa())) sendToHost({ t: 'suicide' }); }
 }
 let posT = 0;
 function sendPos(dt) {
@@ -25875,6 +25882,7 @@ function explodeMonkey(n) {
   boomFx(p);
   if (NET.isHost && Z.on) zExplode(p, n.owner, 6, 0, 'monkey', true);
   if (CAMPO.on) ctExplosao(p, 'monkey'); /* campo de tiro */
+  if (HS.on && !Z.on) HS.m.explosao(p, 'monkey', n.owner);
 }
 // ---------- flash, fogo e decoy ----------
 const fires = [], decoys = [];
@@ -25893,6 +25901,7 @@ function flashBang(n) {
   };
   if (me.alive && inGame) { const t = blind(camera.position.clone(), new V3(0, 0, -1).applyQuaternion(camera.quaternion)); if (t > .2 && now + t > (C.blindEnd || 0)) { C.blindEnd = now + t; C.blindDur = t; play('zumbido', undefined, Math.min(1, t / 3)); } }
   if (CAMPO.on) ctFlash(blind); /* cp2: campo de tiro: os bonecos e zumbis de treino também ficam cegos */
+  if (HS.on) HS.m.cega(blind);
   if (NET.isHost && !Z.on) for (const q of S.players.values()) if (q.isBot && q.alive) { const b = q.bot, t = blind(new V3(q.pos[0], q.pos[1] + 1.6, q.pos[2]), new V3(-Math.sin(b.yaw), 0, -Math.cos(b.yaw))); if (t > .3) { b.blindEnd = now + t; b.target = null; } }
 }
 function startFire(n) { // molotov / incendiária: fogo no chão por 7 s (a fumaça apaga)
@@ -25915,6 +25924,7 @@ function updateFires(dt) {
     f.sp.forEach((sp, j) => { const fl = .75 + .25 * Math.sin(now * 13 + sp.userData.ph); sp.material.opacity = .85 * k * fl; sp.scale.set(1.3 * fl, 1.9 * fl, 1); sp.position.y = f.pos.y + .45 + .15 * Math.sin(now * 7 + j); });
     if (k > .2 && now > (f.snd || 0)) { f.snd = now + rand(.6, 1); play('fogo', f.pos); } // fogo crepitando
     if (k > 0 && Math.random() < dt * 6) puff(f.pos.clone().add(new V3(rand(-2.5, 2.5), 1.2, rand(-2.5, 2.5))), 0x333333, 1.8, 1.6, 1.5);
+    if (HS.on && now < f.end) HS.m.fogo(f, dt);
     if (NET.isHost && !Z.on && now < f.end && (f.tick -= dt) <= 0) { // dano: 10 a cada 0,25 s em quem está dentro (40 por segundo)
       f.tick = .25;
       for (const q of S.players.values()) if (q.alive && Math.hypot(q.pos[0] - f.pos.x, q.pos[2] - f.pos.z) < 3 && Math.abs(q.pos[1] - f.pos.y) < 1.6) srvDamage(q.id, f.owner, 10, 'body', 'fire');
@@ -26565,7 +26575,7 @@ function srvHandle(pid, m) {
       if (!p.alive || !vec3(m.p) || !finN(m.y) || !finN(m.pi)) return;
       if (m.sq !== undefined && p.sq && m.sq !== p.sq) return; // posição de antes do último spawn (desfazia o teleporte do começo da rodada)
       const ts = finN(m.ts) && m.ts > 0 ? m.ts : 0; if (ts && ts < (p.posTs || 0)) return; const ts0 = p.posTs || 0; // canal sem ordem: ignora posição velha (ts inválido conta como 0)
-      const motivo = posPlausivel(p, m.p); if (motivo) { srvAnom(p, motivo); return; } // teleporte, voo ou fora do mapa: ignora (ver VAL)
+      if (!HS.on) { const motivo = posPlausivel(p, m.p); if (motivo) { srvAnom(p, motivo); return; } } // teleporte, voo ou fora do mapa: ignora (ver VAL); na história (sozinho) não há a quem trapacear
       p.posTs = ts;
       { const real = now - (p.posAt ?? now), dt = ts && ts0 > 0 ? Math.min(ts - ts0, real * 1.5 + .05) : real; if (dt > 0 && Math.hypot(m.p[0] - p.pos[0], m.p[2] - p.pos[2]) / Math.max(.02, dt) > 3.5) p.fastT = now; p.posAt = now; } // última vez que andou rápido (o PhD confere o deslize), no relógio de quem mandou (rede com soluços não engana), preso a 1,5× o tempo real (relógio esticado não esconde velocidade)
       (p.ph ||= []).push({ t: now, p: p.pos }); if (p.ph.length > VAL.histN) p.ph.shift(); // posições recentes (linha de visão dos tiros dos outros)
@@ -26699,6 +26709,7 @@ function srvHandle(pid, m) {
 function srvDamage(vid, aid, raw, zone, w) {
   if (CAMPO.on && vid === C.myId) return; /* campo de tiro: o jogador não toma dano (granada, C4, queda) */
   const v = S.players.get(vid); if (!v || !v.alive) return;
+  if (HS.on) { if (HS.m.imune(v)) return; raw = HS.m.dano(v, raw, aid); }
   const a0 = S.players.get(aid), ff = teamMode() && a0 && a0 !== v && a0.team === v.team;
   if (ff && (!S.st.ff || isTDM())) return; // fogo amigo desligado (no Mata-mata em times, sempre)
   if (S.st.mode === 'dm' && v.prot > now && a0 !== v) return; // acabou de nascer: protegido até atirar ou passar 2 s
@@ -26709,7 +26720,7 @@ function srvDamage(vid, aid, raw, zone, w) {
   const a = S.players.get(aid);
   broadcast({ t: 'dmg', v: vid, a: aid, hp: v.hp, ar: v.armor, d: dmg, ap: a ? [r2(a.pos[0]), r2(a.pos[2])] : null }); // R1: ap em cm (só a seta de dano da vítima usa; ia com 15 casas)
   if (v.isBot && a && a !== v) { v.bot.lastSeen = [a.pos[0], a.pos[2]]; v.bot.lastSeenT = now; v.bot.repathAt = 0; v.bot.alertYaw = Math.atan2(-(a.pos[0] - v.pos[0]), -(a.pos[2] - v.pos[2])); }
-  if (v.hp <= 0) srvKill(v, a && a !== v ? a : null, w, zone === 'head');
+  if (v.hp <= 0 && !(HS.on && HS.m.morreu(v))) srvKill(v, a && a !== v ? a : null, w, zone === 'head');
 }
 function srvKill(v, a, w, hs) {
   v.alive = false; v.hp = 0; v.deaths++; v.diedAt = now; v.respawnAt = now + RESPAWN_DM; v.mortoSeq = S.mortoSeq = (S.mortoSeq | 0) + 1; // ordem das mortes (os dois times zerados no mesmo quadro: bombTick)
@@ -26726,6 +26737,7 @@ function srvKill(v, a, w, hs) {
     if (w === 'knife' && v.gg > 0) { v.gg--; sendTo(v.id, { t: 'info', txt: 'Faca! Você voltou um nível' }); }
     if (GG[a.gg | 0] === 'knife' ? w === 'knife' : true) { a.gg = (a.gg | 0) + 1; if (a.gg < GG.length) { a.inv = ggInv(a); srvInvSync(a, GG[a.gg] === 'knife' ? null : GG[a.gg]); if (!a.isBot) sendTo(a.id, { t: 'info', txt: `Nível ${a.gg + 1}/${GG.length}: ${W[GG[a.gg]].name}` }); } }
   }
+  if (HS.on) HS.m.abate(v, a, hs);
   broadcast({ t: 'kill', k: a ? a.id : null, v: v.id, w, hs: !!hs, as: as?.id, tk: tk ? 1 : 0, kh: a && a !== v ? Math.max(0, Math.round(a.hp)) : undefined }); // kh: a vida de quem matou na hora (o "ficou com N de vida" de quem morreu)
 }
 // Wingman: metade do mapa fechada (parede invisível + cortina vermelha); o bomb da vez alterna A, B, A... a cada rodada
@@ -26780,6 +26792,7 @@ function srvSpawnDM(p) {
   srvSpawn(p, s, true);
 }
 function syncBots() {
+  if (HS.on && HS.m.elenco()) return; // times fixos da história
   const bots = [...S.players.values()].filter(p => p.isBot);
   const hum = [...S.players.values()].filter(p => !p.isBot).length, want = S.st.mode === 'rounds' && S.st.wing ? clamp(4 - hum, 0, 4) : clamp(S.st.bots | 0, 0, 7); // Wingman: completa 2x2 com bots
   for (let i = bots.length; i < want; i++) { const used = new Set([...S.players.values()].map(p => p.name)); const nm = 'Bot ' + (BOT_NAMES.find(n => !used.has('Bot ' + n)) || i); srvAddPlayer('b' + (S.nextId++), nm, true); }
@@ -26795,7 +26808,7 @@ function srvStartMatch() {
   else for (const p of S.players.values()) if (p.team) { p.team = undefined; p.color = COLORS[S.colorI++ % COLORS.length]; }
   for (const p of S.players.values()) p.gg = 0;
   for (const p of S.players.values()) { p.kills = p.deaths = p.rw = p.as = p.mvp = 0; p.money = 800; p.lossStreak = 0; p.downed = false; p.perks = []; p.maxHp = 100; p.bowie = false; p.inv = defInv(); p.armor = 0; p.helmet = false; p.alive = false; p.respawnAt = now + .3; p.pref = {}; }
-  if (S.st.mode === 'dm') { S.phase = 'live'; S.phaseEnd = now + 10 * 60; for (const p of S.players.values()) srvSpawnDM(p); broadcast({ t: 'msg', txt: dmv() ? 'MATA-MATA · ' + DMV_N[dmv()].toUpperCase() : 'MATA-MATA', sub: dmv() === 1 ? `Primeiro time a ${S.st.frags * 2} abates vence` : dmv() === 2 ? `Cada abate troca a sua arma · ${GG.length} níveis, o último é a faca` : dmv() === 3 ? `Só tiro na cabeça conta · primeiro a ${S.st.frags}` : dmv() === 4 ? 'Os bots não atiram: treine a mira (precisão e cabeça no placar de cima)' : `Primeiro a ${S.st.frags} abates vence`, dur: 4 }); }
+  if (S.st.mode === 'dm') { S.phase = 'live'; S.phaseEnd = now + 10 * 60; for (const p of S.players.values()) srvSpawnDM(p); if (!HS.on) broadcast({ t: 'msg', txt: dmv() ? 'MATA-MATA · ' + DMV_N[dmv()].toUpperCase() : 'MATA-MATA', sub: dmv() === 1 ? `Primeiro time a ${S.st.frags * 2} abates vence` : dmv() === 2 ? `Cada abate troca a sua arma · ${GG.length} níveis, o último é a faca` : dmv() === 3 ? `Só tiro na cabeça conta · primeiro a ${S.st.frags}` : dmv() === 4 ? 'Os bots não atiram: treine a mira (precisão e cabeça no placar de cima)' : `Primeiro a ${S.st.frags} abates vence`, dur: 4 }); }
   else if (S.players.size >= 2) srvStartRound();
   else { S.phase = 'warmup'; S.phaseEnd = 0; broadcast({ t: 'msg', txt: 'AQUECIMENTO', sub: 'Esperando outro jogador (ou adicione bots)', dur: 4 }); }
   srvState();
@@ -27003,6 +27016,7 @@ function srvBuy(p, item) {
   sendTo(p.id, { t: 'inv', inv: p.inv, m: p.money, ar: p.armor, hm: p.helmet ? 1 : 0, got: item });
 }
 function botBuy(p) {
+  if (HS.on && HS.m.botBuy(p)) return;
   const m = p.money, ct = p.team === 'ct', R1 = (S.st?.rounds || 13) - 1, pistol = !S.ot && (S.round === 1 || S.round === R1 + 1);
   if (!isR()) { if (!p.inv.primary && m >= 2700) srvBuy(p, Math.random() < .5 ? 'ak47' : 'm4'); return; }
   if (!p.inv.primary && !pistol) {
@@ -27161,7 +27175,7 @@ function botNoUltimo(b, pos) {
 }
 function botThink(p, dt) {
   if (!p.alive) return;
-  const b = p.bot, body = b.body, pos = body.pos, D = BOT_DIFF[S.st.diff | 0] || BOT_DIFF[1];
+  const b = p.bot, body = b.body, pos = body.pos, D = (HS.on && p.dif) || BOT_DIFF[S.st.diff | 0] || BOT_DIFF[1]; /* p.dif: dificuldade por bot (história) */
   const frozen = S.phase === 'freeze';
   const eye = new V3(pos.x, pos.y + EYE_STAND, pos.z);
   let tgt = null, td = 1e9;
@@ -29070,6 +29084,7 @@ function thunderBlast(w, mz) { // Arma Trovão: onda de ar que derruba tudo num 
     sendToHost({ t: 'zhit', v: zc.id, dmg: 1e7, z: 'body', w: G.cur }); n++;
   }
   if (CAMPO.on) n += ctCone(o, f, range, cosA); /* campo de tiro */
+  if (HS.on) n += HS.m.cone(o, f, range, cosA);
   if (n) { showHitmarker(false); play('hit'); } // zv2-A10: som de acerto como no Winter's Howl (só o marcador aparecia)
   thunderFx(mz, f, range);
   sendToHost({ t: 'shot', w: G.cur, o: [r3(mz.x), r3(mz.y), r3(mz.z)], e: [[r3(mz.x + f.x * 8), r3(mz.y + f.y * 8), r3(mz.z + f.z * 8)]] });
@@ -29090,6 +29105,7 @@ function frostBlast(w, mz) { // Winter's Howl: cone de gelo; quem sobrevive fica
   for (const [dist, zc, c] of hits.slice(0, F.n)) { sendToHost({ t: 'zhit', v: zc.id, dmg: Math.round(w.dmg * (1 - .4 * dist / F.range)), z: 'body', w: G.cur, sp: 1 }); puff(c, 0xcff0ff, .6, .4, 0); }
   if (hits.length) { showHitmarker(false); play('hit'); }
   if (CAMPO.on && ctGelo(o, f, w)) { showHitmarker(false); play('hit'); } /* campo de tiro */
+  if (HS.on && HS.m.gelo(o, f, w)) { showHitmarker(false); play('hit'); }
   frostFx(mz, f, w);
   sendToHost({ t: 'shot', w: G.cur, o: [r3(mz.x), r3(mz.y), r3(mz.z)], e: [[r3(mz.x + f.x * 8), r3(mz.y + f.y * 8), r3(mz.z + f.z * 8)]] });
 }
@@ -29473,7 +29489,7 @@ function zStartGame() {
     srvSpawn(p, zSpawnPoint(i++), true, Math.PI); p.hp = p.maxHp;
   }
   if (CAMP.on && CAMP.modo === 'campanha') campComeca(); // objetivos do mapa: a primeira etapa
-  broadcast({ t: 'msg', txt: 'SOBREVIVA', sub: 'Mate zumbis para ganhar pontos · F para comprar e abrir portas', dur: 4.5 });
+  if (!HS.on) broadcast({ t: 'msg', txt: 'SOBREVIVA', sub: 'Mate zumbis para ganhar pontos · F para comprar e abrir portas', dur: 4.5 });
   srvState();
 }
 function zStartRound() {
@@ -29543,12 +29559,13 @@ function zTickPlayers(dt) {
 function zHurt(p, dmg, from, semDW) { // semDW: dano autoinfligido não aciona o Dying Wish (senão ficava intocável quando quisesse)
   if (p.campAlvo) return campDanoAlvo(p, dmg, from); // O3-D02: alvo falso da campanha (gerador, NPC)
   if (!p.alive || p.downed || S.phase === 'over' || !(dmg > 0) || p.dwEnd > now) return; // Dying Wish: intocável por alguns segundos
+  if (HS.on) { if (HS.m.imune(p)) return; dmg = HS.m.dano(p, dmg, 'z'); }
   let dw = false;
   if (!semDW && dmg >= p.hp && p.perks.includes('dying') && now >= (p.dwCd || 0)) { dw = true; dmg = Math.max(0, p.hp - 1); p.dwEnd = now + ZPK.dwInv; p.dwCd = now + ZPK.dwCd; } // golpe fatal: fica com 1 de vida
   p.hp = Math.max(0, p.hp - dmg); p.lastHurt = now;
   sendTo(p.id, { t: 'dmg', v: p.id, a: null, hp: Math.round(p.hp), ar: 0, d: Math.round(dmg), ap: from ? [r2(from.x), r2(from.z)] : null }); // só a vítima: os outros veem a vida no 'state' (era ~40% das mensagens do canal confiável)
   if (dw) broadcast({ t: 'zfx', k: 'dw', id: p.id });
-  if (p.hp <= 0) zDown(p);
+  if (p.hp <= 0 && !(HS.on && HS.m.morreu(p))) zDown(p);
 }
 function zWidow(p) { // Widow's Wine: golpe recebido solta a teia (prende quem está perto)
   if (!p.alive || p.downed || !p.perks.includes('widow') || !(p.widow > 0) || now < (p.widowT || 0)) return;
@@ -29616,7 +29633,7 @@ function zSpawnOne() {
     ZD.windows.forEach((w, i) => { if (act.has(w.room)) cands.push({ i, x: w.x, z: w.z }); });
     ZD.risers.forEach(rz => { if (act.has(rz[2])) cands.push({ i: -1, x: rz[0], z: rz[1] }); });
     if (!cands.length) return false;
-    if (campNasce(z, cands)) return false; // O3-D03: a campanha pode trocar os pontos (água, portão); sem ponto, tenta depois
+    if (HS.on) HS.m.zNasce(z, cands); if (campNasce(z, cands)) return false; // O3-D03: a campanha pode trocar os pontos (água, portão); sem ponto, tenta depois
     let tot = 0;
     for (const c of cands) { let md = 200; for (const q of tg) md = Math.min(md, Math.hypot(q.pos[0] - c.x, q.pos[2] - c.z)); c.wt = (c.i < 0 && md < 4 ? .03 : md > 80 ? .1 : 1) / (1 + (md / 10) ** 2); tot += c.wt; } // prefere perto dos jogadores (mas não sai do chão no pé de ninguém; longe demais quase nunca, nos mapas grandes)
     let pick = Math.random() * tot, c = cands[cands.length - 1]; for (const cc of cands) { pick -= cc.wt; if (pick <= 0) { c = cc; break; } }
@@ -29820,7 +29837,7 @@ function zTickClouds() { // nuvem do Tóxico (7 s, 2,8 m): tira vida de quem fic
     for (const c of Z.clouds) if (Math.hypot(p.pos[0] - c.x, p.pos[2] - c.z) < 2.8 && Math.abs(p.pos[1] - c.y) < 2.5) { p.toxT = now + .5; zHurt(p, dmg, null); break; }
   }
 }
-function zRecycle(z) { Z.zs.delete(z.id); Z.toSpawn++; if (z.dog && !Z.dogRound) Z.mistaCaes++; /* cão da rodada mista volta como cão (revisor) */ else if (z.kind) Z.reQ.push([z.kind, ZKIND[z.kind].chefe ? z.hp : 0, z.maxHp]); broadcast({ t: 'zgone', id: z.id }); } // especial volta para a fila com o mesmo tipo
+function zRecycle(z) { if (HS.on && HS.m.zSumiu(z)) return; Z.zs.delete(z.id); Z.toSpawn++; if (z.dog && !Z.dogRound) Z.mistaCaes++; /* cão da rodada mista volta como cão (revisor) */ else if (z.kind) Z.reQ.push([z.kind, ZKIND[z.kind].chefe ? z.hp : 0, z.maxHp]); broadcast({ t: 'zgone', id: z.id }); } // especial volta para a fila com o mesmo tipo
 const ZSEE_R = 45, ZSEE_MAX = 60, _zsA = new V3(), _zsB = new V3();
 function zSeen(z) { const P = z.body.pos; _zsB.set(P.x, P.y + 1.1, P.z); for (const q of S.players.values()) { if (!q.alive) continue; const d = hyp(q.pos[0] - P.x, q.pos[2] - P.z); if (d > ZSEE_R) continue; _zsA.set(q.pos[0], q.pos[1] + 1.6, q.pos[2]); if (losClear(_zsA, _zsB) || losClear(_zsA, _zsB.set(P.x, P.y + 1.7, P.z))) return true; _zsB.set(P.x, P.y + 1.1, P.z); } return false; }
 function zSeenHold(z) { if (!zSeen(z)) { z.hold0 = 0; return false; } if (!z.hold0) z.hold0 = now; return now - z.hold0 < ZSEE_MAX; } // visto: adia (o jogador pode matar)
@@ -29901,7 +29918,7 @@ function zTickClays() {
     if (now - c.t0 < ZCLAY.arm) continue;
     let hit = false;
     for (const z of Z.zs.values()) { if (z.st !== 'in' && z.st !== 'vault') continue; const P = z.body.pos; if ((P.x - c.x) ** 2 + (P.z - c.z) ** 2 < ZCLAY.r * ZCLAY.r && Math.abs(P.y - c.y) < 1.2) { hit = true; break; } }
-    if (!hit) continue;
+    if (!hit && !(HS.on && HS.m.perto(c, ZCLAY.r))) continue;
     Z.clays.splice(i, 1); broadcast({ t: 'zclayx', id: c.id, b: 1 });
     zExplode(new V3(c.x, c.y + .4, c.z), c.own, ZCLAY.boom, Math.min(6000, 500 + 150 * Z.round), 'clay', false);
   }
@@ -35339,6 +35356,7 @@ function zWorldState() {
 }
 function zExplode(pos, owner, r, dmgMax, w, insta) { // granada / macaco
   if (S.phase === 'over') return;
+  if (HS.on) HS.m.explosao(pos, w, owner, r);
   const p = S.players.get(owner);
   for (const z of [...Z.zs.values()]) {
     const c = z.body.pos.clone(); c.y += z.dog ? .5 : 1; const d = c.distanceTo(pos);
@@ -35356,7 +35374,7 @@ function zExplode(pos, owner, r, dmgMax, w, insta) { // granada / macaco
 // Cliente: mensagens
 // ================================================================
 // o que chega do host é entrada não confiável (o host é outro jogador): forma conferida aqui, e uma mensagem malformada não derruba o cliente
-const saneSt = st => { st = st && typeof st === 'object' ? st : {}; return { ...st, map: Object.hasOwn(MAPS, st.map) ? st.map : 'arena', mode: ['rounds', 'dm', 'zombies'].includes(st.mode) ? st.mode : 'rounds', rounds: st.rounds | 0, frags: st.frags | 0, dmv: clamp(st.dmv | 0, 0, 4), wing: st.wing ? 1 : 0, bots: clamp(st.bots | 0, 0, 7), diff: st.diff | 0, zdiff: clamp(st.zdiff | 0, 0, ZDIFF.length - 1), ...campSaneSt(st) }; }; // O3-D02: zmode e ato
+const saneSt = st => { st = st && typeof st === 'object' ? st : {}; const { hist, ...resto } = st; /* a marca da história nunca vai para o lobby */ return { ...resto, map: Object.hasOwn(MAPS, st.map) ? st.map : 'arena', mode: ['rounds', 'dm', 'zombies'].includes(st.mode) ? st.mode : 'rounds', rounds: st.rounds | 0, frags: st.frags | 0, dmv: clamp(st.dmv | 0, 0, 4), wing: st.wing ? 1 : 0, bots: clamp(st.bots | 0, 0, 7), diff: st.diff | 0, zdiff: clamp(st.zdiff | 0, 0, ZDIFF.length - 1), ...campSaneSt(st) }; }; // O3-D02: zmode e ato
 function sanePl(pl) {
   pl.id = String(pl.id); pl.n = String(pl.n ?? '').slice(0, 20); pl.c = /^#[0-9a-f]{3,8}$/i.test(pl.c) ? pl.c : '#cccccc';
   for (const k of ['hp', 'ar', 'm', 'rw', 'mh', 'bl', 'rv']) pl[k] = +pl[k] || 0;
@@ -35513,7 +35531,7 @@ function onMsgInner(m) {
       if (m.id === C.myId) { zSetDowned(false); me.alive = false; C.deadAt = now; C.spec = null; centerMsg('VOCÊ SANGROU', 'Você volta na próxima rodada', 3); }
       else { const rp = R.get(m.id); if (rp) { rp.downed = false; rp.alive = false; } }
       break;
-    case 'zover': { const r = clamp(m.r | 0, 0, 200); stat('zr', r); grantXP(30 + 8 * r); ZC.over = true; play('over'); dsEndScreen(false, r); centerMsg('FIM DE JOGO', `${C.players.size > 1 ? 'Vocês sobreviveram' : 'Você sobreviveu'} ${r} rodada${r === 1 ? '' : 's'} · recomeça em 12s`, 11); break; } // teto de 200: um host editado mandava r: 1e9 e virava milhões de caixas
+    case 'zover': { if (HS.on) break; const r = clamp(m.r | 0, 0, 200); stat('zr', r); grantXP(30 + 8 * r); ZC.over = true; play('over'); dsEndScreen(false, r); centerMsg('FIM DE JOGO', `${C.players.size > 1 ? 'Vocês sobreviveram' : 'Você sobreviveu'} ${r} rodada${r === 1 ? '' : 's'} · recomeça em 12s`, 11); break; } // teto de 200: um host editado mandava r: 1e9 e virava milhões de caixas
     case 'pts': me.money = +m.m || 0; zPopup(+m.n || 0); if (m.n < 0) play('kaching'); break;
     case 'ammo': if (isW(m.w)) { G.ammo[m.w] = { mag: wMag(m.w), res: W[m.w].res }; play('kaching'); } break;
     case 'zbowie': ZC.bowie = true; if (W[G.cur]?.slot === 'knife') vmSetWeapon(G.cur); play('kaching'); centerMsg('FACA BOWIE', 'Facadas muito mais fortes', 2); break;
@@ -35528,7 +35546,7 @@ function onMsgInner(m) {
       }
       break;
     }
-    case 'mend': grantXP(m.w === C.myId ? 150 : 40); stat('m'); if (m.w === C.myId) stat('w'); fimPartida(m.w === C.myId); dsEndScreen(m.w === C.myId); break;
+    case 'mend': if (HS.on) { HS.m.fim(m); break; } grantXP(m.w === C.myId ? 150 : 40); stat('m'); if (m.w === C.myId) stat('w'); fimPartida(m.w === C.myId); dsEndScreen(m.w === C.myId); break;
     case 'kill': {
       feedAdd(m.k, m.v, m.w, m.hs, m.as, m.tk, m.wb);
       if (C.st?.mode !== 'zombies') { if (m.k === C.myId && m.v !== C.myId) dsKill(m); if (m.v === C.myId) { DS.life = 0; DS.lastKiller = m.k; } } /* DS: medalhas */
@@ -35772,7 +35790,7 @@ const DS_OBJ = {
 function dsIntroAllowed() { return !(window.__semIntro || navigator.webdriver) || window.__comIntro; }
 function dsIntroStart(force) {
   if (!inGame || !C.st || !curMap || (!force && !dsIntroAllowed())) return false;
-  if (!force && C.st.mode === 'dm') return false; /* mata-mata: já entra jogando (a varredura travava os controles 3,6 s e a proteção do renascer é de 2 s) */
+  if (!force && HS.on) return false; if (!force && C.st.mode === 'dm') return false; /* mata-mata: já entra jogando (a varredura travava os controles 3,6 s e a proteção do renascer é de 2 s) */
   if (!force && (C.st.mode === 'rounds' ? C.phase !== 'freeze' && C.phase !== 'warmup' : C.st.mode === 'zombies' && ZC.round >= 1)) return false; /* QA: quem entra no meio (ou termina de aquecer o mapa com a rodada valendo) não fica 4-7 s sem controle */
   const M = curMap, mode = C.st.mode, rm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const dur = rm ? 2.2 : mode === 'dm' ? 3.6 : 4.4, cd = mode === 'rounds' ? 0 : mode === 'dm' ? 0 : 3;
@@ -36060,11 +36078,11 @@ function bombHud(dt) {
   const mine = C.players.get(C.myId); let tip = '';
   if (B && me.alive && C.phase === 'live') {
     const site = inSite(me.pos.x, me.pos.z);
-    if (B.s === 'carried' && B.by === C.myId) tip = site ? `Segure <b>${esc(kN('pick'))}</b> para plantar no bomb ${site}` : `Você está com a bomba · leve ao bomb ${wingSite() || 'A ou B'} · <b>${esc(kN('slot5'))}</b> pega na mão, <b>${esc(kN('drop'))}</b> larga`;
-    else if (B.s === 'planted' && mine?.tm === 'ct' && Math.hypot(me.pos.x - B.p[0], me.pos.z - B.p[2]) < 2) tip = `Segure <b>${esc(kN('pick'))}</b> para desarmar (${mine.kt ? 5 : 10} s)`;
-    if (bHeld('pick') && tip && C.actEnd <= now && now > (C.eT || 0)) { C.eT = now + .4; sendToHost({ t: 'bomb', on: 1 }); }
+    if (B.s === 'carried' && B.by === C.myId) tip = site ? `Segure <b>${esc(kN(HS.on ? 'use' : 'pick'))}</b> para plantar no bomb ${site}` : `Você está com a bomba · leve ao bomb ${wingSite() || 'A ou B'} · <b>${esc(kN('slot5'))}</b> pega na mão, <b>${esc(kN('drop'))}</b> larga`;
+    else if (B.s === 'planted' && mine?.tm === 'ct' && Math.hypot(me.pos.x - B.p[0], me.pos.z - B.p[2]) < 2) tip = `Segure <b>${esc(kN(HS.on ? 'use' : 'pick'))}</b> para desarmar (${mine.kt ? 5 : 10} s)`;
+    if (bHeld(HS.on ? 'use' : 'pick') && tip && C.actEnd <= now && now > (C.eT || 0)) { C.eT = now + .4; sendToHost({ t: 'bomb', on: 1 }); }
   }
-  const acting = !!(B && me.alive && bHeld('pick') && /Segure/.test(tip)) || C.actEnd > now; // plantando/desarmando: mãos ocupadas, sem arma e sem tiro
+  const acting = !!(B && me.alive && bHeld(HS.on ? 'use' : 'pick') && /Segure/.test(tip)) || C.actEnd > now; // plantando/desarmando: mãos ocupadas, sem arma e sem tiro
   if (acting && !C.bombAct) { G.trigger = false; G.scope = 0; G.rezoom = 0; G.burstN = 0; G.reload = null; G.reloadEnd = 0; }
   if (!acting && C.bombAct) G.switchEnd = Math.max(G.switchEnd, now + .35); // larga a bomba/o alicate e saca a arma de novo
   C.bombAct = acting;
@@ -36269,7 +36287,7 @@ function renderBuy() {
   setHTML('buy', `<div class="bmwrap"><div class="bmtop"><div><div class="bmt">LOJA</div><div class="bmh">Clique para comprar · <b>${esc(kN('buy'))}</b> ou <b>Esc</b> fecha</div></div><div class="bmcred"><span>DINHEIRO</span>${free ? 'GRÁTIS' : '$' + money}</div></div>
     <div class="bmgrid">${cols}</div><div class="bmcat">Equipamento</div><div class="bmgear">${BUY_GEAR.filter(id => (id !== 'kit' || (C.st?.mode === 'rounds' && C.players.get(C.myId)?.tm === 'ct')) && !(C.st?.mode === 'rounds' && TEAMW[id] && TEAMW[id] !== C.players.get(C.myId)?.tm)).map(id => card(id, true)).join('')}</div></div>`);
 }
-function openBuy() { if (!me.alive || ZC.on) return; C.buyOpen = true; hudCache.buy = null; renderBuy(); $('#click').classList.add('hidden'); document.exitPointerLock?.(); } /* a loja aberta antes de travar o mouse ficava embaixo do "Clique para jogar" (o clique no meio da loja travava o mouse em vez de comprar) */
+function openBuy() { if (!me.alive || ZC.on || (HS.on && !HS.m.loja())) return; C.buyOpen = true; hudCache.buy = null; renderBuy(); $('#click').classList.add('hidden'); document.exitPointerLock?.(); } /* a loja aberta antes de travar o mouse ficava embaixo do "Clique para jogar" (o clique no meio da loja travava o mouse em vez de comprar) */
 function closeBuy() { C.buyOpen = false; renderBuy(); if (inGame && !locked()) $('#click').classList.remove('hidden'); requestLock(); } /* sem a trava (pedido recusado) o aviso volta; com ela o pointerlockchange tira */
 $('#buy').addEventListener('click', e => {
   const c = e.target.closest('[data-buy]'); if (!c) return;
@@ -36300,7 +36318,7 @@ const BIND_DEF = [
     ['drop', 'Largar a arma (com a faca: a bomba)', 'cs', ['KeyG']]]],
   ['Interação', [
     ['use', 'Usar (Zumbis): comprar, abrir, consertar, reanimar', 'z', ['KeyF']], ['pick', 'Usar (CS): pegar arma do chão, plantar/desarmar, estação do campo', 'cs', ['KeyE']],
-    ['buy', 'Loja', 'cs', ['KeyB']], ['flashlight', 'Lanterna (Zumbis)', 'z', ['KeyL']], ['mark', 'Marcar um ponto', 'g', ['KeyZ', 'Mouse1']], ['team', 'Trocar de time (Rodadas)', 'r', ['KeyK']]]],
+    ['buy', 'Loja', 'cs', ['KeyB']], ['flashlight', 'Lanterna (Zumbis)', 'z', ['KeyL']], ['mark', 'Marcar um ponto', 'g', ['KeyZ', 'Mouse1']], ['team', 'Trocar de time (Rodadas)', 'r', ['KeyK']], ['respirar', 'Respirar (História)', 'hist', ['KeyX']], ['caderneta', 'Caderneta (História)', 'hist', ['KeyJ']]]],
   ['Tela e conversa', [
     ['board', 'Placar (segurar)', 'g', ['Tab']], ['chat', 'Chat', 'g', ['KeyY', 'Enter']], ['teamchat', 'Chat do time (Rodadas)', 'r', ['KeyU']],
     ['map', 'Mapa inteiro', 'g', ['KeyM']], ['reset', 'Campo de Tiro: zerar as estatísticas', 'campo', ['KeyH']]]],
@@ -36309,7 +36327,7 @@ const BIND_A = Object.fromEntries(BIND_DEF.flatMap(([, L]) => L.map(([id, txt, c
 const BIND_PAR = [['use', 'inspect']]; /* podem dividir a tecla de propósito: F usa o que está perto e, sem nada perto, inspeciona */
 const BIND_FIXA = ['Escape']; /* Esc: pausa (não se troca) */
 const BIND = { cur: {}, by: new Map(), lay: null };
-const bindCtxJunto = (a, b) => a === 'g' || b === 'g' || a === b || (a === 'cs' && (b === 'r' || b === 'campo')) || (b === 'cs' && (a === 'r' || a === 'campo'));
+const bindCtxJunto = (a, b) => a === 'g' || b === 'g' || a === b || (a === 'cs' && (b === 'r' || b === 'campo')) || (b === 'cs' && (a === 'r' || a === 'campo')) || (a === 'z' && b === 'hist') || (a === 'hist' && b === 'z');
 const bindPar = (a, b) => BIND_PAR.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
 function bindNorm(code) { return { ControlRight: 'ControlLeft', ShiftRight: 'ShiftLeft', AltRight: 'AltLeft', MetaRight: 'MetaLeft' }[code] || code; } /* as duas teclas de Ctrl/Shift valem igual (como antes) */
 function bindLoad() {
@@ -36355,6 +36373,7 @@ try { navigator.keyboard?.getLayoutMap?.().then(m => { BIND.lay = m; }).catch(()
 // ================================================================
 addEventListener('keydown', e => {
   if (!inGame || BIND.cap) return; /* BIND.cap: Controles esperando uma tecla */
+  if (HS.on && !C.chatOpen && HS.m.tecla(e)) { e.preventDefault(); return; } /* história: diálogo, escolha, pular cena, caderneta */
   if (DS.intro && e.code === 'Space') { dsIntroSkip(); e.preventDefault(); return; } /* DS: pula a abertura */
   const code = bindNorm(e.code);
   if (C.chatOpen) {
@@ -36386,13 +36405,14 @@ function inputDown(code) { // tecla, botão do mouse ou roda apertados (já com 
 }
 function inputUp(code) { for (const a of bindActs(code)) actUp(a); }
 function actDown(a, code) {
+  if (HS.on && HS.m.acao(a, code)) return;
   switch (a) {
     case 'fire': btnDown(0); break;
     case 'aim': btnDown(2); break;
     case 'use': if (ZC.on && ZC.act) zUse(); break; // zumbi: usa o que está perto
-    case 'inspect': if (!(ZC.on && ZC.act && bindIs(code, 'use'))) armaInspect(); break; // na mesma tecla do Usar: só sem nada perto
+    case 'inspect': if (!(((ZC.on && ZC.act) || (HS.on && HS.m.temUso())) && bindIs(code, 'use'))) armaInspect(); break; // na mesma tecla do Usar: só sem nada perto
     case 'map': if (C.st?.mode === 'rounds' || (ZC.on && inGame)) { RMM.big = !RMM.big; RMM.tb = 0; } break; // radar do modo Rodadas: alterna o mapa inteiro (o minimapa do modo Zumbi saiu na zumbi-v2)
-    case 'melee': if (ZC.on && me.alive && !me.sprinting && !(ZC.revLocal > 0) && now >= G.nextFire && now >= G.switchEnd) knifeAttack(false); break;
+    case 'melee': if ((ZC.on || HS.on) && me.alive && !me.sprinting && !(ZC.revLocal > 0) && now >= G.nextFire && now >= G.switchEnd) knifeAttack(false); break;
     case 'slot1': G.inv.primary && equip(G.inv.primary); break;
     case 'slot2': G.inv.secondary && equip(G.inv.secondary); break;
     case 'slot5': if (C.st?.mode === 'rounds' && C.bomb?.s === 'carried' && C.bomb.by === C.myId) { C.bombHand = !C.bombHand; G.trigger = false; G.scope = 0; G.rezoom = 0; if (!C.bombHand) G.switchEnd = Math.max(G.switchEnd, now + .35); } else G.inv.third && equip(G.inv.third); break; // Rodadas: bomba na mão; senão a terceira arma (Mule Kick)
@@ -36412,13 +36432,13 @@ function actDown(a, code) {
     case 'reset': if (CAMPO.on) ctZerar(); break; /* campo de tiro: zera as estatísticas */
     case 'mark': sendMark(); break;
     case 'team': if (C.st?.mode === 'rounds') switchTeam(); break;
-    case 'flashlight': if (ZC.on) { CFG.lant = !CFG.lant; save('lant', CFG.lant); play('empty'); toast(CFG.lant ? `Lanterna ligada (${kN('flashlight')})` : `Lanterna desligada (${kN('flashlight')})`); } break;
+    case 'flashlight': if (ZC.on || HS.on) { CFG.lant = !CFG.lant; save('lant', CFG.lant); play('empty'); toast(CFG.lant ? `Lanterna ligada (${kN('flashlight')})` : `Lanterna desligada (${kN('flashlight')})`); } break;
     case 'jump': if (!me.alive) cycleSpec(); break;
   }
 }
 function actUp(a) {
   if (a === 'board') C.showBoard = false;
-  else if (a === 'pick' && C.st?.mode === 'rounds') sendToHost({ t: 'bomb', on: 0 });
+  else if (a === (HS.on ? 'use' : 'pick') && C.st?.mode === 'rounds') sendToHost({ t: 'bomb', on: 0 });
   else if (a === 'fire') btnUp(0);
   else if (a === 'aim') btnUp(2);
 }
@@ -36457,7 +36477,7 @@ addEventListener('mousemove', e => {
   mouseAvg = mouseAvg * .8 + mag * .2;
   const w = W[G.cur], fovK = (w?.scope && G.scope > 0) ? w.scope[G.scope - 1] / CFG.fov : 1;
   const k = .0022 * CFG.sens * fovK * (1 - .2 * (G.ads || 0));
-  if (me.alive) { me.yaw -= e.movementX * k; me.pitch = clamp(me.pitch - e.movementY * k, -1.55, 1.55); }
+  if (me.alive && !(HS.on && HS.m.semOlhar())) { me.yaw -= e.movementX * k; me.pitch = clamp(me.pitch - e.movementY * k, -1.55, 1.55); }
   mouseDX += e.movementX;
 });
 addEventListener('wheel', e => { if (!inGame || !locked() || BIND.cap || !e.deltaY) return; const code = e.deltaY > 0 ? 'WheelDown' : 'WheelUp'; keys[code] = true; clearTimeout(BIND['t' + code]); BIND['t' + code] = setTimeout(() => { keys[code] = false; inputUp(code); }, 90); inputDown(code); }); /* a roda é um toque: segura a ação 90 ms (pular na roda funciona) */
@@ -36485,7 +36505,7 @@ function requestLock() {
 document.addEventListener('pointerlockchange', () => {
   if (!inGame) return;
   if (locked()) { $('#pause').classList.add('hidden'); $('#click').classList.add('hidden'); if (me.alive) sendToHost({ t: 'ctl' }); } // ver CTL_MAX
-  else if (C.buyOpen || CAMPO.painel) { for (const k in keys) keys[k] = false; mouseDown = false; G.adsHold = false; } // loja aberta: o mouse fica solto para clicar
+  else if (C.buyOpen || CAMPO.painel || (HS.on && HS.m.mouseSolto())) { for (const k in keys) keys[k] = false; mouseDown = false; G.adsHold = false; } // loja aberta: o mouse fica solto para clicar
   else if (!C.chatOpen) { showPause(); for (const k in keys) keys[k] = false; mouseDown = false; G.adsHold = false; }
 });
 function cycleSpec() {
@@ -36631,7 +36651,7 @@ const CTL = { msg: null }; /* msg: { id, slot, code, com: [ações que já usam 
 function ctlUI() {
   const el = $('#ctlBox'); if (!el) return;
   const cap = BIND.cap, M = CTL.msg, mud = id => { const a = BIND_A[id], L = BIND.cur[id]; return L[0] !== (a.d[0] || null) || L[1] !== (a.d[1] || null); };
-  const ctxT = { cs: 'CS', z: 'Zumbis', r: 'Rodadas', campo: 'Campo' };
+  const ctxT = { cs: 'CS', z: 'Zumbis', r: 'Rodadas', campo: 'Campo', hist: 'História' };
   const slotB = (id, i) => { const c = BIND.cur[id][i], on = cap && cap.id === id && cap.slot === i;
     return `<button type="button" class="ctlK${on ? ' cap' : ''}${c ? '' : ' vazio'}" data-ctl="${id}" data-i="${i}" aria-label="${esc(BIND_A[id].txt)}: tecla ${i + 1}">${on ? 'Aperte...' : esc(c ? bindNome(c) : '—')}</button>`; };
   const linha = id => {
@@ -36768,19 +36788,20 @@ function cleanProf(d) {
   const eq0 = d.equipped && typeof d.equipped === 'object' ? { ...d.equipped } : {}; for (const [w, f] of Object.entries(eq0)) if (typeof f === 'string' && Object.hasOwn(SKIN_FORA, f)) eq0[w] = SKIN_FORA[f][1]; // sk1: equipada continua equipada (a substituta)
   p.equipped = cleanSk(eq0); for (const [w, f] of Object.entries(p.equipped)) if (w !== '_faca' && !p.items.includes(w + ':' + f)) delete p.equipped[w];
   delete p.equipped._av; delete p.equipped._lv; delete p.equipped._w; p.av = avtLimpa(d.av) || avtLimpa(load('avatar', null)) || ''; // avatar (aba Personagem); a cópia em 'avatar' cobre a conta na nuvem
+  const h = load('hist.' + (PROF.uid || 'guest'), null); if (h && typeof h === 'object') p.hist = h; // progresso da história: só neste aparelho; quem usa passa pelo histLimpa
   return p;
 }
 const profKey = () => 'prof.' + (PROF.uid || 'guest');
 function profLoadLocal() { const d = load(profKey(), null); PROF.data = d ? cleanProf(d) : newProfile(); if (d && SKM.n) save(profKey(), PROF.data); } // sk1: perfil com skin tirada: grava já trocado
 const TXP_NUVEM = false; // o XP total (nível) só vai para a nuvem depois de publicar o firestore.rules com o campo txp; até lá fica no localStorage e as estatísticas (que já sobem) dão o piso
-const AV_NUVEM = false; // o avatar só vai para a nuvem depois de publicar o firestore.rules com o campo av (senão a gravação inteira é recusada)
+const AV_NUVEM = false; const HIST_NUVEM = false; /* o hist (história) idem */ // o avatar só vai para a nuvem depois de publicar o firestore.rules com o campo av (senão a gravação inteira é recusada)
 function profSave(now_) {
   if (!PROF.data) return;
   save(profKey(), PROF.data);
   if (!PROF.cloud) return;
   clearTimeout(PROF.saveT);
   const gravar = async (imediato) => {
-    try { const { av, txp, ...dados } = PROF.data; if (AV_NUVEM) dados.av = av; if (TXP_NUVEM) dados.txp = Math.min(txp || 0, (PROF.txpNuvem || 0) + 5000); /* firestore.rules (saltoOk) recusa salto > 5000: sobe em degraus */ await FB.F.setDoc(FB.F.doc(FB.db, 'players', PROF.uid), { ...dados, name: PROF.name, upd: FB.F.serverTimestamp() }, { merge: true }); if (TXP_NUVEM) PROF.txpNuvem = dados.txp; PROF.retentou = false; }
+    try { const { av, txp, hist, ...dados } = PROF.data; if (HIST_NUVEM && hist) dados.hist = hist; if (AV_NUVEM) dados.av = av; if (TXP_NUVEM) dados.txp = Math.min(txp || 0, (PROF.txpNuvem || 0) + 5000); /* firestore.rules (saltoOk) recusa salto > 5000: sobe em degraus */ await FB.F.setDoc(FB.F.doc(FB.db, 'players', PROF.uid), { ...dados, name: PROF.name, upd: FB.F.serverTimestamp() }, { merge: true }); if (TXP_NUVEM) PROF.txpNuvem = dados.txp; PROF.retentou = false; }
     catch (e) {
       // as regras do Firestore (firestore.rules) aceitam uma gravação por segundo: duas imediatas no mesmo segundo (abrir caixa e esconder a aba) são refeitas em silêncio
       if (imediato && e.code === 'permission-denied' && !PROF.retentou) { PROF.retentou = true; clearTimeout(PROF.saveT); PROF.saveT = setTimeout(() => gravar(false), 3100); return; }
@@ -36815,8 +36836,9 @@ async function profOnUser(u) {
     let mig = 0; if (snap.exists()) { PROF.txpNuvem = Math.max(0, +snap.data().txp || 0); PROF.data = cleanProf(snap.data()); mig = SKM.n; const loc = load(profKey(), null); PROF.data.txp = Math.max(PROF.data.txp, Math.min(1e9, +loc?.txp || 0)); } /* o nível guardado neste navegador não regride */
     else { // conta nova: leva junto o que foi ganho como convidado neste navegador
       const guest = load('prof.guest', null);
+      const hg = load('hist.guest', null); if (hg && !load('hist.' + u.uid, null)) { save('hist.' + u.uid, hg); save('hist.guest', null); } // o progresso da história do convidado vai junto
       PROF.data = guest ? cleanProf(guest) : newProfile();
-      const { txp, ...ini } = PROF.data; await FB.F.setDoc(ref, { ...ini, ...(TXP_NUVEM ? { txp: (PROF.txpNuvem = Math.min(txp || 0, 5000)) } : {}), name: PROF.name, created: FB.F.serverTimestamp() }, { merge: true });
+      const { txp, hist, ...ini } = PROF.data; await FB.F.setDoc(ref, { ...ini, ...(HIST_NUVEM && hist ? { hist } : {}), ...(TXP_NUVEM ? { txp: (PROF.txpNuvem = Math.min(txp || 0, 5000)) } : {}), name: PROF.name, created: FB.F.serverTimestamp() }, { merge: true });
       if (guest) save('prof.guest', newProfile(0));
     }
     PROF.cloud = true; PROF.status = ''; save(profKey(), PROF.data); nameSync(); frStart(); if (mig) profSave(true); // sk1: a nuvem também fica sem as skins tiradas
@@ -36888,7 +36910,7 @@ function frStart() {
   }, frErr));
   frPing(true); FR.iv = setInterval(() => { frPing(true); frSeen(); }, 60e3);
 }
-function stat(k, v = 1) { const d = PROF.data; if (!d || CAMPO.on) return; const t = d.st || (d.st = {}); t[k] = k === 'zr' ? Math.max(t[k] || 0, v) : (t[k] || 0) + v; profSave(); }
+function stat(k, v = 1) { const d = PROF.data; if (!d || CAMPO.on || HS.on) return; const t = d.st || (d.st = {}); t[k] = k === 'zr' ? Math.max(t[k] || 0, v) : (t[k] || 0) + v; profSave(); }
 function frPing(force) { // "visto agora", a sala em que estou (amigos entram por ela) e as estatísticas (ranking entre amigos)
   if (!PROF.cloud || !PROF.user) return;
   const room = (LB.on || inGame) && NET.code ? NET.code : '';
@@ -36978,7 +37000,7 @@ function lobbySync() {
   if (isR()) for (const p of S.players.values()) if (p.team !== 't' && p.team !== 'ct') setTeam(p, teamPick());
   broadcast({ t: 'lobby', st: S.st, code: NET.code, priv: LB.priv ? 1 : 0, pl: [...S.players.values()].map(p => ({ id: p.id, n: p.name, tm: p.team || '', c: p.color, av: avtLimpa(p.skins?._av) || '', lv: nivelLimpo(p.skins?._lv), w: armaPrim(p.skins?._w) || '', rd: p.id === 'h' || p.ready ? 1 : 0 })) });
 }
-function srvAfterMatch() { if (S.fromLobby) backToLobby(); else srvStartMatch(); }
+function srvAfterMatch() { if (HS.on && HS.m.depois()) return; if (S.fromLobby) backToLobby(); else srvStartMatch(); }
 function backToLobby() { // fim da partida: todo mundo volta ao lobby (o host troca modo, mapa e times e começa de novo)
   S.lobby = true; LB.on = true; S.phase = 'warmup';
   const vira = isR() && S.trocas % 2 === 1; S.trocas = 0; // Rodadas/Wingman: a partida acabou com os lados trocados (intervalo); no lobby cada um volta ao time que escolheu antes
@@ -37170,7 +37192,7 @@ function lobbyUI() {
   $('#lbReady').classList.toggle('hidden', !on || host); $('#lbOut').classList.toggle('hidden', !on); $('#mnPriv').classList.toggle('hidden', on && !host);
   const priv = on ? LB.priv || !!LB.data?.priv : MN.priv;
   $('#mnPriv').querySelectorAll('[data-priv]').forEach(b => { const x = b.dataset.priv === (priv ? '1' : '0'); b.classList.toggle('on', x); b.setAttribute('aria-checked', x); });
-  MSQ.tk = 0; mnModos(); pKeys(); $('#btnCampo').classList.toggle('hidden', on || typeof window.abrirCampoTiro !== 'function');
+  MSQ.tk = 0; mnModos(); pKeys(); $('#btnCampo').classList.toggle('hidden', on || typeof window.abrirCampoTiro !== 'function'); $('#btnHist').classList.toggle('hidden', on);
   if (!on) { if (el.dataset.k) { el.dataset.k = ''; el.innerHTML = ''; } return; }
   if (!host && !$('#mfPop').classList.contains('hidden')) mfClose();
   if (el.dataset.k !== (host ? 'h' : 'c')) { // esqueleto: o que muda vai pelo setHTMLm (o campo da música não perde o texto)
@@ -37227,7 +37249,7 @@ function lobbyUI() {
 }
 // ---------- recompensas: XP → caixas ----------
 function grantXP(n, nivel = true) { // nivel: XP de jogo (abates, rodadas, partidas) também sobe o nível; skin repetida não
-  if (CAMPO.on) return; /* campo de tiro: sem XP nem caixas */
+  if (CAMPO.on || (HS.on && !HS.paga)) return; /* campo de tiro: sem XP nem caixas; história: só a recompensa da parte */
   const d = PROF.data; if (!d || !(n > 0)) return;
   if (nivel) { const a = msqNivel(d); d.txp = Math.min(1e9, (d.txp || 0) + n); const b = msqNivel(d); if (b > a && inGame) dsLevelUp(b); }
   d.xp += n; let got = 0;
@@ -38241,6 +38263,7 @@ $('#inName').onblur = () => { if (!$('#inName').value.trim()) $('#inName').value
 { const q = new URLSearchParams(location.search), sala = q.get('sala'), h = q.get('h'); if (sala) { $('#inCode').value = sala.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10); /* 10: link da sala só com convite */ NET.linkKey = h && /^[A-Z0-9]{10}$/.test(h) ? h : null; $('#joinStatus').textContent = 'Código preenchido pelo link — clique em Entrar'; } }
 $('#btnHost').disabled = $('#btnHostPriv').disabled = $('#btnJoin').disabled = false;
 $('#btnHost').textContent = 'Jogar';
+try { if (sessionStorage.getItem('tiroteio.hist')) setTimeout(() => histAbre(), 0); } catch (e) { } // volta da história: reabre a caderneta
 try { const av = sessionStorage.getItem('tiroteio.aviso'); if (av) { sessionStorage.removeItem('tiroteio.aviso'); const st = $('#joinStatus'); st.textContent = av; st.className = 'status err'; } } catch (e) { }
 MFO.get = LB.getForm = matchForm($('#lbForm'), getHostForm(), mfMudou); MN.priv = !!load('salaPriv', 0);
 mnModos(); msqTopo(); mnNovidades();
@@ -38264,7 +38287,9 @@ document.addEventListener('pointerdown', e => { const p = $('#mfPop'); if (!p.cl
 addEventListener('resize', mfPos);
 $('#lbGo').onclick = () => { mfClose(); lobbyStartAviso(); }; // 6-g06
 $('#lbOut').onclick = () => lbSair();
-$('#btnCampo').onclick = () => { audioInit(); window.abrirCampoTiro?.(); }; /* Campo de Tiro: módulo à parte (abrirCampoTiro) */
+$('#btnCampo').onclick = () => { audioInit(); window.abrirCampoTiro?.(); };
+$('#btnHist').onclick = () => { audioInit(); histAbre(); };
+function histAbre() { if (inGame || LB.on || HS.indo) return; HS.indo = true; import('./js/historia/motor.js').then(m => { HS.m ||= m.cria(histApi()); HS.m.abre(); }).catch(e => { console.warn('história', e); toast('Não consegui abrir a História', 3); }).finally(() => { HS.indo = false; }); } /* Campo de Tiro: módulo à parte (abrirCampoTiro) */
 $('#btnSairCampo').onclick = () => { if (typeof window.sairCampoTiro === 'function') window.sairCampoTiro(); else leaveGame(); };
 $('#lbReady').onclick = () => { if (!LB.on || NET.isHost) return; LB.ready = !LB.ready; sendToHost({ t: 'ready', r: LB.ready ? 1 : 0 }); lobbyUI(); };
 $('#lbRoom').onclick = e => { const b = e.target.closest('[data-cp]'); if (b) lbCopiar(b, b.dataset.cp === 'link' ? salaURL() : NET.code); };
@@ -38341,7 +38366,7 @@ $('#btnTeam').onclick = () => { switchTeam(); setTimeout(teamBtn, 400); };
 $('#btnGG').onclick = () => sendToHost({ t: 'vote', k: 'gg' });
 $('#btnTout').onclick = () => sendToHost({ t: 'vote', k: 'pause' });
 $('#click').onclick = () => requestLock();
-$('#btnLeave').onclick = () => uiConfirm('Sair da partida?', NET.isHost ? 'Você é o host: a sala fecha e todos voltam para o menu.' : 'Você volta para o menu. Com o mesmo nome, dá para voltar pelo código em até 10 minutos.', 'Sair', leaveGame);
+$('#btnLeave').onclick = () => uiConfirm('Sair da partida?', HS.on ? 'Você volta ao menu. O progresso fica no último checkpoint.' : NET.isHost ? 'Você é o host: a sala fecha e todos voltam para o menu.' : 'Você volta para o menu. Com o mesmo nome, dá para voltar pelo código em até 10 minutos.', 'Sair', leaveGame);
 async function telaCheia() {
   try { if (!(await lockKeyboard())) await document.documentElement.requestFullscreen(); toast(NET.kbLock ? 'Tela cheia (Ctrl liberado para agachar)' : 'Tela cheia', 3); } catch (e) { toast('Tela cheia não disponível', 2); }
 }
@@ -38349,14 +38374,14 @@ document.addEventListener('fullscreenchange', () => { if (!document.fullscreenEl
 let getPauseForm = null;
 $('#btnApply').onclick = () => {
   if (!NET.isHost || !getPauseForm) return;
-  const st = getPauseForm(); save('lastSt', st);
+  if (HS.on) return; const st = getPauseForm(); save('lastSt', st);
   S.st = st; broadcast({ t: 'match', st }); srvStartMatch(); requestLock();
 };
 // menu de pausa: navegação à esquerda (Continuar, Partida, Configurações, Sala, Sair) e o conteúdo da aba à direita
 const PZ = { tab: load('pzTab', 'cfg') };
 function pzTab(t) {
   if (!['match', 'cfg', 'room'].includes(t)) t = 'cfg';
-  if (CAMPO.on && t !== 'cfg') t = 'cfg'; else { PZ.tab = t; save('pzTab', t); } // Campo de Tiro: só Configurações (sem partida nem sala); a aba escolhida nas partidas fica guardada
+  if ((CAMPO.on || HS.on) && t !== 'cfg') t = 'cfg'; else { PZ.tab = t; save('pzTab', t); } // Campo de Tiro: só Configurações (sem partida nem sala); a aba escolhida nas partidas fica guardada
   document.querySelectorAll('#pause [data-pz]').forEach(b => { b.classList.toggle('on', b.dataset.pz === t); b.setAttribute('aria-selected', b.dataset.pz === t); });
   document.querySelectorAll('#pause [data-pzp]').forEach(p => p.classList.toggle('on', p.dataset.pzp === t));
 }
@@ -38371,6 +38396,7 @@ function showPause() {
   $('#btnSairCampo').classList.toggle('hidden', !(typeof window.emCampoTiro === 'function' && window.emCampoTiro())); /* Campo de Tiro (outro módulo): sair do campo */
   document.querySelectorAll('#pause [data-pz="match"], #pause [data-pz="room"]').forEach(b => b.classList.toggle('hidden', !!CAMPO.on)); /* Campo de Tiro: treino sozinho, sem host nem sala */
   updateRoomInfo(); pzTab(PZ.tab); ctPausa(); /* campo de tiro */
+  if (HS.on) HS.m.pausa();
 }
 $('#pause .pzTabs').onclick = e => { const b = e.target.closest('[data-pz]'); if (b) pzTab(b.dataset.pz); };
 // lista de jogadores com "Expulsar" (só o host vê): quem acumulou mensagens fora do esperado aparece marcado; a decisão é sempre do host
@@ -38398,6 +38424,7 @@ function ckDicas() {
   else if (md === 'campo') L.push([k('pick'), 'estação de armas']);
   else L.push([k('buy'), 'loja']);
   L.push([k('board'), 'placar'], ['Esc', 'pausa']);
+  if (HS.on) HS.m.dicas(L);
   el.innerHTML = 'Clique para jogar<div class="ckK">' + L.map(([t, d]) => `<span><kbd>${esc(t)}</kbd>${esc(d)}</span>`).join('') + '</div>';
 }
 function enterGame() {
@@ -38424,7 +38451,7 @@ function sairSala(aviso) { // sair do lobby (ainda sem partida): sem recarregar 
   $('#btnJoin').disabled = false;
   toMenu(); lobbyUI(); updateRoomInfo(); frPing(true);
 }
-function leaveGame(aviso) { if (!inGame) return sairSala(aviso); /* do lobby: volta ao menu sem recarregar; de uma partida, recarrega (o mapa e o mundo do jogo não se desmontam) */ window.onbeforeunload = null; if (typeof aviso === 'string' && aviso) try { sessionStorage.setItem('tiroteio.aviso', aviso.slice(0, 160)); } catch (e) { } /* o motivo (removido, sala fechada, conexão caiu) aparece de novo depois de recarregar */ if (PROF.cloud) profSave(true); avisaFimSala(); try { NET.peer?.destroy(); } catch (e) { } location.href = location.pathname; } // salva o XP dos últimos segundos antes de recarregar
+function leaveGame(aviso) { if (!inGame) return sairSala(aviso); /* do lobby: volta ao menu sem recarregar; de uma partida, recarrega (o mapa e o mundo do jogo não se desmontam) */ if (HS.on) HS.m.sair(); window.onbeforeunload = null; if (typeof aviso === 'string' && aviso) try { sessionStorage.setItem('tiroteio.aviso', aviso.slice(0, 160)); } catch (e) { } /* o motivo (removido, sala fechada, conexão caiu) aparece de novo depois de recarregar */ if (PROF.cloud) profSave(true); avisaFimSala(); try { NET.peer?.destroy(); } catch (e) { } location.href = location.pathname; } // salva o XP dos últimos segundos antes de recarregar
 
 // ================================================================
 // Loop principal
@@ -38437,9 +38464,9 @@ let bgLast = 0, lastFrameAt = 0;
 // zumbis derrubavam quem tinha aberto o menu (ou trocado de janela). O relógio do jogo (now) desconta o tempo parado, então rodada,
 // bebidas, poderes e caixa continuam de onde estavam. Com alguém na sala (ou fora dos Zumbis) segue como antes.
 const PSOLO = { t0: 0, acc: 0 };
-const pausaSolo = () => inGame && NET.isHost && !NET.conns.size && S.st?.mode === 'zombies' && Z.on && !$('#pause').classList.contains('hidden');
+const pausaSolo = () => inGame && NET.isHost && !NET.conns.size && (HS.on || (S.st?.mode === 'zombies' && Z.on)) && !$('#pause').classList.contains('hidden');
 function relogio(pn) { // pn em segundos (performance.now); devolve true quando o jogo está parado na pausa solo
-  const ps = pausaSolo();
+  const ps = pausaSolo() || (HS.on && HS.parado); // história: diálogo e cena congelam o relógio inteiro
   if (ps && !PSOLO.t0) PSOLO.t0 = pn; else if (!ps && PSOLO.t0) { PSOLO.acc += pn - PSOLO.t0; PSOLO.t0 = 0; }
   now = (PSOLO.t0 || pn) - PSOLO.acc; return ps;
 }
@@ -38448,7 +38475,7 @@ try {
   tw.onmessage = () => {
     if (!inGame || performance.now() - lastFrameAt < 200 || (DEBUG && window.__simLock)) { bgLast = 0; return; }
     const t = performance.now() / 1000, dt = bgLast ? Math.min(t - bgLast, .1) : 1 / 30;
-    bgLast = t; if (!relogio(t)) tick(dt);
+    bgLast = t; if (!relogio(t)) tick(dt); else if (HS.on && !pausaSolo()) HS.m.quadroParado(dt);
   };
 } catch (e) { }
 // ===== O1-A15: transparente de dois lados sem reavaliar o programa a cada quadro =====
@@ -38500,7 +38527,7 @@ function frame() {
   const parado = relogio(performance.now() / 1000); lastFrameAt = performance.now();
   if (!inGame) { if (menuFundo(dt)) return; if (B11M.sujo) { B11M.sujo = false; renderer.clear(); } return; } // O1-B11: no menu não desenha nada (o clear de todo quadro esperava a GPU ocupada)
   B11M.sujo = true; // O1-B11
-  if (DEBUG && window.__simLock) now = window.__simNow ?? now; else if (!parado) tick(dt); // testes automáticos controlam o tempo (só em desenvolvimento); pausa solo dos Zumbis: parado
+  if (DEBUG && window.__simLock) now = window.__simNow ?? now; else if (!parado) tick(dt); else if (HS.on && !pausaSolo()) HS.m.quadroParado(dt); // testes automáticos controlam o tempo (só em desenvolvimento); pausa solo dos Zumbis: parado
   if (WARM) renderer.clear(); else renderScene(); // aquecendo os shaders do mapa: não desenha (o desenho compilaria tudo de uma vez)
 }
 // ===== O4-D04: vegetação em pedaços desenhada numa chamada por família =====
@@ -38588,7 +38615,7 @@ function renderScene() {
 function tick(dt) {
   if (!window.__simLock) vxQuadro(); // vx2: a fila de voxels anda mesmo sem ócio
   if (R1.q || R1.rq) r1Fecha(); // (sobra de um quadro que parou no meio)
-  if (NET.isHost) { R1.q = []; R1.rq = []; srvTick(dt); } // R1: o que o host manda no quadro sai junto (um pacote por canal e conexão)
+  if (NET.isHost) { R1.q = []; R1.rq = []; srvTick(dt); if (HS.on) HS.m.tick(dt); } // R1: o que o host manda no quadro sai junto (um pacote por canal e conexão)
   updateMe(dt);
   updateWeapon(dt);
   sendPos(dt);
@@ -38638,10 +38665,12 @@ function tick(dt) {
     }
   }
   dsIntroTick(); /* DS: câmera da abertura por cima da do jogador */
+  if (HS.on) HS.m.camera(dt);
   updateListener();
   updateViewmodel(dt);
   w14Reticulo(); // 6-w14: retícula da mira do Armeiro (depois da arma posta neste quadro)
   updateHud(dt);
+  if (HS.on) HS.m.hudQuadro(dt);
 }
 /* ===== Campo de tiro ===== */
 // Campo de tiro solo e offline para testar armas (como o Firing Range do CoD, os mapas de treino do CS2 e o Range do Valorant).
@@ -39396,9 +39425,23 @@ fpLoad('p:ak'); fpLoad('m:knife'); fpLoad('m:karambit'); FPC['k:pack'] = new GLT
 requestAnimationFrame(frame);
 // ganchos de depuração (usados nos testes automáticos); só em desenvolvimento (DEBUG), nunca no site publicado
 if (DEBUG) queueMicrotask(() => { if (window.__T) Object.assign(window.__T, { DS, dsIntroStart, dsIntroEnd, dsEndScreen, dsMedal, dsLevelUp, dsMvp, warmMsg, centerMsg, feedAdd, showHitmarker, toast }); }); /* DS */
+// ===== Modo história: o que o módulo (js/historia/) recebe do jogo. O que é trocado inteiro vai por getter =====
+function histTele(x, y, z, yaw) { // põe o jogador noutro lugar sem o host recusar (o sq novo descarta as posições atrasadas)
+  const p = S.players.get(C.myId); if (!p) return; Object.assign(p, { pos: [x, y, z], posTs: 0, posAt: now, pb: null, ph: [], arT: 0, dentroN: 0 }); p.sq = (p.sq | 0) + 1; if (yaw !== undefined) p.yaw = yaw;
+  me.pos.set(x, y, z); me.vel.set(0, 0, 0); me.stepOff = 0; me.sq = p.sq; me.suicided = false; if (yaw !== undefined) { me.yaw = yaw; me.pitch = 0; }
+}
+function histApi() {
+  return { get now() { return now; }, get COL() { return COL; }, get world() { return world; }, get curMap() { return curMap; }, get curMapId() { return curMapId; }, get inGame() { return inGame; }, get ZD() { return ZD; }, get WARM() { return WARM; }, get MAP_ANIM() { return MAP_ANIM; },
+    HS, THREE, me, C, S, G, W, R, NET, CFG, MAPS, ZC, Z, BIND, DS, AVT, PROF, FF, LB, scene, camera, vmScene, renderer, sun, hemi, keys, smokes, nades,
+    buildMap, B, casa, border, floor, stairs, mir, worldMat, mc, mcE, canvasTex, disposeGroup, mergeParts, moveBody, blockedAt, trace, losClear, footFree, footFreeH, segClear, segClearH, colQuery,
+    playerModel, pmJunta, zombieModel, zAnimInit, zAnimHuman, zAnimDead, zBoxes, zFlinch, zSize, gunModel, nameSprite, tpPose, tpArm, tpInfo, tpMorto, tpMuzzle, setRemoteGun, avtRemoto, avtFinos, avtDespir, avtMod, avtLimpa, cloneShared,
+    puff, tracer, impact, muzzleFlash, bloodSplat, showHitmarker, play, SND, tn, nz, vox, audioInit, updateListener, addFx, boomFx, clearFx,
+    srvStartMatch, srvAddPlayer, srvSpawn, srvState, srvInvSync, srvDamage, srvStartRound, srvEndRound, setTeam, sendToHost, equip, wMag, broadcast, enterGame, leaveGame, skEnvio, zHurt, zSpawnOne, zClearDynamic, zAbrePorta, zBuildWalk, zRoomAt, zKill, campEnergia, histTele, saneSt, mapOk: id => Object.hasOwn(MAPS, id),
+    toast, centerMsg, setHTML, esc, kN, bHeld, bindIs, requestLock, releaseInput, locked, uiConfirm, warmMsg, visMap, visApply, buildSky, load, save, profSave, grantXP, skinsUI };
+}
 if (DEBUG) window.__T = { get NOW() { return now; }, FPA, attOn, vxExport, vxbExport, VXB, VX, VXZ, vxzArma, vxzAlvos, vxzNucleo, vxzHash, VMC, THREE, FPW, fpw, akAnim, akPassada, showPause, attPartsProc, skinSwatch, MARKS, startFire, startSmoke, startDecoy, nades, losClear, srvHE, V3, srvEndRound, srvStartRound, srvKill, setTeam, srvTarget, botBuy, addMark, sendMark, srvState, decoys, openBuy, flashBang, spawnNade, srvDamage, srvHandle, fires, smokes, startHost, S, C, me, G, R, NET, W, MAPS, COL: () => COL, get NAV() { return NAV; }, nearestNode, segClear, footFree, onMsg, srvOnData, srvDrop, LB, PROF, sendToHost, buildMap, navPath, trace, camera, shoot, equip, knifeAttack, throwNade, srvBuy, srvStartMatch, broadcast,
   CFG, drawPlanta, remNormal, applyQuality, renderer, Z, ZC, get ZD() { return ZD; }, FF, startReload, vmCam, vmRoot, thQ, THC, thPump, grantAllSkins, PROF, openBuy, closeBuy, KG, HAND3D, KANIM, ARMS, GRIP, FRAME, FPK, FPW, FPC, FPM, FPV, FPKNIFE, gunModel, get vmGun() { return vmGun; }, srvZUse, srvZHold, zHit, zStartRound, zSpawnOne, zCount, zHp, zHurt, zCands, keys, zUse, zInteract, spawnNade, zKill, zDrop, zEndRound,
-  sim(sec, dt = 1 / 60) { window.__simLock = true; if (window.__simNow) now = window.__simNow; for (let t = 0; t < sec; t += dt) { now += dt; tick(dt); } window.__simNow = now; } };
+  sim(sec, dt = 1 / 60) { window.__simLock = true; if (window.__simNow) now = window.__simNow; for (let t = 0; t < sec; t += dt) { if (HS.on && HS.parado) HS.m.quadroParado(dt); else { now += dt; tick(dt); } } window.__simNow = now; } };
 if (DEBUG) Object.assign(window.__T, { remoteGunTpl, RGUN, VX2, VX3L, zBoxShow, arma3, setRemoteGun, getRemote, AR, arsenalUI, ATT, ARVX, arVox, arSnap, arModel: () => ARV, BIND, BIND_A, bindPoe, bindTira, bindPadrao, bindConflito, bindLoad, bHeld, kN, inputDown, inputUp, ctlUI, lostConnection, sairSala, MSQ, NET_: () => NET, leaveGame, limiteSilencio, ligacaoViva, SILENCIO, patente, fimPartida, LB_: () => LB, dsEndScreen, mpUI, centerMsg, lbChatAdd }); // testes (pendências de proporção, 3ª pessoa e Arsenal)
 if (DEBUG) Object.assign(window.__T, { c4Maos, maoBuild, vmScene, MAO, fpIK }); // E3: testes das mãos únicas
 if (DEBUG) Object.assign(window.__T, { srvSpawn, srvSpawnDM, pickSpawn, inSite, srvSwitchTeam, backToLobby, srvAfterMatch, localSpawn }); // QA de rede com 3 abas (tests/qa-*.test.mjs)
@@ -39418,6 +39461,7 @@ if (DEBUG) Object.assign(window.__T, { ZINT, ZINT_MAPA, ZINT_BARRIL, ZINT_FN, zi
 if (DEBUG) Object.assign(window.__T, { ZKIND, CAMP, CAMP_G, CAMP_IA, zfTipo, zTipoDeF, campTipo, campNasce, campStatus, campIA, campDano, campMorte, campZhitOk, campZona, campFracoK, zMix, zRecycle, zFreeze });
 // ===== FIM O3-D03 =====
 if (DEBUG) Object.assign(window.__T, { CAMPO, abrirCampoTiro, ctListas, ctCands, ctDano, ctExplosao, ctEquipar, ctPainel, ctPainelRender, ctIr, ctLevantaTodos, ctZerar, ctUsar, ctAttEq, attOn, wMag, skinOf, calcSpread, grantXP, curMap: () => curMap, get WARM() { return !!WARM; } }); /* Campo de tiro: ganchos de teste */
+if (DEBUG) Object.assign(window.__T, { HS, histApi, histAbre, saneSt, profSave, profOnUser, FB, bindCtxJunto }); // testes do modo história
 </script>
 </body>
 </html>
