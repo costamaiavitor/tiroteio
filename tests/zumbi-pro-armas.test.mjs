@@ -114,3 +114,14 @@ test('F4: cão, Carniceiro, drops e nuvem leem o ZBAL; o teto de velocidade é o
   assert.deepEqual(r.hp, [Math.round(Math.min(1800, 150 + 50 * 10) * r.k)]);
   assert.deepEqual(J.erros, []);
 });
+
+test('F4: partida nova e renascer não herdam a vida mostrada da anterior (barra cheia, sem vinheta)', { timeout: 180000 }, async () => {
+  if (!J) { J = await abrirJogo(); await criarSala(J.page, { mode: 'zombies', map: 'sanatorio', zdiff: 1 }); }
+  const r = await noJogo(J.page, T => {
+    const o = {}; T.ZC.hpS = 0; T.me.alive = false; T.sim(.1); o.morto = T.ZC.hpS;
+    T.me.alive = true; T.sim(1 / 60); o.renasce = Math.round(T.ZC.hpS); return o;
+  });
+  assert.equal(r.morto, null);
+  assert.equal(r.renasce, 100, 'renasce com a vida cheia na barra');
+  assert.deepEqual(J.erros, []);
+});
