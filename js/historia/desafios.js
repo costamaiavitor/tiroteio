@@ -17,7 +17,7 @@ export function lugares(api, ini, zumbi, C, n, semente) {
 }
 const JOGO = {
   *tempo(h, L, metros) { // derrubar todos os alvos: a nota é tempo ÷ tempo de referência daquele caminho
-    h.arma('usp', { equipa: false }); h.arma('mp5'); h.objetivo('df.o.tempo'); const A = poe(h, L), ref = metros / D.passo + L.length * D.porAlvo; let t = 0; h.radar(() => A.filter(a => a.vivo).map(a => [a.o.x, a.o.z, '#ffb020']), D.radar); h.paralelo((function* () { for (;;) { yield; t += h.dt; h.M.hud.relogio(t, h.t('df.b.tempo')); } })());
+    h.arma('usp', { equipa: false }); h.arma('mp5'); h.objetivo('df.o.tempo'); const A = poe(h, L), ref = metros / D.passo + L.length * D.porAlvo; let t = 0; h.radar(() => A.filter(a => a.vivo).map(a => [a.o.x, a.o.z, '#ffb020']), D.radar); h.paralelo((function* () { for (;;) { yield; t += h.dt; h.M.hud.relogio(t, h.t('df.b.tempo'), true); } })());
     yield h.alvos(A, A.length, { rot: 'df.b.alvos' }); h.M.hud.relogio(null); return { v: t / ref, txt: `${t.toFixed(1)} s` }; },
   *precisao(h, L) { // cada tiro que não derruba alvo é um erro
     h.arma('deagle'); h.objetivo('df.o.precisao'); const A = poe(h, L); let n = 0; h.regra({ tiro: () => { n++; } }); h.radar(() => A.filter(a => a.vivo).map(a => [a.o.x, a.o.z, '#ffb020']), D.radar); const caiu = () => A.filter(a => !a.vivo).length, max = L.length + D.medalhas.precisao[2] + 1;

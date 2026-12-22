@@ -29,6 +29,7 @@ export function problemas(e, parte) {
   for (const s of ['m', 'f']) { const m = monta(t, { sexo: s, nome: 'M'.repeat(16) }, () => 'ESPAÇO'); if ((e.tipo === 'fala' || e.tipo === 'nota') && m.length > HIST.texto.max) out.push(`${m.length} letras (máximo ${HIST.texto.max})`); if (/[{}]/.test(m)) out.push('variável desconhecida: ' + m); }
   if (e.tipo === 'fala' && !e.quem) out.push('fala sem nome de quem fala');
   if (e.tipo === 'fala' && parte < 12 && /lisandra/i.test(t)) out.push('"Lisandra" dito antes da Parte DOZE');
+  if (e.tipo === 'fala' && (/^(?:Dan|Daniela)$/.test(e.quem) && /\b412 sou eu|(?:sou o|sou a|meu número é o?) ?412\b/i.test(t) || e.quem === 'Célia' && /\b413 sou eu|(?:sou o|sou a|meu número é o?) ?413\b/i.test(t))) out.push('412 é da Célia e 413 é do Dan');
   if (RES.test(t)) out.push('número reservado: ' + RES.exec(t)[0]);
   if (/\bparte\s+\d+/i.test(t)) out.push('parte com algarismo');
   if (/veio (?:é|era) (?:um|uma|o|a) /i.test(t)) out.push('explica o Veio');

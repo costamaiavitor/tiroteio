@@ -50,26 +50,29 @@ Tags locais `hist-<id>-inicio`: 0.3 a 0.7 e 1 em `6d70ba8`, 2 a 7 em `897382b`, 
 ## Falhas que já existem na main (não são da história)
 | Teste | Situação |
 |---|---|
-| `campanha-balanco` › "partida de verdade na Vila" | registrada no prompt e em `docs/zumbi-pro/relatorio.md` §6; ainda não rodada aqui |
+| `campanha-balanco` › "partida de verdade na Vila" | falha na base; já registrada no prompt e em `docs/zumbi-pro/relatorio.md` §6 |
 | `lore` › "as 4 tabelas do jogo são as da lore.md" | vista em 21/12 nesta worktree, sem código mudado: o jogo tem `ZINT_TERM_TXT['vila-igreja'].base` e o `lore.md` não |
 | desempenho do PvP na Arena e "pacote que não chega" do saque | citadas em `docs/zumbi-pro/relatorio.md` §5; confirmar na 0.1 |
 | `campanha-zumbis-sanatorio` | 0 de 9 na base: tempo esgotado no clique do `#lbEdit`; rodar sozinho de novo |
 | `carga-acoes` › "Arena: as primeiras ações" | falha na base (desempenho) |
 
-A suíte da base ainda está rodando. A suíte inteira ainda não rodou com os ganchos.
+A suíte da base terminou (81 arquivos, `docs/historia/suites/base/_resumo.txt`): só estas falhas. A suíte com os ganchos roda sobre `f15fe8f` (`suites/ramo/_resumo.txt`), um arquivo entre uma prova e outra; em 21/12 às 22:35 tinha 2 arquivos, sem falha.
 
 ## Conferido por cima (detalhe na 0.1)
 - `PROTO` = 10. Os nomes `MN_MODOS`, `MX_MODES`, `ctComeca`, `startHost`, `saneSt`, `cleanProf`, `profSave`, `syncBots`, `teamPick`, `BOT_DIFF`, `bindCtxJunto`, `dsIntroStart`, `dsLoadEl`, `dsEndScreen` e `campCliOn` existem no `index.html`. O comportamento de cada um ainda não foi conferido.
 
 ## Problemas abertos
-- **Jogador sem robô** (`tests/historia-joga.test.mjs`, mecânica própria de cada parte em `tests/joga/pNN.mjs`): o Percurso da Rocha já termina com mão boa e com mão ruim. No resto da Parte UM, o jogador ficou preso em `prologo`, `bairro` e `dia48`; em conferência se é erro dele ou do jogo.
-- **Regressão desconhecida**: a suíte inteira nunca rodou com os ganchos no `index.html`.
-- **Revisão**: a onda 1 da Fase 0 e da Parte UM deu 4 relatórios (segurança, acessibilidade, narrativa, testes), e os achados críticos e altos foram corrigidos no código; falta provar no navegador, o revisor de desempenho e a onda 2 (`banca-revisao`). A Parte UM já está em `PRONTAS` e só fica lá se passar.
+- **Jogador sem robô** (`tests/historia-joga.test.mjs`, mecânica de cada parte em `tests/joga/pNN.mjs`): a Parte UM inteira passa pelas teclas, com os três casos e o Teste reprovado várias vezes até passar. O de OITO a DOZE está escrito e na fila; o de DOIS a SETE falta escrever.
+- **Regressão desconhecida**: a suíte inteira com os ganchos ainda não terminou.
+- **Revisão**: motor e Parte UM com a onda 1 corrigida e 3 dos 4 jurados da onda 2 corrigidos (falta o usuário confuso; depois, rodar a banca só nas áreas mexidas). Onda 1 feita em todas as partes de DOIS a DOZE, com zero críticos; os autores estão na segunda passada. Relatórios em `docs/historia/revisoes/`.
 - **Parte UM a conferir contra o §5 do prompt**: Desafios do Faísca no Campo de Tiro, fachada da LA, rodadas-surpresa, desbloqueio animado.
 - Sem medição: desempenho das aberturas e bench contra a main. `HIST.duracao` só tem a Parte UM, e é estimativa: cerca de 42 min de história e 12 de casos, contra 2 h e 45 min do §9.5. A diferença vai para o relatório final.
-- Fotos só em 640x360: faltam 1280 e 1920, Baixo e Alto, reduzir movimento e daltonismo.
+- Fotos: `HIST_FOTOS=<pasta>` faz o jogador sem robô fotografar cada etapa (`HIST_TELA`, `HIST_GFX`, `HIST_CONFORTO`). Parte UM vista em 1280 no Baixo; faltam 1920 no Alto, reduzir movimento e daltonismo.
 
 ## Decisões
+- **Duração (21/12/2026)**: todas as partes ficam abaixo do orçamento do §9.5. Entra só conteúdo com jogo de verdade; nada de encher. A diferença vai para o relatório final.
+- **Conta de antes do lançamento** (`HIST.lancamento`, 22/12/2026): fica com todos os modos abertos quando o bloqueio for ligado. Vale a data da conta na nuvem, não o número de partidas. Se o merge sair noutro dia, mudar a data.
+- **Prêmio da história em dois aparelhos**: o recibo mora no navegador até o `firestore.rules` novo ser publicado, então um segundo aparelho pode receber de novo. Limite aceito.
 - **Noite de 21/12/2026**: o Caio mandou seguir até o fim sem perguntar; toda dúvida é decidida pelo roteiro e registrada aqui.
 - **Nova História+** (Fase 13): botão na capa depois da DOZE; volta à Parte UM com os veteranos sempre no máximo (`ngPlus`), sem descer de nível, mas com a garantia de passar na segunda derrota. Modos, recompensas, cartões, fitas, trajes e medalhas ficam.
 - **Trajes** (Distintivo Dourado, Detetive de Gatos, Agência 413): mudam a cor da roupa do detetive, escolhidos na ficha; a roupa escolhida na ficha continua guardada.

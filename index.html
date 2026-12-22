@@ -25904,7 +25904,7 @@ function flashBang(n) {
   };
   if (me.alive && inGame) { const t = blind(camera.position.clone(), new V3(0, 0, -1).applyQuaternion(camera.quaternion)); if (t > .2 && now + t > (C.blindEnd || 0)) { C.blindEnd = now + t; C.blindDur = t; play('zumbido', undefined, Math.min(1, t / 3)); } }
   if (CAMPO.on) ctFlash(blind); /* cp2: campo de tiro: os bonecos e zumbis de treino também ficam cegos */
-  if (HS.on) HS.m.cega(blind);
+  if (HS.on) HS.m.cega(blind); /* os atores da história também ficam cegos */
   if (NET.isHost && !Z.on) for (const q of S.players.values()) if (q.isBot && q.alive) { const b = q.bot, t = blind(new V3(q.pos[0], q.pos[1] + 1.6, q.pos[2]), new V3(-Math.sin(b.yaw), 0, -Math.cos(b.yaw))); if (t > .3) { b.blindEnd = now + t; b.target = null; } }
 }
 function startFire(n) { // molotov / incendiária: fogo no chão por 7 s (a fumaça apaga)
@@ -26271,6 +26271,7 @@ function peerErroTxt(t) {
 }
 function joinRoom(code, re) { // re: reconexão automática à mesma sala ({ ok(), falhou(txt, tipo) }); sem re, é o "Entrar" do menu
   const status = $('#joinStatus');
+  if (HS.on || HS.m?.menu.aberto) return; // um Entrar que esperava o PeerJS não tira ninguém da história
   if (NET.joining) return; // Enter + clique (ou dois cliques) abriam duas conexões e um jogador fantasma
   code = String(code || '').replace(/.*sala=/i, '').replace(/&.*/, '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12); // aceita o link inteiro colado
   if (!code) { status.textContent = 'Digite o código'; status.className = 'status err'; return; } /* antes do PeerJS: código vazio ou errado não baixa a biblioteca nem espera o servidor */
@@ -29843,7 +29844,7 @@ function zTickClouds() { // nuvem do Tóxico (7 s, 2,8 m): tira vida de quem fic
     for (const c of Z.clouds) if (Math.hypot(p.pos[0] - c.x, p.pos[2] - c.z) < 2.8 && Math.abs(p.pos[1] - c.y) < 2.5) { p.toxT = now + .5; zHurt(p, dmg, null); break; }
   }
 }
-function zRecycle(z) { if (HS.on && HS.m.zSumiu(z)) return; Z.zs.delete(z.id); Z.toSpawn++; if (z.dog && !Z.dogRound) Z.mistaCaes++; /* cão da rodada mista volta como cão (revisor) */ else if (z.kind) Z.reQ.push([z.kind, ZKIND[z.kind].chefe ? z.hp : 0, z.maxHp]); broadcast({ t: 'zgone', id: z.id }); } // especial volta para a fila com o mesmo tipo
+function zRecycle(z) { Z.zs.delete(z.id); Z.toSpawn++; if (z.dog && !Z.dogRound) Z.mistaCaes++; /* cão da rodada mista volta como cão (revisor) */ else if (z.kind) Z.reQ.push([z.kind, ZKIND[z.kind].chefe ? z.hp : 0, z.maxHp]); broadcast({ t: 'zgone', id: z.id }); } // especial volta para a fila com o mesmo tipo
 const ZSEE_R = 45, ZSEE_MAX = 60, _zsA = new V3(), _zsB = new V3();
 function zSeen(z) { const P = z.body.pos; _zsB.set(P.x, P.y + 1.1, P.z); for (const q of S.players.values()) { if (!q.alive) continue; const d = hyp(q.pos[0] - P.x, q.pos[2] - P.z); if (d > ZSEE_R) continue; _zsA.set(q.pos[0], q.pos[1] + 1.6, q.pos[2]); if (losClear(_zsA, _zsB) || losClear(_zsA, _zsB.set(P.x, P.y + 1.7, P.z))) return true; _zsB.set(P.x, P.y + 1.1, P.z); } return false; }
 function zSeenHold(z) { if (!zSeen(z)) { z.hold0 = 0; return false; } if (!z.hold0) z.hold0 = now; return now - z.hold0 < ZSEE_MAX; } // visto: adia (o jogador pode matar)
@@ -35860,16 +35861,17 @@ function dsLoadEl(W0) {
   const campo = !!M.campo || CAMPO.on || CAMPO.indo; /* cp2: o campo de tiro não é Mata-mata (nem tem placar): rótulo e dicas próprios */
   const tips = campo ? [`${kN('pick')} na estação de armas (atrás de você) troca a arma, os acessórios, o Pack-a-Punch e a skin.`, `${kN('reset')} zera as estatísticas do campo.`, 'Marque "Mostrar impactos" na estação para ver onde cada bala caiu.', 'Alvos imortais: segure o tiro e veja o DPS da arma.']
     : [...(DS_TIPS[mode] || []), ...DS_TIPS.all], tip = campo ? tips[Math.floor(Math.random() * tips.length)] : kDica(kTxt(tips[Math.floor(Math.random() * tips.length)])).replace(/^Segure Tab\b/, 'Segure ' + kN('board')).replace(/\bcom Shift\b/, 'com ' + kN('walk')).replace(/^F compra\b/, kN('use') + ' compra').replace(/\bSegure E\b/g, 'Segure ' + kN('pick')); /* dicas com as teclas dos Controles */
+  const HC = HS.on ? HS.m.carga() : W0?.hist?.carga() || null; /* história: a carga mostra a parte e o lugar, não o modo do mapa */
   el = document.createElement('div'); el.id = 'warmMsg'; el.className = 'dsload' + (mode === 'zombies' ? ' z' : '');
   el.style.setProperty('--sky', hex(M.skyTop ?? M.sky)); el.style.setProperty('--fog', hex(M.fogC ?? M.sky)); el.style.setProperty('--floor', hex(M.theme?.floor?.[1] ?? 0x4a4a44));
   el.innerHTML = `<div class="lart"><canvas></canvas></div><div class="lshade"></div>
     <div class="lbrand"><svg viewBox="0 0 64 64"><use href="#dsEmb"/></svg><svg class="wm" viewBox="-4 0 214 40"><use href="#dsWord"/></svg></div>
-    <div class="linfo"><small>${esc(campo ? 'TREINO' : MODE_N[mode] || '')}</small><h1>${esc(M.name || 'Carregando')}</h1><p>${esc(M.desc || '')}</p></div>
-    <div class="ltip"><b>DICA</b><span>${esc(tip)}</span></div>
+    <div class="linfo"><small>${esc(HC ? HC.sub : campo ? 'TREINO' : MODE_N[mode] || '')}</small><h1>${esc(HC ? HC.tit : M.name || 'Carregando')}</h1><p>${esc(HC ? HC.lugar : M.desc || '')}</p></div>
+    <div class="ltip"><b>DICA</b><span>${esc(HC ? HC.dica : tip)}</span></div>
     <div class="lprog"><div class="lpct">Carregando o mapa... 0%</div><div class="lbar"><i></i></div></div>`;
   el.querySelector('.lart').dataset.nm = M.name || '';
   document.body.appendChild(el);
-  if (id && !M.zonly) try { drawPlanta(el.querySelector('canvas'), id); } catch (e) { }
+  if (id && !M.zonly && !HC) try { drawPlanta(el.querySelector('canvas'), id); } catch (e) { }
   return el;
 }
 function warmMsg(W0) { /* tela de carga enquanto o mapa aquece (o id warmMsg é o que os testes esperam sumir) */
@@ -36809,10 +36811,11 @@ function cleanProf(d) {
   const eq0 = d.equipped && typeof d.equipped === 'object' ? { ...d.equipped } : {}; for (const [w, f] of Object.entries(eq0)) if (typeof f === 'string' && Object.hasOwn(SKIN_FORA, f)) eq0[w] = SKIN_FORA[f][1]; // sk1: equipada continua equipada (a substituta)
   p.equipped = cleanSk(eq0); for (const [w, f] of Object.entries(p.equipped)) if (w !== '_faca' && !p.items.includes(w + ':' + f)) delete p.equipped[w];
   delete p.equipped._av; delete p.equipped._lv; delete p.equipped._w; p.av = avtLimpa(d.av) || avtLimpa(load('avatar', null)) || ''; // avatar (aba Personagem); a cópia em 'avatar' cobre a conta na nuvem
-  const h = load('hist.' + (PROF.uid || 'guest'), null); if (h && typeof h === 'object') p.hist = h; if (HIST.bloqueio) histLivre(p); // progresso da história: só neste aparelho; quem usa passa pelo histLimpa
+  const h = load('hist.' + (PROF.uid || 'guest'), null); if (h && typeof h === 'object') p.hist = h; // progresso da história: só neste aparelho; quem usa passa pelo histLimpa
   return p;
 }
-function histLivre(p) { // conta que já jogava antes da história (ou de outro aparelho) continua com tudo aberto; com os modos fechados, conta nova não tem partidas antes de vencer a Parte UM
+function histLivre(p, criada) { // conta de antes da história que já jogava continua com tudo aberto. Vale a data da conta na nuvem: contar partidas abriria tudo para quem só entrou uma vez na sala de um amigo
+  const t = criada?.toMillis?.() ?? (+criada?.seconds * 1000 || +criada || 0); if (t >= HIST.lancamento) return;
   if (PROF.uid && !p.hist?.livre && !(p.hist?.vencidas > 0 || p.hist?.recorde > 0) && ((p.st?.m | 0) > 0 || (p.st?.zr | 0) > 0)) { p.hist = { ...(p.hist || {}), livre: true }; save('hist.' + PROF.uid, p.hist); }
 }
 const profKey = () => 'prof.' + (PROF.uid || 'guest');
@@ -36857,10 +36860,10 @@ async function profOnUser(u) {
   try {
     const snap = await FB.F.getDoc(ref);
     PROF.user = (snap.exists() && normUser(snap.data().username)) || PROF.claimed?.[u.uid] || null;
-    let mig = 0; if (snap.exists()) { PROF.txpNuvem = Math.max(0, +snap.data().txp || 0); PROF.data = cleanProf(snap.data()); mig = SKM.n; const loc = load(profKey(), null); PROF.data.txp = Math.max(PROF.data.txp, Math.min(1e9, +loc?.txp || 0)); } /* o nível guardado neste navegador não regride */
+    let mig = 0; if (snap.exists()) { PROF.txpNuvem = Math.max(0, +snap.data().txp || 0); PROF.data = cleanProf(snap.data()); if (HIST.bloqueio) histLivre(PROF.data, snap.data().created); mig = SKM.n; const loc = load(profKey(), null); PROF.data.txp = Math.max(PROF.data.txp, Math.min(1e9, +loc?.txp || 0)); } /* o nível guardado neste navegador não regride */
     else { // conta nova: leva junto o que foi ganho como convidado neste navegador
       const guest = load('prof.guest', null);
-      const hg = load('hist.guest', null); if (hg && !load('hist.' + u.uid, null)) { save('hist.' + u.uid, hg); } // o progresso da história do convidado vai junto
+      const hg = load('hist.guest', null), hu = load('hist.' + u.uid, null), vai = h => [h?.recorde | 0, h?.vencidas | 0, +h?.visto || 0]; if (hg && (!hu || (([a, b, c], [x, y, z]) => a - x || b - y || c - z)(vai(hg), vai(hu)) > 0)) { save('hist.' + u.uid, hg); } // o progresso da história do convidado vai junto
       PROF.data = guest ? cleanProf(guest) : newProfile();
       const { txp, hist, ...ini } = PROF.data; await FB.F.setDoc(ref, { ...ini, ...(HIST_NUVEM && hist ? { hist } : {}), ...(TXP_NUVEM ? { txp: (PROF.txpNuvem = Math.min(txp || 0, 5000)) } : {}), name: PROF.name, created: FB.F.serverTimestamp() }, { merge: true });
       if (guest) save('prof.guest', newProfile(0)); if (hg) save('hist.guest', null); /* só depois de a conta existir */
@@ -39333,6 +39336,7 @@ function ctEquipar() { /* arma escolhida na estação pelo caminho da compra: in
 // opts: { arma (id base), att: [acessórios], skin, pap: 0-3 }. Devolve false se já estiver numa partida ou no lobby.
 function abrirCampoTiro(opts = {}) {
   if (inGame || LB.on || CAMPO.indo) return false;
+  if (!liberado('campo')) { toast('O Campo de Tiro desbloqueia na PARTE ' + HIST_EXT[histParteDe('campo')] + ' da História', 4); return false; }
   CAMPO.indo = true; audioInit(); warmMsg({ i: 0, n: 1 });
   requestAnimationFrame(() => requestAnimationFrame(() => { try { ctComeca(opts); } finally { CAMPO.indo = false; if (!WARM) warmMsg(); } }));
   return true;

@@ -23,14 +23,14 @@ const geral = (J, M, dt) => { // também usada por quem escreve `passo` próprio
 };
 for (const n of quais) test(`Parte ${n}: joga sem robô, etapa por etapa`, async () => {
   const cen = JSON.parse(process.env.HIST_CENARIO || '{}'), f = new URL(`./joga/p${String(n).padStart(2, '0')}.mjs`, import.meta.url), esp = fs.existsSync(f) ? (await import(f)).default : {}, parte = (await import(`../js/historia/partes/p${String(n).padStart(2, '0')}.js`)).default, ids = parte.etapas.map(e => e.id);
-  await page.evaluate(([n, cen]) => { Object.assign(window.__T.M.hist, { vencidas: n - 1, dificuldade: 1, ...cen }); }, [n, cen]); await entra(page, n, { etapa: process.env.HIST_ETAPA || undefined }); await poeJogador(page, { erro: .03, giro: 5 });
+  await page.evaluate(([n, cen]) => { Object.assign(window.__T.M.hist, { vencidas: n - 1, dificuldade: 1, ...cen }); }, [n, cen]); await entra(page, n, { etapa: process.env.HIST_ETAPA || undefined }); await poeJogador(page, { erro: .03, giro: 5, gfx: process.env.HIST_GFX, conforto: JSON.parse(process.env.HIST_CONFORTO || 'null') });
   await page.evaluate(g => { window.__J.geral = (new Function('return (' + g + ')'))(); }, geral.toString());
   const lista = [], visto = {}; for (let k = 0; k < 80; k++) {
     const e = await page.evaluate(() => window.__T.M.fimParte ? null : window.__T.M.etapa.id); if (!e || e === process.env.HIST_ATE) break; visto[e] = (visto[e] | 0) + 1; const E = esp[e] || {};
     await page.evaluate(([e, p, c]) => { const J = window.__J, F = s => (new Function('return (' + s + ')'))(); J.e0 = e; J.m0 = J.mortes; J.usos = new Map(); J.foco = null; J.prop = p ? F(p) : null; J.escolhe = c ? /=>|function/.test(c) ? F(c) : +c : 0; }, [e, E.passo?.toString(), E.escolhe == null ? null : String(E.escolhe)]);
     const t0 = Date.now(), r = await joga(page, { passo: (J, M, dt) => { if (!(J.prop && J.prop(J, M, dt))) J.geral(J, M, dt); }, fim: (M, J) => M.etapa.id !== J.e0, max: E.max || 900, travou: E.travou || 120 });
     const ok = !!r.ok && !r.erros.length; lista.push({ e, ok, t: r.t, real: Math.round((Date.now() - t0) / 1000), ...(ok ? {} : { travou: !!r.travou, obj: r.obj, pos: r.pos, arma: r.arma, uso: r.uso, vivos: r.vivos, hp: r.hp, vars: r.vars, erros: r.erros }) }); console.log('# etapas ' + JSON.stringify(lista.at(-1)));
-    if (!ok) { const prox = ids[ids.indexOf(e) + 1]; if (!prox) break; await page.evaluate(p => { const M = window.__T.M; M.registro.length = 0; M.vaiPara(p); }, prox); await page.waitForTimeout(300); } if (visto[e] > 4) break;
+    if (!ok) { const prox = ids[ids.indexOf(e) + 1]; if (!prox) break; await page.evaluate(p => { const M = window.__T.M; M.registro.length = 0; M.vaiPara(p); }, prox); await page.waitForTimeout(300); } if (visto[e] > 7) { lista.push({ e: e + ' (repetiu demais)', ok: false }); break; }
   }
   assert.deepEqual(lista.filter(x => !x.ok).map(x => x.e), [], 'etapas em que o jogador ficou preso'); assert.deepEqual(j.erros, []);
 });

@@ -5,7 +5,7 @@ import { tempoLegenda } from './texto.js';
 import { retrato } from './retratos.js';
 
 const CSS = `
-#hud.hist:not(.histR) :is(#top,#feed,#money,#zround,#zpts,#zteam,#zinfo,#zobj,#zrem,#zstreak,#zperks,#zpw,#msum,#drep){display:none!important}#hud.hist #room{display:none!important}#hud.histV :is(#slots,#ammo,#xhair){display:none!important}
+#hud.hist:not(.histR) :is(#top,#feed,#money,#zround,#zpts,#zteam,#zinfo,#zobj,#zrem,#zstreak,#zperks,#zpw,#msum,#drep){display:none!important}#hud.hist #room,#hud.histC :is(#hp,#hpbar,#slots,#ammo,#xhair),#hs.cena :is(#hsObj,#hsRel,#hsBar,#hsUso,#hsMira){display:none!important}#hud.histV :is(#slots,#ammo,#xhair){display:none!important}
 #hs{position:fixed;inset:0;z-index:30;pointer-events:none;font-family:var(--ds-f-ui);color:var(--ds-tx);text-shadow:var(--ds-sh-txt);--k:1;--hsc:var(--ds-acc)}
 #hs *{box-sizing:border-box}#hsVoz{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}#hs.dalt{--ds-bad:#4fb3ff;--ds-bad-hi:#9ad3ff;--ds-warn:#ffd84d;--ds-ok:#ffd84d}body.hsFl #flashov{background:#30343a!important;transition:opacity .6s}body:is(.hsFl,.hsRz) #lowhp.on{animation:none}#hs .hsh{display:none!important}
 #hs.z{--hsc:#ff8a7c}#hs.z :is(#hsObj,#hsRel,#hsUso){background:rgba(7,8,10,.88)}#hs.lilas{--hsc:#c9a7ff}
@@ -79,7 +79,7 @@ export function criaHud({ kN, toca, conf }) {
       const h = `<small>CASO EM ABERTO</small><p>${esc(txt)}</p>${lugar ? `<div class="lug">${esc(lugar)}</div>` : ''}${itens.length ? `<ul>${itens.map(([t, ok]) => `<li class="${ok ? 'ok' : ''}">${esc(t)}</li>`).join('')}</ul>` : ''}`;
       if (html.obj !== h) { const novo = html.objT !== txt; html.objT = txt; poe(O, 'obj', h); if (novo) { O.classList.remove('novo'); void O.offsetWidth; O.classList.add('novo'); toca('uiTick'); } }
     },
-    relogio(s, rot = '') { mostra(REL, s != null); if (s == null) return; const v = Math.max(0, Math.ceil(s - 1e-6)); poe(REL, 'rel', `${rot ? `<small>${esc(rot)}</small>` : ''}${v >= 60 ? (v / 60 | 0) + ':' + String(v % 60).padStart(2, '0') : v}`); REL.classList.toggle('fim', v <= 10); },
+    relogio(s, rot = '', sobe = false) { mostra(REL, s != null); if (s == null) return; const v = Math.max(0, Math.ceil(s - 1e-6)); poe(REL, 'rel', `${rot ? `<small>${esc(rot)}</small>` : ''}${v >= 60 ? (v / 60 | 0) + ':' + String(v % 60).padStart(2, '0') : v}`); REL.classList.toggle('fim', !sobe && v <= 10); },
     barra(id, rot, f, dir = '', cor = '') { let b = barras.get(id); if (f == null) { b?.remove(); barras.delete(id); return; } if (!b) { b = document.createElement('div'); b.className = 'hsb'; b.setAttribute('role', 'progressbar'); b.innerHTML = '<b><span></span><span></span></b><i><u></u></i>'; BAR.append(b); barras.set(id, b); }
       const [a, c] = b.querySelectorAll('span'); if (a.textContent !== rot) a.textContent = rot; if (c.textContent !== dir) c.textContent = dir; b.style.setProperty('--f', Math.max(0, Math.min(1, f)).toFixed(3)); const pc = Math.round(Math.max(0, Math.min(1, f)) * 20) * 5; if (b.pc !== pc) { b.pc = pc; b.setAttribute('aria-valuenow', pc); b.setAttribute('aria-label', rot); } if (cor) b.style.setProperty('--c', H.pal(cor)); },
     // aviso de tecla: acao = ação do BIND; f = progresso de segurar
@@ -103,7 +103,7 @@ export function criaHud({ kN, toca, conf }) {
     cartao(tipo, tit, txt, dur = 4) { const c = document.createElement('div'); c.className = 'hsc ' + tipo; c.innerHTML = `<small>${esc(tit)}</small><b>${esc(txt)}</b>`; CART.append(c); while (CART.children.length > 4) CART.firstChild.remove(); timers.push({ t: dur * (conf().semPressa ? HIST.semPressa : 1), f: () => c.remove() }); toca(tipo === 'pista' ? 'hsRisco' : 'hsPagina'); },
     vinheta(cor, o) { FX.style.setProperty('--v', H.pal(cor)); FX.style.setProperty('--o', o); }, preto(o) { PRETO.style.opacity = o; },
     marcas(L) { const B = $('hsMar'); while (B.children.length > L.length) B.lastChild.remove(); L.forEach(([x, y, d], i) => { const s = B.children[i] || B.appendChild(document.createElement('span')), t = Math.round(d) + ' m'; if (s.textContent !== t) s.textContent = t; s.style.transform = `translate(${((x + 1) / 2 * innerWidth).toFixed(0)}px,${((1 - y) / 2 * innerHeight).toFixed(0)}px) translate(-50%,-50%)`; }); },
-    cinema(s) { raiz.classList.toggle('cena', !!s); }, pula(f, txt) { mostra(PULA, f != null); if (f == null) return; poe(PULA, 'pula', `<svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="12"/><circle cx="15" cy="15" r="12"/></svg><span>${esc(txt)}</span>`); PULA.style.setProperty('--f', f.toFixed(2)); },
+    cinema(s) { raiz.classList.toggle('cena', !!s); document.getElementById('hud').classList.toggle('histC', !!s); }, pula(f, txt) { mostra(PULA, f != null); if (f == null) return; poe(PULA, 'pula', `<svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="12"/><circle cx="15" cy="15" r="12"/></svg><span>${esc(txt)}</span>`); PULA.style.setProperty('--f', f.toFixed(2)); },
     meio(cls, h, cor = '') { mostra(MEIO, !!h); MEIO.className = (h ? '' : 'hsh ') + (cls || ''); MEIO.style.setProperty('--c', cor); if (h && html.meio !== h) H.voz(String(h).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()); poe(MEIO, 'meio', h || ''); },
     carimbo(txt, sub = '') { H.meio('', `<div class="hscar">${esc(txt)}</div>${sub ? `<p>${esc(sub)}</p>` : ''}`); toca('hsCarimbo'); },
     tick(dt) {
@@ -113,7 +113,7 @@ export function criaHud({ kN, toca, conf }) {
       if (leg && (leg.t += dt) >= leg.dur) { leg.fim = true; leg = null; if (!fila.length) mostra(LEG, false); }
     },
     limpa() { H.legLimpa(); H.obj(''); H.relogio(null); H.uso(); H.dialogo(null); H.escolha(null); H.nota(null); H.mira(0); H.vinheta('#000', 0); H.preto(0); H.cinema(false); H.pula(null); H.meio(); for (const k of [...barras.keys()]) H.barra(k, '', null); for (const t of timers.splice(0)) t.f(); },
-    visivel(s) { raiz.style.display = s ? '' : 'none'; }, tira() { raiz.remove(); },
+    visivel(s) { raiz.style.display = s ? '' : 'none'; }, tira() { this.cinema(false); raiz.remove(); },
   };
   addEventListener('resize', () => H.conforto()); H.conforto(); return H;
 }

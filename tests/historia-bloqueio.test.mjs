@@ -19,8 +19,8 @@ test('ligado: o formulário fecha com o motivo por extenso e troca a escolha gua
   await page.evaluate(() => { window.__m = 'zombies'; window.__T.PROF.data.hist.vencidas = 2; }); const z = await form(); assert.deepEqual(z.fecha.sort(), ['sanatorio', 'zdiff2', 'zdiff3']);
 });
 test('ligado: convidado, conta que já jogava e "já joguei em outro aparelho" ficam com tudo aberto; conta nova não', async () => {
-  const r = await page.evaluate(() => { const T = window.__T, P = T.PROF, o = []; P.data.hist = { vencidas: 0 }; P.uid = null; o.push(T.liberado('zombies', 'vila')); P.uid = 'velha'; let d = T.cleanProf({ st: { m: 4 } }); P.data = d; o.push(T.liberado('zombies', 'vila', { zdiff: 3 })); P.uid = 'nova'; P.data = T.cleanProf({}); o.push(T.liberado('dm', 'arena')); P.uid = 'meio'; localStorage.setItem('x', '1'); P.data = T.cleanProf({ st: { m: 9 } }); return o; });
-  assert.deepEqual(r, [true, true, false]); assert.deepEqual(j.erros, []);
+  const r = await page.evaluate(() => { const T = window.__T, P = T.PROF, o = []; P.data.hist = { vencidas: 0 }; P.uid = null; o.push(T.liberado('zombies', 'vila')); P.uid = 'velha'; P.data = T.cleanProf({ st: { m: 4 } }); T.histLivre(P.data, { seconds: T.HIST.lancamento / 1000 - 86400 }); o.push(T.liberado('zombies', 'vila', { zdiff: 3 })); P.uid = 'nova'; P.data = T.cleanProf({ st: { m: 4 } }); T.histLivre(P.data, { seconds: T.HIST.lancamento / 1000 + 60 }); /* só jogou na sala de um amigo */ o.push(T.liberado('dm', 'arena')); o.push(window.abrirCampoTiro()); return o; });
+  assert.deepEqual(r, [true, true, false, false]); assert.deepEqual(j.erros, []);
 });
 test('recomeçar a história não tranca de novo o que já abriu', async () => {
   const r = await page.evaluate(() => { const T = window.__T, a = T.HIST.bloqueio; T.HIST.bloqueio = true; T.PROF.uid = 'x'; T.PROF.data.hist = { vencidas: 0, recorde: 4 }; const o = T.liberado('zombies', 'vila'); T.PROF.data.hist = { vencidas: 0, recorde: 0 }; const p = T.liberado('zombies', 'vila'); T.HIST.bloqueio = a; return [o, p]; }); assert.deepEqual(r, [true, false]);

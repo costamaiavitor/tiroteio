@@ -11,7 +11,7 @@ export function ponte(base) {
     if (arma) base.setRemoteGun(rp, arma); return rp;
   };
   api.armaBoneco = (rp, w) => { if (w) base.setRemoteGun(rp, w); else { const g = rp.model.userData.gh; while (g.children.length) g.remove(g.children[0]); rp.w = rp.gun = rp.gunT = rp.tp = null; } };
-  api.soltaBoneco = rp => { scene.remove(rp.model); base.avtDespir(rp.model); const g = rp.model.userData.gh; while (g.children.length) g.remove(g.children[0]); base.disposeGroup(rp.model); };
+  api.soltaBoneco = rp => { scene.remove(rp.model); if (rp.tag) { rp.tag.material.map.dispose(); rp.tag.material.dispose(); } base.avtDespir(rp.model); const g = rp.model.userData.gh; while (g.children.length) g.remove(g.children[0]); base.disposeGroup(rp.model); };
   api.animaBoneco = (rp, o) => {
     const ud = rp.model.userData, dt = o.dt, now = base.now, K = rp.tk, f = 1 - Math.exp(-dt * 10), M = rp.model;
     if (rp.gun?.userData.esp && (rp.espT = (rp.espT || 0) - dt) <= 0) { rp.espT = .5; const w = rp.w; rp.w = null; base.setRemoteGun(rp, w); } // a arma baixada ficou pronta depois

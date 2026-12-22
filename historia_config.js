@@ -1,6 +1,7 @@
 // Balanceamento e ritmo do modo história "O Caso 413": TODOS os números da história ficam aqui (padrão do zumbi_config.js).
 // Quem importa: js/historia/*.js (carregados só ao entrar na História) e os testes. Os números do zumbi continuam no ZBAL.
 export const HIST = {
+  lancamento: Date.UTC(2026, 11, 22), // contas criadas antes disto já jogavam: ficam com todos os modos abertos quando o bloqueio for ligado
   bloqueio: false, // cadeado dos modos por parte (§2.7 do roteiro): desligado até a Fase 13
   nuvem: false, // o campo hist só sobe para a nuvem depois de o Vitor publicar o firestore.rules (padrão do AV_NUVEM)
   partes: 12,
@@ -29,9 +30,11 @@ export const HIST = {
   usar: { alcance: 2.4, cone: .82 }, // m; cosseno do ângulo com a mira
   respirar: { ar: 14, volta: 3.5, dano: 8 }, // s de fôlego; s para encher; dano por s sem ar
   // furtividade: cone de visão (m, graus de cada lado), s até ser visto no meio da distância, s para esquecer
-  visao: { longe: 15, ang: 48, perto: 2, enche: 1.1, esquece: 2.6, agachado: .55, escuro: .5 },
+  visao: { longe: 15, ang: 48, perto: 2, enche: 1.1, esquece: 2.6, agachado: .55, escuro: .5, folga: 3 },
   // atores da história (antes da dificuldade)
-  capanga: { vida: 100, dano: 11, cadencia: .5, rajada: 3, pausa: 1.3, alcance: 34, vel: 3.4, reacao: .7, erro: .055 },
+  capanga: { vida: 100, dano: 11, cadencia: .5, rajada: 3, pausa: 1.3, alcance: 34, vel: 3.4, reacao: .7, erro: .055, cabeca: 1.6, pernas: .7, queda: 70, some: 14, alvo: 26 }, // cabeca e pernas: vezes o dano; queda: m em que o dano chegaria a zero; some: s até o corpo sumir; alvo: m até onde briga com outro ator
+  torreta: { dano: 9, pausa: .55, alcance: 16 },
+  jogador: { faca: [55, 95], explosao: { raio: 6, dano: 130, queda: .75 }, fogo: { dano: 10, cada: .25 }, gelo: { alcance: 9, cos: .8 } }, // contra os atores da história: faca [leve, forte]
   zumbi: { vida: 100, dano: 24, vel: 2.4, veloz: 4.6, golpe: 1.3, alcance: 1.15 }, // no máximo 40 por golpe (decisão do dono)
   sonambulo: { vel: 1.15, abraco: 1.1, livre: 3, toques: 6, tiros: 3 },
   // recapitulação "Antes, em O Caso 413…": dias fora do jogo

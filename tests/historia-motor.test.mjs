@@ -7,6 +7,8 @@ const PARTE = () => ({ textos: { 't.obj': ['interface', 'Vá até a caixa'], 't.
   parte: { n: 1, mapas: { rua: { base: 'arena', extras: k => [k.B(-13, 4, 2, 2, 1, 'crate')] } }, etapas: [
     { id: 'a', ato: 1, mapa: 'rua', cp: 1, pos: [-8, 9, 0], objetivo: 't.obj', *roda(h) { h.vars.x = 1; yield h.fala(['t.oi', 't.oi2']); h.vars.esc = yield h.escolher('t.perg', ['t.r1', 't.r2']); yield h.usar([-8, 6], { txt: 'ui.pegar', raio: 4 }); return 'b'; } },
     { id: 'g', ato: 1, mapa: 'rua', pos: [-8, 9, 0], *roda(h) { h.arma('he', { n: 1 }); h.vars.n = 0; h.regra({ tinta: true, explosao: () => h.vars.n++ }); h.M.L = [3, -1, -5].map(z => h.capanga([-8, z], { cerebro: () => { } })); yield h.espera(99); } },
+    { id: 'v', ato: 1, mapa: 'rua', cp: 1, pos: [-8, 9, 0], *roda(h) { h.guarda(); h.capanga([-8, -12], { cerebro: () => { } }); yield h.espera(99); } },
+    { id: 'n', ato: 1, mapa: 'rua', pos: [-8, 9, 0], *roda(h) { yield h.respirar({ ate: () => h.vars.sai }); h.vars.g = yield h.escolher('t.perg', ['t.r1', 't.r2'], { grave: true }); yield h.espera(99); } },
     { id: 'u', ato: 1, mapa: 'rua', pos: [-8, 9, 0], *roda(h) { yield h.usar([-8, 6], { txt: 'ui.pegar', raio: 4 }); h.vars.ok = 1; yield h.espera(99); } },
     { id: 'b', ato: 1, mapa: 'rua', cp: 1, pos: [-8, 9, 0], objetivo: 't.obj', *roda(h) { h.arma('ak47'); const L = [h.capanga([-5, 2], { alerta: 1 }), h.capanga([-11, 2], { alerta: 1 })]; h.M.L = L; yield h.derrubar(L); return 'fim'; } }] } });
 before(async () => { j = await abrirHist(); page = j.page; await poeParte(page, PARTE); });
@@ -44,7 +46,22 @@ test('com o mouse preso, a tecla de usar passa pelo caminho de verdade', async (
   await entra(page, 1, { treino: true }); await noJogo(page, T => { T.M.vaiPara('u'); T.sim(.1); }); await page.waitForTimeout(150); await page.evaluate(() => { const cv = document.querySelector('canvas'); Object.defineProperty(document, 'pointerLockElement', { get: () => cv, configurable: true }); }); await noJogo(page, T => { T.me.yaw = 0; T.me.pitch = 0; T.sim(.3); }); assert.equal((await estado(page)).uso, 'pegar'); await page.keyboard.press('KeyF'); await noJogo(page, T => T.sim(.2)); assert.equal((await estado(page)).vars.ok, 1);
 });
 test('granada fora dos zumbis avisa a parte, fere capanga e, com tinta, poupa o jogador (o Percurso travava sem isso)', async () => {
-  await entra(page, 1, { etapa: 'g' }); const r = await noJogo(page, T => { const M = T.M, me = T.me; T.sim(1); M.danoJog = () => { }; /* aqui só conta a granada: o tiro de revide do capanga passa por danoJog */ const p = T.S.players.get('h'), hp0 = p.hp; me.yaw = 0; me.pitch = 0; T.inputDown('Mouse0'); T.keys.Mouse0 = true; T.sim(.8); T.inputUp('Mouse0'); T.keys.Mouse0 = false; T.sim(4); return { n: M.vars.n, hp0, hp: p.hp, ferido: M.L.some(a => a.vida < a.vidaMax), erros: M.registro }; }); console.log('# mão ' + JSON.stringify(r)); assert.equal(r.n, 1); assert.equal(r.hp, r.hp0); assert.equal(r.ferido, true); assert.deepEqual(r.erros, []);
+  await entra(page, 1, { etapa: 'g' }); const r = await noJogo(page, T => { const M = T.M, me = T.me; T.sim(1); const dj = M.danoJog; M.danoJog = () => { }; /* aqui só conta a granada: o tiro de revide do capanga passa por danoJog */ const p = T.S.players.get('h'), hp0 = p.hp; me.yaw = 0; me.pitch = 0; T.inputDown('Mouse0'); T.keys.Mouse0 = true; T.sim(.8); T.inputUp('Mouse0'); T.keys.Mouse0 = false; T.sim(4); M.danoJog = dj; return { n: M.vars.n, hp0, hp: p.hp, ferido: M.L.some(a => a.vida < a.vidaMax), erros: M.registro }; }); console.log('# mão ' + JSON.stringify(r)); assert.equal(r.n, 1); assert.equal(r.hp, r.hp0); assert.equal(r.ferido, true); assert.deepEqual(r.erros, []);
+});
+test('sem ar, o dano é o mesmo a 30 e a 120 quadros por segundo; escolha grave só vale no segundo toque', async () => {
+  const mede = async q => { await entra(page, 1, { etapa: 'n' }); return noJogo(page, (T, q) => { const p = T.S.players.get('h'); p.hp = 100; p.armor = 0; T.sim(3, 1 / q); return 100 - p.hp; }, q); };
+  const a = await mede(30), b = await mede(120); assert.ok(Math.abs(a - 24) <= 4 && Math.abs(a - b) <= 4, `30 q/s: ${a}; 120 q/s: ${b}; esperado perto de 24`);
+  const g = await noJogo(page, T => { const M = T.M, d = () => M.esc?.tecla({ code: 'Digit1' }); M.vars.sai = 1; T.sim(.6); d(); T.sim(.2); const um = M.vars.g; T.sim(.3); d(); T.sim(.2); return { um, dois: M.vars.g }; });
+  assert.deepEqual(g, { um: undefined, dois: 0 });
+});
+test('volta do checkpoint: a 2.ª morte dá o piso e a 3.ª oferece o ato, mesmo quando a etapa guarda ao recomeçar; a flash cega o capanga; a carga fala da história', async () => {
+  await entra(page, 1, { etapa: 'v' }); const L = []; for (let i = 0; i < 3; i++) L.push(await noJogo(page, T => { const M = T.M, p = T.S.players.get('h'); T.sim(1.5); M.morre(); const o = [M.mortes, !!M.morto.ato]; M.volta(); M.troca(); T.sim(.2); return [...o, T.S.players.get('h').hp >= 60]; }));
+  assert.deepEqual(L.map(x => x.slice(0, 2)), [[1, false], [2, false], [3, true]]); assert.equal(L[1][2], true);
+  const c = await noJogo(page, T => { const M = T.M; M.cega(() => 3); const a = M.atores.vivos()[0], K = M.carga(); return { cego: Math.round(a.cegoAte - T.histApi().now), tit: K.tit, sub: K.sub }; }); assert.deepEqual(c, { cego: 3, tit: 'PARTE UM', sub: 'O CASO 413' });
+});
+test('duas abas: a que ficou velha não apaga a parte vencida na outra', async () => {
+  const r = await noJogo(page, T => { const M = T.M, k = 'tiroteio.hist.' + M.dono; M.grava(); const o = JSON.parse(localStorage.getItem(k)); Object.assign(o, { vencidas: 3, recorde: 3, pago: { p01: 1, p02: 1, p03: 1 }, visto: o.visto + 5 }); localStorage.setItem(k, JSON.stringify(o)); M.grava(); const n = JSON.parse(localStorage.getItem(k)); return [n.vencidas, Object.keys(n.pago).length, M.hist.vencidas]; });
+  assert.deepEqual(r, [3, 3, 3]);
 });
 test('depois de sair, a partida comum funciona igual e a história fica desligada', async () => {
   await Promise.all([page.waitForEvent('load'), page.evaluate(() => { window.__T.M.api.leaveGame(); })]); await page.waitForFunction(() => window.__T, null, { timeout: 60000 }); assert.equal(await page.evaluate(() => window.__T.HS.on), false);

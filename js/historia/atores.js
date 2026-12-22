@@ -8,7 +8,7 @@ const dist2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const dAng = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
 export const yawPara = (de, para) => Math.atan2(-(para.x - de.x), -(para.z - de.z));
 
-// malha de caminho só da região [x0, x1, z0, z1]: grade com 8 vizinhos e largura do corpo; y = piso da cena
+// malha de caminho só da região [x0, x1, z0, z1]: grade com 8 vizinhos e largura do corpo. Só vale no térreo (footFree olha a partir de y = 0): em andar de cima, use posto fixo ou voo
 export function criaRegiao(api, [x0, x1, z0, z1], passo = 1) {
   const nx = Math.floor((x1 - x0) / passo) + 1, nz = Math.floor((z1 - z0) / passo) + 1, ok = new Uint8Array(nx * nz), px = i => x0 + i * passo, pz = j => z0 + j * passo, r = .38;
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) ok[i * nz + j] = api.footFree(px(i), pz(j), r) ? 1 : 0;
@@ -28,6 +28,7 @@ export function criaRegiao(api, [x0, x1, z0, z1], passo = 1) {
 
 let N = 0;
 export function criaAtores(api, M) { // M: o motor (dific, danoJog, jogador morreu etc.)
+  const calma = () => M.hist.conforto.semPressa ? HIST.semPressa : 1; // "sem pressa": reação e mordida mais lentas; a pontaria não muda
   const L = [], porId = new Map(), { THREE } = api, V3 = THREE.Vector3; let regiao = null; const _a = new V3(), _b = new V3(), tiros = [];
   const dif = () => HIST.dific[M.hist.dificuldade];
   const A = {
@@ -71,7 +72,7 @@ export function criaAtores(api, M) { // M: o motor (dific, danoJog, jogador morr
     const ps = []; for (const [x, z] of [[-.055, -.14], [.055, -.14], [-.055, .14], [.055, .14]]) { const p = new THREE.Group(); p.position.set(x, .2, z); g.add(p); P(.045, .2, .05, 0, -.1, 0, cl, p); ps.push(p); } const r = new THREE.Group(); r.position.set(0, .31, .2); g.add(r); P(.045, .045, .3, 0, .02, .14, es, r); g.userData = { c, ps, r }; return g;
   }
   function derruba(a, zona = 'body', quem = '') {
-    if (!a.vivo) return; a.vivo = false; a.cai = api.now; a.vel.set(0, 0, 0); a.ve = 0; a.vendo = false; a.some = a.o.fica ? 0 : 14;
+    if (!a.vivo) return; a.vivo = false; a.cai = api.now; a.vel.set(0, 0, 0); a.ve = 0; a.vendo = false; a.some = a.o.fica ? 0 : HIST.capanga.some;
     if (a.rp) { a.rp.dead = true; a.rp.deadT = api.now; a.rp.alive = false; } if (a.zc) { a.zc.dead = true; a.zc.deadT = api.now; } api.play(a.zc ? 'groan' : 'hsCai', a.pos); M.caiu(a, zona, quem);
   }
   // anda até p desviando pela região; devolve true quando chegou
@@ -98,7 +99,7 @@ export function criaAtores(api, M) { // M: o motor (dific, danoJog, jogador morr
   }
   function escolheAlvo(a) { // o inimigo visível mais perto (o jogador é um deles)
     let m = null, md = 1e9; const de = olho(a); const me = api.me; if (me.alive && !M.escondido && inimigos(a.faccao, 'jogador')) { const d = dist2(a.pos, me.pos); if ((a.tipo === 'zumbi' || a.ve >= 1 || a.o.alerta) && (a.tipo === 'zumbi' || api.losClear(de, olhoJog()))) { m = 'eu'; md = d; } }
-    for (const b of L) if (b.vivo && b !== a && b.tipo !== 'gato' && inimigos(a.faccao, b.faccao)) { const d = dist2(a.pos, b.pos); if (d < md && d < 26 && (a.tipo === 'zumbi' || api.losClear(de, olho(b, new V3())))) { m = b; md = d; } } return m;
+    for (const b of L) if (b.vivo && b !== a && b.tipo !== 'gato' && inimigos(a.faccao, b.faccao)) { const d = dist2(a.pos, b.pos); if (d < md && d < HIST.capanga.alvo && (a.tipo === 'zumbi' || api.losClear(de, olho(b, new V3())))) { m = b; md = d; } } return m;
   }
   function pensa(a, dt) {
     a.vel.x = a.vel.z = 0; if (a.tranco) a.tranco = Math.max(0, a.tranco - dt); const K = HIST.npc, me = api.me; if (a.cerebro) a.cerebro(a, dt, { anda, vira, visao, dist2, yawPara });
@@ -111,22 +112,22 @@ export function criaAtores(api, M) { // M: o motor (dific, danoJog, jogador morr
     a.spd += (Math.min(9, dist2(a.pos, a.antes || a.pos) / Math.max(dt, 1e-3)) - a.spd) * .25; (a.antes ||= new V3()).copy(a.pos);
   }
   function luta(a, dt) {
-    if (a.tipo === 'zumbi') return morde(a, dt); const K = HIST.capanga, D = dif(), me = api.me; visao(a, dt); if ((a.pensaT = (a.pensaT || 0) - dt) <= 0) { a.pensaT = .25; const v = escolheAlvo(a); if (v && a.alvo !== v) a.pronto = K.reacao * D.reacao * (a.o.reacao || 1) * (.8 + Math.random() * .5); a.alvo = v; }
+    if (a.tipo === 'zumbi') return morde(a, dt); const K = HIST.capanga, D = dif(), me = api.me; visao(a, dt); if ((a.pensaT = (a.pensaT || 0) - dt) <= 0) { a.pensaT = .25; const v = escolheAlvo(a); if (v && a.alvo !== v) a.pronto = K.reacao * D.reacao * calma() * (a.o.reacao || 1) * (.8 + Math.random() * .5); a.alvo = v; }
     const v = a.alvo, vp = v === 'eu' ? me.pos : v?.vivo ? v.pos : null;
     if (!vp) { a.rj = 0; if (a.sabe) { if (anda(a, a.sabe, K.vel * .8, dt, 1.5)) a.sabe = null; } else if (a.o.posto) { if (anda(a, { x: a.o.posto[0], z: a.o.posto[1] }, K.vel * .7, dt, .6)) vira(a, a.yaw0, dt); } else if (a.o.alerta && inimigos(a.faccao, 'jogador')) anda(a, me.pos, K.vel * .7, dt, 7); return; }
     a.sabe = { x: vp.x, z: vp.z }; const d = dist2(a.pos, vp), bom = a.o.dist || 11; vira(a, yawPara(a.pos, vp), dt, 8);
     if (a.o.posto) { if (dist2(a.pos, { x: a.o.posto[0], z: a.o.posto[1] }) > 1.2) anda(a, { x: a.o.posto[0], z: a.o.posto[1] }, K.vel, dt, .6); } else if (d > bom) anda(a, vp, K.vel * .75, dt, bom - 1); else { a.ladoT = (a.ladoT || 0) - dt; if (a.ladoT <= 0) { a.lado = [-1, 0, 1][Math.random() * 3 | 0]; a.ladoT = .8 + Math.random(); } const y = a.yaw + Math.PI / 2; a.vel.x = -Math.sin(y) * a.lado * K.vel * .5; a.vel.z = -Math.cos(y) * a.lado * K.vel * .5; }
-    vira(a, yawPara(a.pos, vp), 1, 1); if ((a.pronto -= dt) > 0) return; if (!a.rj) a.rj = a.o.rajada || K.rajada; atira(a, v, d); a.rj--; a.pronto = a.rj > 0 ? (a.o.cadencia || K.cadencia) * .4 : (a.o.pausa || K.pausa) * D.reacao * (.8 + Math.random() * .5);
+    if (a.cegoAte > api.now) return; vira(a, yawPara(a.pos, vp), 1, 1); if ((a.pronto -= dt) > 0) return; if (!a.rj) a.rj = a.o.rajada || K.rajada; atira(a, v, d); a.rj--; a.pronto = a.rj > 0 ? (a.o.cadencia || K.cadencia) * .4 : (a.o.pausa || K.pausa) * D.reacao * calma() * (.8 + Math.random() * .5);
   }
   function atira(a, v, d) {
     const K = HIST.capanga, D = dif(), alvo = v === 'eu' ? olhoJog().clone() : olho(v, new V3()); alvo.y -= .3; const o = olho(a, new V3()), erro = (a.o.erro || K.erro) * D.reacao * (v === 'eu' && api.me.crouch ? 1.25 : 1) * (v === 'eu' && api.me.sprinting ? 1.3 : 1), dir = alvo.clone().sub(o).normalize(); dir.x += (Math.random() - .5) * 2 * erro; dir.y += (Math.random() - .5) * 1.4 * erro; dir.z += (Math.random() - .5) * 2 * erro; dir.normalize();
     const c = v === 'eu' ? [{ id: 'eu', pos: api.me.pos, crouch: api.me.crouch }] : [{ id: v.id, pos: v.pos }], r = api.trace(o, dir, K.alcance + 10, c), boca = api.bocaArma(a.rp, o); a.rp.shotT = api.now; api.tracer(boca, r.p, a.o.tinta || undefined); api.muzzleFlash(boca, true, .3); api.play(a.o.som || 'pistol', o); if (!r.id) { api.impact(r.p, r.n); return; }
-    const dano = (a.o.dano || K.dano) * (r.zone === 'head' ? 1.6 : r.zone === 'legs' ? .7 : 1) * Math.max(.5, 1 - d / 70); if (r.id === 'eu') M.danoJog(dano * D.dano, a.pos, a); else A.fere(v, dano, r.zone, a);
+    const dano = (a.o.dano || K.dano) * (r.zone === 'head' ? K.cabeca : r.zone === 'legs' ? K.pernas : 1) * Math.max(.5, 1 - d / K.queda); if (r.id === 'eu') M.danoJog(dano * D.dano, a.pos, a); else A.fere(v, dano, r.zone, a);
   }
   function morde(a, dt) {
     const K = HIST.zumbi, D = dif(), zc = a.zc; if ((a.pensaT = (a.pensaT || 0) - dt) <= 0) { a.pensaT = .3; a.alvo = escolheAlvo(a); } const v = a.alvo, vp = v === 'eu' ? api.me.pos : v?.vivo ? v.pos : a.o.rumo ? { x: a.o.rumo[0], z: a.o.rumo[1], y: 0 } : null; const vel = (a.o.veloz ? K.veloz : a.o.vel || K.vel) * (a.lento || 1);
     zc.f = (a.o.veloz ? 2 : vel > 2 ? 1 : 0) | (a.bate > 0 ? 4 : 0); if (a.bate > 0) { a.bate -= dt; if (a.bate <= 0 && vp && dist2(a.pos, vp) < K.alcance + .45 && Math.abs(vp.y - a.pos.y) < 1.4) { const g = Math.min(40, (a.o.dano || K.dano) * D.dano); if (v === 'eu') M.danoJog(g, a.pos, a); else if (v?.vivo) A.fere(v, g, 'body', a); } return; }
-    if (!vp) return; const d = dist2(a.pos, vp); if (v && d < K.alcance && Math.abs(vp.y - a.pos.y) < 1.6) { vira(a, yawPara(a.pos, vp), 1, 1); if ((a.espera = (a.espera || 0) - dt) <= 0) { a.bate = .42; a.espera = K.golpe; zc.atk0 = api.now; api.play('snarl', a.pos); } } else { a.espera = Math.max(0, (a.espera || 0) - dt); anda(a, vp, vel, dt, v ? K.alcance * .8 : 1); }
+    if (!vp) return; const d = dist2(a.pos, vp); if (v && d < K.alcance && Math.abs(vp.y - a.pos.y) < 1.6) { vira(a, yawPara(a.pos, vp), 1, 1); if ((a.espera = (a.espera || 0) - dt) <= 0) { a.bate = .42 * calma(); a.espera = K.golpe * calma(); zc.atk0 = api.now; api.play('snarl', a.pos); } } else { a.espera = Math.max(0, (a.espera || 0) - dt); anda(a, vp, vel, dt, v ? K.alcance * .8 : 1); }
   }
   function desenha(a, dt) {
     if (a.tipo === 'gato') { const u = a.g.userData; a.anim += dt * (a.spd * 5 + .8); a.g.position.copy(a.pos); a.g.rotation.y = a.yaw; const s = Math.sin(a.anim), m = Math.min(1, a.spd / 1.5); u.ps.forEach((p, i) => { p.rotation.x = s * (i % 3 ? -1 : 1) * .8 * m; }); u.r.rotation.x = -.9 + Math.sin(a.anim * .6) * .15; u.r.rotation.y = Math.sin(a.anim * .43) * .5; u.c.rotation.y = Math.sin(a.anim * .21) * .4 * (1 - m); return; }

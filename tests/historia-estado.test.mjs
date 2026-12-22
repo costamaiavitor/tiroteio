@@ -64,3 +64,9 @@ test('a lista de desbloqueios em palavras cobre as doze partes e bate com HIST.a
   const { HIST } = await import('../historia_config.js'), N = { miragem: 'Miragem', duna: 'Duna', vilarejo: 'Vilarejo', arena: 'Arena', armazem: 'Armazém', favela: 'Favela', neve: 'Posto de Neve', dust: 'Deserto', vila: 'Vila', sanatorio: 'Sanatório' }; for (const m of Object.values(HIST.abre)) for (const [k, p] of Object.entries(m.mapas || {})) assert.ok(A[p].join(' ').includes(N[k]), `${k} abre na parte ${p}`);
   ['Todos contra todos', 'Times', 'Corrida armada', 'Só cabeça', 'Treino'].forEach((t, i) => assert.ok(A[HIST.abre.dm.dmv[i]].join(' ').includes(t), t)); assert.ok(A[HIST.abre.rounds.wing].join(' ').includes('Wingman')); ['Fácil', 'Normal', 'Difícil', 'Pesadelo'].forEach((t, i) => assert.ok(A[HIST.abre.zombies.zdiff[i]].join(' ').includes(t), t));
 });
+test('duas abas: quem foi mais longe vale, e o que se ganhou nunca some nem paga de novo', () => {
+  const a = E.histNovo(), b = E.histNovo(); a.vencidas = a.recorde = 1; a.pago = { p01: 1 }; a.cartoes = 'AC'; a.medalhas = { arena: 3 }; a.trajes = ['x']; b.checkpoint = { parte: 1, etapa: 'quarto' }; b.cartoes = 'B'; b.medalhas = { arena: 1, vila: 2 }; b.conforto.reduzir = true;
+  const j = E.junta(b, E.histLimpa(a)); assert.equal(j.vencidas, 1); assert.equal(j.checkpoint, null); assert.equal(E.paga(j, 'p01'), false); assert.equal(j.cartoes, 'ABC'); assert.deepEqual(j.medalhas, { arena: 3, vila: 2 }); assert.deepEqual(j.trajes, ['x']); assert.equal(j.conforto.reduzir, true);
+  const c = E.histNovo(); c.vencidas = c.recorde = 3; const k = E.junta(c, E.histLimpa(a)); assert.equal(k.vencidas, 3); assert.equal(E.paga(k, 'p01'), false);
+});
+test('perfil com objeto no lugar de texto ou número não derruba a leitura', () => { for (const k of ['nome', 'cartoes', 'vencidas', 'parte', 'visto']) assert.equal(E.histLimpa({ [k]: JSON.parse('{"toString":1,"valueOf":1}') }).nome, 'Dan'); });

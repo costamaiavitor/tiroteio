@@ -1,7 +1,7 @@
 // Motor da história: HS.m. Entra, troca de mapa, roda a etapa atual, congela o mundo, cuida da morte e do checkpoint, e responde aos ganchos do index.html.
 // Fora da história nada disto é baixado. O jogo chega pela API injetada (histApi).
 import { HIST } from '../../historia_config.js';
-import { novaHistoria, histNovo, histLimpa, checkpoint, cpRestaura, venceParte, recomeca, paga } from './estado.js';
+import { novaHistoria, junta, histNovo, histLimpa, checkpoint, cpRestaura, venceParte, recomeca, paga } from './estado.js';
 import { monta, entrada, EXTENSO } from './texto.js';
 import { tarefa, agenda } from './roteiro.js';
 import { ponte } from './corpo.js';
@@ -9,6 +9,7 @@ import { derivaMapa } from './mapa.js';
 import { criaAtores } from './atores.js';
 import { criaHud } from './hud.js';
 import { corDe } from './retratos.js';
+import GERAL from './textos/geral.js';
 import { contexto, luz } from './contexto.js';
 import { criaAbertura } from './aberturas.js';
 import { criaMenu } from './menu.js';
@@ -17,16 +18,17 @@ import { criaPartida } from './partida.js';
 const nn = n => 'p' + String(n).padStart(2, '0');
 export function cria(base) {
   const api = ponte(base), { HS, me, G, S, C, W } = base, V3 = base.THREE.Vector3, conta = () => base.PROF.uid || 'guest';
+  const lido = d => { try { return histLimpa(d); } catch (e) { console.warn('história: perfil estragado', e); base.save('hist.estragado', d); return histNovo(); } };
   const paradas = new Set(), travas = new Set(); let pend = null, tFala = 0;
   const M = {
     api, HIST, hist: histNovo(), n: 0, parte: null, tab: {}, etapa: null, mapaDef: null, mapaId: '', vars: {}, itens: new Set(), prazo: null, mortes: 0, treino: false, real: 0, dt: 0, dtReal: 0,
     escondido: false, escuro: false, invencivel: false, semArma: false, cam: null, dlg: null, esc: null, morto: null, usaveis: new Set(), alvos: new Map(), painel: null, uso: null, visto: null, robo: null, faixas: false, ultTiro: -9, registro: [], erros: 0, regra: {},
     // ---------- perfil ----------
     // o dono é fixado na leitura: se o login chegar (ou sair) com a história aberta, o progresso nunca vai para a conta errada
-    carrega() { M.dono = conta(); M.hist = histLimpa(base.load('hist.' + M.dono, null) || (M.dono === 'guest' ? base.PROF.data?.hist : null)); return M.hist; }, get minha() { return M.dono === conta(); },
+    carrega() { M.dono = conta(); M.hist = lido(base.load('hist.' + M.dono, null) || (M.dono === 'guest' ? base.PROF.data?.hist : null)); M.vistoLido = M.hist.visto; return M.hist; }, get minha() { return M.dono === conta(); },
     trocouConta() { if (M.dono === undefined || M.minha || HS.on || !M.menu.aberto) return; M.carrega(); M.menu.abre(); }, // no meio de uma parte, segue gravando no dono de antes
-    grava() { M.hist.visto = Date.now(); base.save('hist.' + (M.dono ??= conta()), M.hist); if (base.PROF.data && M.minha) base.PROF.data.hist = M.hist; },
-    recibos() { const p = histLimpa(base.load('hist.' + M.dono, null)).pago; Object.assign(M.hist.pago, p); return M.minha; }, // antes de pagar: outra aba pode ter pago; e só paga na conta certa
+    grava() { M.dono ??= conta(); const s = base.load('hist.' + M.dono, null); if (s && typeof s === 'object') { M.hist.livre ||= s.livre === true; if (M.vistoLido != null && (+s.visto || 0) !== M.vistoLido) junta(M.hist, lido(s)); } /* outra aba gravou depois da nossa leitura: junta em vez de apagar */ M.vistoLido = M.hist.visto = Math.max(Date.now(), (M.vistoLido || 0) + 1); base.save('hist.' + M.dono, M.hist); if (base.PROF.data && M.minha) base.PROF.data.hist = M.hist; },
+    recibos() { const p = lido(base.load('hist.' + M.dono, null)).pago; Object.assign(M.hist.pago, p); return M.minha; }, // antes de pagar: outra aba pode ter pago; e só paga na conta certa
     tecla_: a => base.kN(a),
     async arquivo() { /* textos das partes já jogadas: a caderneta guarda pistas e falas de todas */ if (M.arqN === M.hist.parte) return false; const N = Math.min(HIST.partes, Math.max(M.hist.parte, M.hist.recorde | 0)), L = await Promise.all(Array.from({ length: N }, (_, i) => import(`./textos/${nn(i + 1)}.js`).then(m => m.default, () => ({})))); M.arq = Object.assign({}, ...L); M.arqN = M.hist.parte; return true; },
     txt(id) { const e = entrada(M.tab, id) || entrada(M.arq || {}, id); if (!e) throw new Error('texto não existe: ' + id); return { ...e, quem: e.quem === 'Dan' ? M.hist.nome : monta(e.quem, M.hist, base.kN), txt: monta(e.txt, M.hist, base.kN) }; },
@@ -35,13 +37,13 @@ export function cria(base) {
     // ---------- entrar ----------
     async carregaParte(n) { if (typeof n === 'string') { const [d, t, g] = await Promise.all([import('./desafios.js'), import('./textos/desafios.js'), import('./textos/geral.js')]); return { p: d.parteDesafio(n.slice(3)), t: { ...g.default, ...t.default } }; } const [p, t, g] = await Promise.all([import(`./partes/${nn(n)}.js`), import(`./textos/${nn(n)}.js`), import('./textos/geral.js')]); return { p: p.default, t: { ...g.default, ...t.default } }; },
     async comeca(n, op = {}) { // op: { etapa, cp, treino }
-      if (M.indo) return; M.indo = true; base.audioInit(); base.warmMsg({ i: 0, n: 1 });
+      if (M.indo) return; M.indo = true; const daCapa = M.menu.aberto && !HS.on; M.nCarga = n; base.audioInit(); base.warmMsg({ i: 0, n: 1, pre: 1, hist: M });
       try {
-        const { p, t } = await M.carregaParte(n); await new Promise(r => requestAnimationFrame(() => r()));
-        M.mapaId = ''; /* cada entrada monta o mapa de novo */ M.n = n; M.parte = p; M.tab = t; M.treino = !!op.treino; M.mortes = op.cp ? M.hist.mortesCp | 0 : 0; M.vars = {}; M.itens = new Set(); M.prazo = null; M.cp = M.cpAto = null; M.fimParte = false; if (op.cp) { M.cp = M.hist.checkpoint; M.cpAto = M.hist.cpAto; }
+        const { p, t } = await M.carregaParte(n); await new Promise(r => requestAnimationFrame(() => r())); if (!HS.on && (base.inGame || base.LB.on || base.NET.joining || daCapa && !M.menu.aberto)) { base.warmMsg(); return; } /* enquanto baixava, a pessoa voltou ao menu ou entrou noutra partida */
+        M.mapaId = ''; /* cada entrada monta o mapa de novo */ M.n = n; M.parte = p; M.tab = t; M.treino = !!op.treino; M.mortes = op.cp ? M.hist.mortesCp | 0 : 0; M.vars = {}; M.itens = new Set(); M.prazo = null; M.erros = 0; M.cp = M.cpAto = null; M.fimParte = false; if (op.cp) { M.cp = M.hist.checkpoint; M.cpAto = M.hist.cpAto; }
         const cp = op.cp ? M.hist.checkpoint : null, id = cp && p.etapas.some(e => e.id === cp.etapa) ? cp.etapa : op.etapa || p.etapas[0].id;
-        M.menu.fecha(); M.hud ||= criaHud({ kN: base.kN, toca, conf: () => M.hist.conforto }); M.hud.conforto(); M.vaiPara(id, cp && cp.etapa === id ? cp : null); M.troca(); if (cp) M.aberturaCurta(n);
-      } catch (e) { console.warn('história', e); base.warmMsg(); base.toast('Não consegui abrir esta parte da história', 4); throw e; } finally { M.indo = false; }
+        M.menu.fecha(); M.hud ||= criaHud({ kN: base.kN, toca, conf: () => M.hist.conforto }); M.hud.conforto(); M.vaiPara(id, cp && cp.etapa === id ? cp : null); { const l = document.querySelector('#warmMsg .linfo p'); if (l) l.textContent = M.carga().lugar; } M.troca(); if (!base.WARM) base.warmMsg(); if (cp) M.aberturaCurta(n);
+      } catch (e) { console.warn('história', e); base.warmMsg(); if (!base.inGame && HS.on) { HS.on = HS.parado = false; pend = null; M.etapa = null; paradas.clear(); travas.clear(); M.hud?.tira(); M.hud = null; } /* o mapa não montou: o menu e os outros modos não podem ficar com a história ligada */ base.toast('Não consegui abrir esta parte da história', 4); throw e; } finally { M.indo = false; }
     },
     async antes(n, etapa) { // os 3 cartões de "Antes, em O Caso 413…": a parte anterior, o caminho escolhido e o que falta fazer agora
       const { p, t } = n === M.n && M.parte ? { p: M.parte, t: M.tab } : await M.carregaParte(n), tx = id => monta(entrada(t, id)?.txt || '', M.hist, base.kN), e = p.etapas.find(x => x.id === etapa), L = [tx('ui.ant.' + (n - 1))];
@@ -70,9 +72,10 @@ export function cria(base) {
     guarda() { // checkpoint: só com o jogador vivo e no chão
       const p = S.players.get('h'); if (!p?.alive || !me.alive) return false; const armas = ['primary', 'secondary', 'third'].map(k => p.inv[k]).filter(Boolean).map(id => ({ id, mag: G.ammo[id]?.mag | 0, res: G.ammo[id]?.res | 0 })), gr = {}; for (const k of GRAN) if (p.inv[k]) gr[k] = p.inv[k];
       const cp = checkpoint({ parte: M.n, etapa: M.etapa.id, pos: [me.pos.x, me.pos.y, me.pos.z], yaw: me.yaw, vida: p.hp, colete: p.armor || 0, capacete: !!p.helmet, armas, cur: G.cur, granadas: gr, pontos: p.money | 0, itens: [...M.itens], prazo: M.prazo ? M.prazo.resta : null, vars: { ...M.vars }, treino: M.treino });
-      M.cp = cp; M.mortes = 0; const atoDe = id => M.parte.etapas.find(x => x.id === id)?.ato; if (!M.cpAto || M.cpAto.parte !== M.n || atoDe(M.cpAto.etapa) !== M.etapa.ato) M.cpAto = structuredClone(cp); if (!M.treino) { M.hist.checkpoint = cp; M.hist.cpAto = M.cpAto; M.hist.mortesCp = 0; M.grava(); } M.hud.cartao('salvo', 'CHECKPOINT', M.tx('ui.salvo'), 2.4); return true;
+      M.cp = cp; if (M.real - (M.tVolta ?? -9) > 1) M.mortes = 0; M.erros = 0; /* a etapa que guarda logo ao voltar do checkpoint não é progresso: a ajuda da 2.ª e da 3.ª morte continua valendo */ const atoDe = id => M.parte.etapas.find(x => x.id === id)?.ato; if (!M.cpAto || M.cpAto.parte !== M.n || atoDe(M.cpAto.etapa) !== M.etapa.ato) M.cpAto = structuredClone(cp); if (!M.treino) { M.hist.checkpoint = cp; M.hist.cpAto = M.cpAto; M.hist.mortesCp = M.mortes; M.grava(); } M.hud.cartao('salvo', 'CHECKPOINT', M.tx('ui.salvo'), 2.4); return true;
     },
-    volta(ato) { M.morto = null; M.hud.meio(); const c = ato ? M.cpAto || M.cp : M.cp; if (ato && c) { M.mortes = 0; M.cp = c; if (!M.treino) { M.hist.checkpoint = c; M.hist.mortesCp = 0; M.grava(); } } if (!c) { M.vaiPara(M.etapa.id); return; } const r = cpRestaura(c, M.mortes, id => W[id] ? base.wMag(id) : 0); M.vaiPara(r.etapa, r); },
+    carga() { const L = M.parte?.etapas || [], e = pend ? L.find(x => x.id === pend.id) : M.etapa || L[0], n = M.nCarga; return { sub: 'O CASO 413', tit: EXTENSO[n] ? 'PARTE ' + EXTENSO[n] : 'DESAFIO', lugar: e?.lugar && M.tab[e.lugar] ? M.tx(e.lugar) : '', dica: monta(GERAL['ui.carga.' + Math.floor(Math.random() * 6)][1], M.hist, base.kN) }; }, // tela de carregar
+    volta(ato) { M.morto = null; M.tVolta = M.real; M.hud.meio(); const c = ato ? M.cpAto || M.cp : M.cp; if (ato && c) { M.mortes = 0; M.cp = c; if (!M.treino) { M.hist.checkpoint = c; M.hist.mortesCp = 0; M.grava(); } } if (!c) { M.vaiPara(M.etapa.id); return; } const r = cpRestaura(c, M.mortes, id => W[id] ? base.wMag(id) : 0); M.vaiPara(r.etapa, r); },
     pagaXP(q) { HS.paga = true; try { base.grantXP(q); } finally { HS.paga = false; } },
     vence() { // fim da parte
       const n = M.n, nova = !M.treino && venceParte(M.hist, n), pg = !M.treino && M.recibos() && paga(M.hist, nn(n)); M.hist.mortesCp = 0; if (pg) M.pagaXP(HIST.pago.xp[n - 1]); M.grava(); M.para('fim'); M.principal = null; M.fimParte = true;
@@ -84,7 +87,7 @@ export function cria(base) {
     para(k) { paradas.add(k); HS.parado = true; }, solta(k) { paradas.delete(k); HS.parado = paradas.size > 0; }, prende(k) { travas.add(k); }, larga(k) { travas.delete(k); },
     cai(e) { // erro do módulo: nunca deixa o mundo parado; tenta o checkpoint uma vez e depois sai para o menu
       console.warn('história: erro na etapa ' + M.etapa?.id, e); M.registro.push('ERRO ' + M.etapa?.id + ': ' + (e?.stack || e)); if (M.robo) { M.robo.erro = String(e?.stack || e); M.principal = null; paradas.clear(); HS.parado = false; return; }
-      paradas.clear(); travas.clear(); HS.parado = false; M.dlg = M.esc = null; if (M.erros++) { base.leaveGame('A história encontrou um erro e voltou ao menu. Seu progresso está no último checkpoint.'); return; } base.toast('Algo deu errado: voltando ao último checkpoint', 4); M.mapaId = ''; M.volta();
+      paradas.clear(); travas.clear(); HS.parado = false; M.dlg = M.esc = null; if (M.erros++) { M.saiuPorErro = true; base.leaveGame('A história encontrou um erro e voltou ao menu. Seu progresso está no último checkpoint.'); return; } base.toast('Algo deu errado: voltando ao último checkpoint', 4); M.mapaId = ''; M.volta();
     },
     anda(dt) { // roteiro: dt = tempo de jogo que passou (0 com o mundo parado)
       if (pend) { if (!M.trocaT) M.trocaT = setTimeout(() => { M.trocaT = 0; try { M.troca(); } catch (e) { M.cai(e); } }, 0); return; }
@@ -94,12 +97,12 @@ export function cria(base) {
       M.ag.avanca(dt); if (pend || !M.principal) return; const r = M.principal.avanca(dt); if (r && !pend && !M.fimParte) { if (r.cancelada) return; const L = M.parte.etapas, prox = r.v || L[L.indexOf(e) + 1]?.id; if (prox === 'fim' || !prox) M.vence(); else M.vaiPara(prox); }
     },
     // dano dos atores no jogador (já com a dificuldade)
-    danoJog(d, pos) { const p = S.players.get('h'); if (!p?.alive || M.imune(p) || !(d > 0)) return; if (p.armor > 0) { const c = Math.min(p.armor, d * .5); p.armor = Math.round(p.armor - c); d -= c; } fere(p, d, pos); },
+    danoJog(d, pos) { const p = S.players.get('h'); if (pend || !p?.alive || M.imune(p) || !(d > 0)) return; if (p.armor > 0) { const c = Math.min(p.armor, d * .5); p.armor = Math.round(p.armor - c); d -= c; } fere(p, d, pos); },
     atirouEm(a) { if (a.reagiu === M.etapa.id) return; a.reagiu = M.etapa.id; (a.aoTiro || M.aoTiro)?.(a); if (!a.aoTiro && a.o.reacao_) M.legenda(a.o.reacao_); },
     caiu(a, zona, quem) { if (quem === 'jogador') M.regra.caiu?.(a, zona); a.aoCair?.(a, quem); }, vistoPor(a) { M.visto = a; a.aoVer?.(a); },
     legenda(id) { const e = M.txt(id); M.ouviu(id); return M.hud.legenda(e.quem || '…', e.txt, M.robo ? .05 : undefined, M.cor(e.quem)); },
     caiuDoMapa() { me.suicided = false; if (M.regime === 'rodadas') return false; M.morre(); return true; },
-    morre(motivo) { if (M.morto || M.imune({ id: 'h' })) return; const p = S.players.get('h'); if (p) { p.alive = false; p.hp = 0; p.downed = false; p.respawnAt = Infinity; } me.alive = false; C.deadAt = base.now; C.killer = null; M.mortes++; if (!M.treino) { M.hist.mortesCp = M.mortes; M.grava(); } M.hud.dialogo(null); M.morto = { t: 0, ato: M.mortes >= HIST.checkpoint.mortesAto, sel: 0, motivo }; telaMorte(); toca('hsRasga'); },
+    morre(motivo) { if (pend || M.morto || M.imune({ id: 'h' })) return; const p = S.players.get('h'); if (p) { p.alive = false; p.hp = 0; p.downed = false; p.respawnAt = Infinity; } me.alive = false; C.deadAt = base.now; C.killer = null; M.mortes++; if (!M.treino) { M.hist.mortesCp = M.mortes; M.grava(); } M.hud.dialogo(null); M.morto = { t: 0, ato: M.mortes >= HIST.checkpoint.mortesAto, sel: 0, motivo }; telaMorte(); toca('hsRasga'); },
     // ---------- conforto ----------
     trava_: {}, liga: {}, get tremor() { const c = M.hist.conforto; return c.reduzir ? 0 : c.tremor; }, get semFlash() { return M.hist.conforto.flashes; },
     segurando(q, aperta) { if (!M.hist.conforto.alternar) return aperta; const t = M.trava_[q] ||= { on: false, ant: false }; if (aperta && !t.ant) t.on = !t.on; t.ant = aperta; return t.on; }, // "segurar vira alternar": um toque liga, outro desliga
@@ -111,21 +114,21 @@ export function cria(base) {
     mapa: (id, M0) => derivaMapa(api, M.mapaDef, M0), cands: () => { const L = M.atores ? M.atores.cands() : []; for (const [id, a] of M.alvos) if (a.vivo) L.push({ id, pos: a.g.position, boxes: a.caixas() }); return L; },
     pelota(res, w) { M.ultTiro = base.now; if (w.splash) M.explosao(res.p, 'splash', 'h', w.splash.r, w.dmg); },
     tiro(dmgBy, w) { M.ultTiro = base.now; M.regra.tiro?.(w); let n = 0, hs = false; for (const [id, h] of [...dmgBy]) if (typeof id === 'string' && id.startsWith('hs:')) { dmgBy.delete(id); const v = M.alvos.get(id); if (v) { if (v.fere(h.dmg, h.zone)) { n++; hs ||= h.zone === 'head'; } continue; } const a = M.atores.porId.get(id); if (!a) continue; const r = M.atores.fere(a, h.dmg * (M.regra.dano ?? 1), h.zone); if (r) { n++; hs ||= h.zone === 'head'; } } if (n) { base.showHitmarker(hs); base.play(hs ? 'hs' : 'hit'); if (C.ms) { C.ms.h++; } } },
-    faca(res, forte) { if (typeof res.id !== 'string' || !res.id.startsWith('hs:')) return false; const v = M.alvos.get(res.id); if (v) { if (v.fere(forte ? 95 : 55, 'faca')) { base.showHitmarker(false); base.play('hit'); } return true; } const a = M.atores.porId.get(res.id); if (a) { const r = M.atores.fere(a, forte ? 95 : 55, res.zone === 'head' ? 'head' : 'body'); if (r) { base.showHitmarker(false); base.play('hit'); } M.regra.faca?.(a, r); } return true; },
-    explosao(p, w, dono, r = 6, dmg = 130) { M.regra.explosao?.(p, w); for (const v of M.alvos.values()) if (v.vivo && v.g.position.distanceTo(p) < r * .8) v.fere(dmg, 'explosao'); if (!M.atores) return; for (const a of M.atores.vivos()) { const d = Math.hypot(a.pos.x - p.x, a.pos.y + .9 - p.y, a.pos.z - p.z); if (d < r && a.tipo !== 'gato' && base.losClear(new V3(p.x, p.y + .25, p.z), new V3(a.pos.x, a.pos.y + 1, a.pos.z))) M.atores.fere(a, dmg * (1 - d / r * .75), 'body'); } },
-    cega(p) { for (const a of M.atores?.vivos() || []) if (p?.distanceTo && a.pos.distanceTo(p) < 12) a.pronto = Math.max(a.pronto || 0, 2.2); }, fogo(f, dt) { const p = f.p || f.pos; if (!p) return; for (const a of M.atores?.vivos() || []) if (Math.hypot(a.pos.x - p.x, a.pos.z - p.z) < (f.r || 2.6) && (a.queima = (a.queima || 0) - dt) <= 0) { a.queima = .25; M.atores.fere(a, 10, 'body'); } },
-    cone(o, f, L, cosA) { let n = 0; for (const a of M.atores?.vivos() || []) { const d = a.pos.clone().setY(a.pos.y + 1).sub(o), l = d.length(); if (l < L && d.multiplyScalar(1 / l).dot(f) > cosA && M.atores.fere(a, 999, 'body')) n++; } return n; }, gelo(o, f) { return M.cone(o, f, 9, .8) > 0; }, perto: (c, r) => (M.atores?.vivos() || []).some(a => base_inimigo(a) && Math.hypot(a.pos.x - c.x, a.pos.z - c.z) < r),
+    faca(res, forte) { if (typeof res.id !== 'string' || !res.id.startsWith('hs:')) return false; const v = M.alvos.get(res.id); if (v) { if (v.fere(HIST.jogador.faca[forte ? 1 : 0], 'faca')) { base.showHitmarker(false); base.play('hit'); } return true; } const a = M.atores.porId.get(res.id); if (a) { const r = M.atores.fere(a, HIST.jogador.faca[forte ? 1 : 0], res.zone === 'head' ? 'head' : 'body'); if (r) { base.showHitmarker(false); base.play('hit'); } M.regra.faca?.(a, r); } return true; },
+    explosao(p, w, dono, r = HIST.jogador.explosao.raio, dmg = HIST.jogador.explosao.dano) { M.regra.explosao?.(p, w); for (const v of M.alvos.values()) if (v.vivo && v.g.position.distanceTo(p) < r * .8) v.fere(dmg, 'explosao'); if (!M.atores) return; for (const a of M.atores.vivos()) { const d = Math.hypot(a.pos.x - p.x, a.pos.y + .9 - p.y, a.pos.z - p.z); if (d < r && a.tipo !== 'gato' && base.losClear(new V3(p.x, p.y + .25, p.z), new V3(a.pos.x, a.pos.y + 1, a.pos.z))) M.atores.fere(a, dmg * (1 - d / r * HIST.jogador.explosao.queda), 'body'); } },
+    cega(quanto) { /* quanto(olho, frente) = s de cegueira, a mesma conta dos bots */ for (const a of M.atores?.vivos() || []) { if (a.tipo === 'gato') continue; const t = quanto(new V3(a.pos.x, a.pos.y + 1.6, a.pos.z), new V3(-Math.sin(a.yaw), 0, -Math.cos(a.yaw))); if (t > .3) { a.cegoAte = Math.max(a.cegoAte || 0, base.now + t); a.ve = 0; a.vendo = false; } } }, fogo(f, dt) { const p = f.p || f.pos; if (!p) return; for (const a of M.atores?.vivos() || []) if (Math.hypot(a.pos.x - p.x, a.pos.z - p.z) < (f.r || 2.6) && (a.queima = (a.queima || 0) - dt) <= 0) { a.queima = HIST.jogador.fogo.cada; M.atores.fere(a, HIST.jogador.fogo.dano, 'body'); } },
+    cone(o, f, L, cosA) { let n = 0; for (const a of M.atores?.vivos() || []) { const d = a.pos.clone().setY(a.pos.y + 1).sub(o), l = d.length(); if (l < L && d.multiplyScalar(1 / l).dot(f) > cosA && M.atores.fere(a, 999, 'body')) n++; } return n; }, gelo(o, f) { return M.cone(o, f, HIST.jogador.gelo.alcance, HIST.jogador.gelo.cos) > 0; }, perto: (c, r) => (M.atores?.vivos() || []).some(a => base_inimigo(a) && Math.hypot(a.pos.x - c.x, a.pos.z - c.z) < r),
     trava: () => HS.parado || travas.size > 0 || !!M.morto || !!M.cam, semTiro: () => HS.parado || M.maosVazias || travas.has('tiro') || M.semArma || !!M.cam || (travas.size > 0 && !travas.has('senta')), semOlhar: () => HS.parado || !!M.cam || travas.has('olhar'),
     imune: v => v.id === 'h' && (HS.parado || !!M.morto || !!M.cam || M.invencivel || !M.pronto && M.regime === 'explora'),
     dano(v, d, de) { if (v.id !== 'h' || M.regime === 'rodadas') return d; if (M.regra.tinta) return 0; /* treino com tinta: a própria granada não machuca */ d *= HIST.dific[M.hist.dificuldade].dano; return de === 'z' ? Math.min(40, d) : d; },
     morreu(v) { if (v.id !== 'h' || M.regime === 'rodadas') return false; if (!M.morto) M.morre(); return true; },
     abate: (v, a, hs) => M.partida.abate(v, a, hs), elenco: () => HS.on, botBuy: p => M.partida.botBuy(p), fim: m => M.partida.fim(m), depois: () => true, loja: () => !!M.regra.loja || (M.regime === 'rodadas' && M.partida.loja()), get lanternaK() { return ['ouro', 'max'].includes(M.hist.bonusTeste) ? HIST.lanternaLilas : 1; },
-    zSumiu: () => false, zNasce(z, c) { if (M.pontoZ) c.splice(0, c.length, M.pontoZ(z, c)); },
+    zNasce(z, c) { if (M.pontoZ) c.splice(0, c.length, M.pontoZ(z, c)); },
     temUso: () => !!M.uso, mouseSolto: () => M.menu.aberto || !!M.painel,
     acao(a, code) { // ações do jogo; true = a história ficou com ela
       if (M.morto) { if (a === 'fire' || a === 'use' || a === 'jump') teclaMorte('Enter'); return true; } if (M.esc && (a === 'fire' || a === 'next' || a === 'prev')) { M.esc.mouse(a); return true; } if (M.dlg || M.esc || M.nota || M.digita) { if (a === 'fire' || a === 'use' || a === 'jump') { if (M.dlg) M.dlg.avanca(); else if (M.nota) M.nota.fecha(); } return true; } if (HS.parado || M.cam) return true;
       if (M.hist.conforto.alternar && (a === 'crouch' || a === 'sprint' || a === 'use')) { M.liga[a] = M.liga[a] > base.now ? 0 : base.now + (a === 'use' ? 12 : 1e9); if (a !== 'use' && M.liga[a]) M.liga[a === 'crouch' ? 'sprint' : 'crouch'] = 0; }
-      if (a === 'use') { if (M.uso && !M.uso.segura) { const u = M.uso; u.fn(); return true; } if (M.uso) return true; if (M.regime === 'rodadas') { base.sendToHost({ t: 'pick' }); return true; } return false; }
+      if (a === 'use') { if (M.uso && !M.uso.segura) { const u = M.uso; M.liga.use = 0; u.fn(); return true; } if (M.uso) return true; if (M.regime === 'rodadas') { base.sendToHost({ t: 'pick' }); return true; } return false; }
       if (a === 'caderneta') { M.menu.caderneta(); return true; } // tecla trocada para um botão do mouse
       if (a === 'mark' && M.regra.marca) { M.regra.marca(); return true; }
       return a === 'pick' || a === 'team' || a === 'chat' || a === 'teamchat' || (a === 'drop' && M.regime !== 'rodadas');
@@ -137,7 +140,7 @@ export function cria(base) {
     },
     pausa() { document.querySelectorAll('#pause [data-pz="match"], #pause [data-pz="room"]').forEach(b => b.classList.add('hidden')); for (const id of ['pHostBox', 'pGuestBox', 'pMusic', 'voteRow', 'btnTeam', 'pRoom']) { const x = document.getElementById(id); if (x) x.style.display = 'none'; } const s = document.getElementById('pzSub'); if (s) s.textContent = `História · ${M.parte?.nome || 'Parte ' + EXTENSO[M.n]} · jogo parado`; M.menu.pausa(); },
     dicas(L) { const k = base.kN; L.splice(0, L.length, [['fwd', 'left', 'back', 'right'].map(k).join(' '), 'andar'], [k('sprint'), 'correr'], [k('jump'), 'pular'], [k('crouch'), 'agachar'], [k('use'), 'usar'], [k('flashlight'), 'lanterna'], [k('caderneta'), 'caderneta'], ['Esc', 'pausa']); },
-    sair() { if (M.hist.testeAberto && M.regime === 'rodadas') M.partida.abandona(); M.grava(); try { sessionStorage.setItem('tiroteio.hist', '1'); } catch (e) { } },
+    sair() { if (M.saiuPorErro) { M.grava(); return; } /* erro do jogo não reprova no Teste (§1.4), e o aviso fica à vista no menu */ if (M.hist.testeAberto && M.regime === 'rodadas') M.partida.abandona(); M.grava(); try { sessionStorage.setItem('tiroteio.hist', '1'); } catch (e) { } },
     tick(dt) { if (!M.etapa) return M.anda(0); M.dt = dt; M.real += dt; M.dtReal = dt; try { if (!M.morto) { M.atores.tick(dt); regenera(dt); repoe(); } escolheUso(dt); M.partida.tick(dt); passo(dt); } catch (e) { M.cai(e); } },
     quadroParado(dt) { M.dt = 0; M.dtReal = dt; M.real += dt; try { if (!paradas.has('cad') || pend) passo(0); M.camera(0); M.hud?.tick(dt); M.menu.tick?.(dt); base.updateListener(); } catch (e) { M.cai(e); } },
     get maosVazias() { const v = S.players.get('h')?.inv; return M.regime === 'explora' && !M.comFaca && !!v && !v.primary && !v.secondary && !v.third && !GRAN.some(k => v[k] > 0); }, // cena de paz: sem faca na mão
@@ -177,7 +180,7 @@ export function cria(base) {
   function escolheUso(dt) { // o ponto de usar mais no centro da mira, dentro do alcance e à vista
     const K = HIST.usar; let m = null, mc = -1; if (me.alive && !HS.parado && !M.cam && !M.morto) { { const c = Math.cos(me.pitch); _d.set(-Math.sin(me.yaw) * c, Math.sin(me.pitch), -Math.cos(me.yaw) * c); _o.copy(me.pos); _o.y += me.crouch ? 1.05 : 1.6; } for (const u of M.usaveis) { if (u.se && !u.se()) continue; const q = u.p(); if (!q) continue; _p.set(q.x, q.y, q.z).sub(_o); const l = _p.length(), r = u.raio || K.alcance; if (l > r) continue; const c = l < .9 ? 1 : _p.dot(_d) / l; if (c < (u.cone ?? K.cone) || c < mc) continue; if (l > 1) { const t = base.trace(_o, _p.multiplyScalar(1 / l), l, null); if (t.t < l - .7) continue; } m = u; mc = c; } }
     if (m !== M.uso) { if (M.uso) M.uso.k = 0; M.uso = m; M.liga.use = 0; } if (m?.segura) { const s = base.bHeld('use'); m.k = Math.max(0, Math.min(1, (m.k || 0) + (s ? dt / m.segura : -dt * 2))); if (m.k >= 1) { m.k = 0; M.liga.use = 0; m.fn(); return M.hud.uso(); } }
-    if (m) M.hud.uso('use', m.txt, m.k || 0); else M.hud.uso();
+    if (m && !M.dlg && !M.cam) M.hud.uso('use', m.txt, m.k || 0); else M.hud.uso();
   }
   M.abre = () => { M.carrega(); return M.menu.abre(); };
   return M;

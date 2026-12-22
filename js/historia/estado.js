@@ -14,7 +14,7 @@ export function histNovo() {
 }
 export const confortoPadrao = () => ({ texto: 'letra', legenda: 1, reduzir: false, tremor: 1, flashes: false, semPressa: false, alternar: false, daltonico: false, sons: true, aberturas: 'completas', avisoFoto: false });
 
-const num = (v, a, b, p) => { v = +v; return Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : p; };
+const num = (v, a, b, p) => { if (v && typeof v === 'object') return p; v = +v; return Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : p; };
 const int = (v, a, b, p) => Math.floor(num(v, a, b, p));
 const ID = /^[\w.:-]{1,48}$/;
 const lista = (v, max) => Array.isArray(v) ? [...new Set(v.filter(x => typeof x === 'string' && ID.test(x)))].slice(0, max) : [];
@@ -28,7 +28,7 @@ function valores(v, max, prof = 0) { // variáveis de etapa: número, texto curt
     else if (x && typeof x === 'object' && !prof) o[k] = valores(x, 40, 1);
   } return o;
 }
-export function nomeLimpo(s) { return String(s ?? '').replace(/[\u0000-\u001f<>{}]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16); }
+export function nomeLimpo(s) { return String(typeof s === 'object' ? '' : s ?? '').replace(/[\u0000-\u001f<>{}]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16); }
 
 // o que vem do localStorage (ou, um dia, da nuvem) nunca entra cru no jogo
 export function histLimpa(d) {
@@ -40,7 +40,7 @@ export function histLimpa(d) {
   h.escolha = ['A', 'B', 'C'].includes(d.escolha) ? d.escolha : ''; h.aldeoes = int(d.aldeoes, 0, 12, 0); h.maoAbenhata = typeof d.maoAbenhata === 'boolean' ? d.maoAbenhata : null;
   for (const k of FLAGS) h[k] = d[k] === true;
   const c = valores(d.casos, 40); for (const k of CASOS) if (k in c) h.casos[k] = c[k];
-  h.resolvidos = lista(d.resolvidos, 60); h.cartoes = [...'ABCDEFGH'].filter(x => String(d.cartoes ?? '').includes(x)).join('');
+  h.resolvidos = lista(d.resolvidos, 60); h.cartoes = [...'ABCDEFGH'].filter(x => typeof d.cartoes === 'string' && d.cartoes.includes(x)).join('');
   h.fitas = lista(d.fitas, 8); h.pistas = lista(d.pistas, 300); h.falas = lista(d.falas, 4000); h.vistas = lista(d.vistas, 200); h.trajes = lista(d.trajes, 40); h.deducao = lista(d.deducao, 12);
   for (const [k, v] of Object.entries(obj(d.medalhas)).slice(0, 40)) if (ID.test(k)) h.medalhas[k] = int(v, 0, 3, 0);
   for (const [k, v] of Object.entries(obj(d.pago)).slice(0, 80)) if (ID.test(k) && v) h.pago[k] = 1;
@@ -73,6 +73,14 @@ export function cpRestaura(cp, mortes, pente = () => 0) {
     if (r.prazo != null) r.prazo = Math.max(r.prazo, K.prazo);
   }
   return { ...r, ofereceAto: mortes >= K.mortesAto };
+}
+
+// duas abas: `s` é o que a outra gravou (limpo). Fica a história de quem foi mais longe; o que se coleciona e o que já foi pago nunca se perde.
+export function junta(h, s) {
+  const a = structuredClone(h), u = k => [...new Set([...a[k], ...s[k]])];
+  if (s.ngPlus > h.ngPlus || s.ngPlus === h.ngPlus && s.vencidas > h.vencidas) Object.assign(h, structuredClone(s), { conforto: a.conforto, nome: a.nome, sexo: a.sexo, av: a.av, cores: a.cores, dificuldade: a.dificuldade, traje: a.traje });
+  h.recorde = Math.max(a.recorde | 0, s.recorde | 0); h.pago = { ...s.pago, ...a.pago }; h.livre = a.livre || s.livre; h.cartoes = [...'ABCDEFGH'].filter(x => (a.cartoes + s.cartoes).includes(x)).join('');
+  for (const k of ['fitas', 'trajes', 'vistas']) h[k] = u(k); h.medalhas = { ...s.medalhas }; for (const [k, v] of Object.entries(a.medalhas)) h.medalhas[k] = Math.max(v, s.medalhas[k] | 0); return h;
 }
 
 // recompensa: devolve true só na primeira vez (e nunca em treino)

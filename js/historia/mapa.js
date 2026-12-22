@@ -6,7 +6,7 @@ export function derivaMapa(api, def, M0) {
   return { ...M0, ...(def.ceu || {}), lanterna: !!def.lanterna, theme: { ...M0.theme, ...(def.tema || {}) },
     boxes: () => { const L = M0.boxes(); return [...(def.tira ? L.filter(b => !def.tira(b)) : L), ...(def.extras?.(kit) || [])]; },
     trees: def.semArvores ? undefined : M0.trees,
-    build: M => { M0.build?.(M); if (def.decora) { const d = enfeites(api); def.decora(d); api.world.add(d.g); api.mergeParts(d.g); } } };
+    build: M => { M0.build?.(M); if (def.decora) { const d = enfeites(api); def.decora(d); api.world.add(d.g); api.mergeParts(d.g); d.g.traverse(o => { if (o.isMesh) o.userData.own = true; }); } /* own: o disposeGroup do jogo solta o material (e a textura tmp) na troca de mapa */ } };
 }
 // enfeites: peças simples de caixa e cilindro, juntadas por material (poucas chamadas de desenho)
 export function enfeites(api) {
@@ -22,6 +22,6 @@ export function enfeites(api) {
     placa(x, y, z, w, h, txt, op = {}) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: texto(txt, w, h, op), transparent: !!op.vazado, side: op.dupla ? THREE.DoubleSide : THREE.FrontSide })); if (op.brilho) { m.material.emissive = new THREE.Color(0xffffff); m.material.emissiveMap = m.material.map; m.material.emissiveIntensity = op.brilho; } m.position.set(x, y, z); m.rotation.y = op.gira || 0; g.add(m); return m; },
   };
   function texto(txt, w, h, op) { const c = document.createElement('canvas'), H = 128 * Math.max(1, Math.min(4, Math.round(h * 2))); c.height = H; c.width = Math.max(32, Math.min(1024, Math.round(H * w / h))); const q = c.getContext('2d'); if (!op.vazado) { q.fillStyle = op.fundo || '#1b1d21'; q.fillRect(0, 0, c.width, c.height); if (op.borda) { q.strokeStyle = op.borda; q.lineWidth = H * .05; q.strokeRect(H * .05, H * .05, c.width - H * .1, H * .9); } }
-    const L = String(txt).split('\n'); let f = H * .74 / L.length; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillStyle = op.cor || '#ffb020'; const fam = op.fonte || '600 {px}px Teko, Rajdhani, sans-serif'; q.font = fam.replace('{px}', f); const mw = Math.max(...L.map(s => q.measureText(s).width)); if (mw > c.width * .9) { f *= c.width * .9 / mw; q.font = fam.replace('{px}', f); } L.forEach((s, i) => q.fillText(s, c.width / 2, c.height / 2 + (i - (L.length - 1) / 2) * f * 1.05 + f * .06)); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
+    const L = String(txt).split('\n'); let f = H * .74 / L.length; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillStyle = op.cor || '#ffb020'; const fam = op.fonte || '600 {px}px Teko, Rajdhani, sans-serif'; q.font = fam.replace('{px}', f); const mw = Math.max(...L.map(s => q.measureText(s).width)); if (mw > c.width * .9) { f *= c.width * .9 / mw; q.font = fam.replace('{px}', f); } L.forEach((s, i) => q.fillText(s, c.width / 2, c.height / 2 + (i - (L.length - 1) / 2) * f * 1.05 + f * .06)); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.userData = { tmp: true }; return t; }
   return D;
 }
