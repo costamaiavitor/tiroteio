@@ -8,6 +8,13 @@ Memória entre sessões (máximo 150 linhas). O histórico vai para `docs/histor
 - **Regra 12 mudada pelo Caio em 21/12/2026**: não esperar ele jogar no fim da 0.7 nem de cada parte; o robô e os revisores jogam. `HIST.duracao` só muda com tempo medido por gente. **Push e merge**: em 21/12/2026, depois de ler que os dois dependiam do ok dele, o Caio respondeu na própria sessão: "faça independente do meu ok, se não tiver bom eu testo no jogo e peço depiis para voce mudaar". Leitura: não parar para pedir ok, e juntar na `main` **só no fim da Fase 14**, com o portão inteiro cumprido, nenhum achado crítico ou alto aberto e nenhuma falha nova contra a main. Nada de `--force`. Se ele disser o contrário, vale o contrário. `firestore.rules` continua com o Vitor e dependência nova continua fora.
 
 ## Próxima ação exata
+**Parada de 21/12/2026, 22:55, por limite de uso da conta.** Retomar por aqui:
+- `partes/p01.js` (cena `envelope` refeita: janela, chuva, luz que apaga) está sem commit e sem prova: rodar `historia-joga` com `HIST_PARTE=1 HIST_ETAPA=envelope HIST_ATE=quarto HIST_FOTOS=<pasta>`, olhar as fotos e só então commitar.
+- Os roteiros de ataque do hacker e do sênior (`hk.mjs`, `senior.mjs`, no scratchpad da sessão) estavam na fila sobre `74dd28c`: sem resultado ainda. Falta também o jurado usuário confuso.
+- Segunda passada: ONZE entregue; OITO, NOVE, DEZ, DOZE, DOIS e SETE escritas e esperando prova no navegador (sem relatório final); SEIS parou no limite de turnos; TRÊS, QUATRO e CINCO foram interrompidas no meio: conferir cada achado de `revisoes/` contra o arquivo.
+- Às 22:54 as doze partes passavam em `node --check` e `historia-textos`. Só isso está provado nas partes DOIS a DOZE depois da segunda passada; elas seguem fora do git e fora de `PRONTAS`.
+- Falta escrever `tests/joga/p02..p07.mjs` (jogador sem robô).
+
 1. **Regressão primeiro**: a suíte inteira com os ganchos roda sozinha assim que a da base escrever `FIM`, num export limpo do último commit (`docs/historia/suites/ramo/`). Comparar com a base **antes de juntar qualquer outra parte**.
 2. Fechar a Fase 0 e a Parte UM (lista em "Problemas abertos").
 3. Receber cada parte pelo portão abaixo. As doze estão escritas; a onda 1 começou em 21/12 pelas Partes OITO, DEZ, ONZE e DOZE (`docs/historia/revisoes/`).
