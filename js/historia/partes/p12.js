@@ -8,18 +8,7 @@ const via = h => h.decidiu('escolha') || 'B', tri = (h, a, b, c) => ({ A: a, B: 
 const caso = (h, k) => h.vars['k_' + k] ?? h.hist.casos[k], poeCaso = (h, k, v) => { h.vars['k_' + k] = v; h.caso(k, v); }; // no treino vale só nesta partida
 const feito = (h, c) => !!h.vars['c_' + c] || h.resolvidos.some(r => r === 'p12.' + c), ja = (h, re) => h.resolvidos.some(r => re.test(r)), oito = h => [...'ABCDEFGH'].every(x => h.hist.cartoes.includes(x));
 // números desta parte: todos aqui (vão para HIST.p12)
-const K = {
-  apito: [14, 5], granadas: 2, zumbi: { vida: 90, dano: 18, golpe: 1.4 }, agente: { dano: 8, onda: 7, vida: 90 }, amigo: 7, // s de recarga e de efeito do apito; dano por golpe e por tiro
-  porta: { gasta: .022, volta: .4, vel: [2.1, 4.1], ondas: [[7, 4, 1.4], [8, 5, 1.1], [5, 3, 1.6]] }, // por zumbi encostado, por s; o que o Galdino conserta entre dois grupos; m/s; [quantos, juntos, s entre eles]
-  marca: [4.5, 8], recarga: [2.2, 4.2], sorriso: 9, escuro: { marca: 3.4, coruja: 60, errou: 26, erro: .08, visao: .7, blindado: { dano: 7, erro: .09, vida: 300 } }, // Coruja viva ou a Rocha no lugar dela: s entre marcas e entre tiros; s para achar o agente armado
-  gira: [15, 10], lab: { vel: 2.3, valvula: 1.4 }, // s no chão e no teto do laboratório
-  facho: 1.9, pego: .45, foge: { vezes: 5, lento: .55 }, // raio do facho do acervo; s dentro dele até o alarme; tentativas até os fachos apagarem; da 3.ª em diante andam mais devagar
-  barulho: 17, galdino: { vida: 130, vel: 2, passo: 1.7, pega: 1.3, perto: 2.8, ouve: [9, 30], raiva: 3, segue: 11, pilha: 40 }, // s de cada distração; m/s; m a que o zumbi pega o Galdino, nota o Dan e ouve passo e tiro; s de raiva; s até a pilha acabar na 3.ª vez
-  linha: .05, defesa: { ondas: [[16, 6, 1], [9, 4, 1.8], [18, 6, 1]], vida: 85, sozinha: .012, volta: .4 }, // o que a linha perde por s e inimigo que passa; o que ela recupera sozinha por s e entre as ondas
-  chefe: [1500, 1500, 5, 1300], nuvem: [6, 8], atordoa: 2.6, sino: [6.5, 3.6], ultimo: [700, 600, 1.5], braco: [3.6, 200], lavanda: 8, costas: 7, // vida das fases (a do palco é em facadas); s sem e com nuvem; s caída; s de sino com 6 ou mais e com menos; o fim no A e no B, e quantas vezes a vida no C; s e dano para baixar o braço; s até a lavanda e de costas livres
-  golpe: { neve: 18, corre: 28, perto: 20, berro: 48, sino: 18, jato: 14, jatos: [12, 12, 11] }, investe: 13, // dano de cada golpe do chefe; m/s da investida
-  carga: 50, cob: { vida: 80, ritmo: 1.3, juntos: [3, 6, 7], longe: 2.2 }, // s da antena; zumbis ao mesmo tempo nos cabos, na carga e no fim; vezes mais devagar longe da torre
-};
+const K = HIST.p12; // números de balanceamento da parte: historia_config.js
 const int = (v, n, p = 0) => Number.isInteger(v) && v >= 0 && v < n ? v : p, marcas = (L, n, lo = 0, hi = 1) => Array.from({ length: n }, (_, i) => { const x = Array.isArray(L) ? L[i] : lo; return Number.isInteger(x) && x >= lo && x <= hi ? x : lo; }); // o que vem do salvo e serve de índice é conferido ao entrar
 const calma = h => h.hist.conforto.semPressa ? HIST.semPressa : 1; // "sem pressa": estica janela e reflexo sem mexer na dificuldade
 const VIDA = h => HIST.dific[h.dif].vida, DANO = h => HIST.dific[h.dif].dano;

@@ -149,6 +149,28 @@ export const HIST = {
     cobre: { dano: 34, erro: .02, rajada: 1, pausa: 1.7 }, aliado: { erro: .06, dano: 11 }, abenhata: { dano: 40, erro: .02, rajada: 1, pausa: 1.5 }, rocha: { dano: 17, erro: .03, rajada: 4 }, // quem luta do lado do Dan: na volta e no cerco
     armas: { mp5: 210, usp: 84, python: 48, colete: 50, vantagem: 90 }, pedra: { batida: .8, conta: 5, folga: .42 },
   },
+  p11: { // Parte ONZE
+    arma: { mp5: 120, reserva: 60, colete: 60, premio: 100 }, mineiro: { vel: 1.7, luz: 15, perto: 1.6, ouve: 7, raiva: 2 },
+    afogado: { vel: 1.9, casa: 1.2, luz: 13, certo: 5, perto: 1.5, ouve: 9, raiva: 1.4 }, poco: { some: .55, dano: 12 }, escuta: { parado: 1, cada: 3.6 },
+    pregador: { vida: 300, canto: 6, corta: 70, folga: 5, max: 3, vel: 2.9 }, elevador: { desce: 22, peso: .4, espera: 13, cada: 3.4 }, mergulho: [11, 8.5, 6.5],
+    fonte: { ar: 5.5, volta: 3, baixa: .75, sobe: .9, cobre: .4, some: .5, dano: 8 }, toque: { pausa: [.5, 2.2], junto: [.06, .65] }, sino: { calma: 21, aviso: 2.6, hora: 12 },
+    garra: { vida: 70, max: 3, sobe: 1.3, primeira: 1.4, cada: 1.6, dano: 10, alcance: 1.25 }, lia: { perto: 2.6, perde: 30, vel: 2 }, escola: { gira: 11, pausa: 4.5, vel: 2.1 },
+    baile: { vezes: 3, pausa: 4, aviso: 1.4, dura: 4.6, mais: .5, vel: 2.2, cabo: 3 }, leva: { n: 5, juntos: 2, ritmo: 1.6 }, freio: { tempo: 3.4, dano: 18 },
+    fita: { longe: 7, certo: 1.8, olha: .8 }, altar: { primeira: 15, entre: 4, ajuda: 4, razao: .7 }, capanga: { dano: 9, visao: .7 }, morto: { acorda: 1.5, perto: 4, briga: 6, rumo: 3.2 }, holofote: { luz: 11, perto: 1.5 },
+    jardim: { perto: 3.8, fora: 1, passo: 1.5, poda: 2.6, cada: 13, graca: 1.3, gelo: 3.4, mexe: .35, solto: 3 }, campainha: { dura: 10 }, fila: { corre: .4, sino: 2.4 },
+  },
+  p12: { // Parte DOZE
+    apito: [14, 5], granadas: 2, zumbi: { vida: 90, dano: 18, golpe: 1.4 }, agente: { dano: 8, onda: 7, vida: 90 }, amigo: 7, // s de recarga e de efeito do apito; dano por golpe e por tiro
+    porta: { gasta: .022, volta: .4, vel: [2.1, 4.1], ondas: [[7, 4, 1.4], [8, 5, 1.1], [5, 3, 1.6]] }, // por zumbi encostado, por s; o que o Galdino conserta entre dois grupos; m/s; [quantos, juntos, s entre eles]
+    marca: [4.5, 8], recarga: [2.2, 4.2], sorriso: 9, escuro: { marca: 3.4, coruja: 60, errou: 26, erro: .08, visao: .7, blindado: { dano: 7, erro: .09, vida: 300 } }, // Coruja viva ou a Rocha no lugar dela: s entre marcas e entre tiros; s para achar o agente armado
+    gira: [15, 10], lab: { vel: 2.3, valvula: 1.4 }, // s no chão e no teto do laboratório
+    facho: 1.9, pego: .45, foge: { vezes: 5, lento: .55 }, // raio do facho do acervo; s dentro dele até o alarme; tentativas até os fachos apagarem; da 3.ª em diante andam mais devagar
+    barulho: 17, galdino: { vida: 130, vel: 2, passo: 1.7, pega: 1.3, perto: 2.8, ouve: [9, 30], raiva: 3, segue: 11, pilha: 40 }, // s de cada distração; m/s; m a que o zumbi pega o Galdino, nota o Dan e ouve passo e tiro; s de raiva; s até a pilha acabar na 3.ª vez
+    linha: .05, defesa: { ondas: [[16, 6, 1], [9, 4, 1.8], [18, 6, 1]], vida: 85, sozinha: .012, volta: .4 }, // o que a linha perde por s e inimigo que passa; o que ela recupera sozinha por s e entre as ondas
+    chefe: [1500, 1500, 5, 1300], nuvem: [6, 8], atordoa: 2.6, sino: [6.5, 3.6], ultimo: [700, 600, 1.5], braco: [3.6, 200], lavanda: 8, costas: 7, // vida das fases (a do palco é em facadas); s sem e com nuvem; s caída; s de sino com 6 ou mais e com menos; o fim no A e no B, e quantas vezes a vida no C; s e dano para baixar o braço; s até a lavanda e de costas livres
+    golpe: { neve: 18, corre: 28, perto: 20, berro: 48, sino: 18, jato: 14, jatos: [12, 12, 11] }, investe: 13, // dano de cada golpe do chefe; m/s da investida
+    carga: 50, cob: { vida: 80, ritmo: 1.3, juntos: [3, 6, 7], longe: 2.2 }, // s da antena; zumbis ao mesmo tempo nos cabos, na carga e no fim; vezes mais devagar longe da torre
+  },
   // minutos esperados de cada etapa no Normal, primeira vez: [parte, id, minutos, atividade, traz novidade?, caso?]
   // São estimativas. Só mudam com tempo medido por gente jogando (§9.7).
   duracao: [
