@@ -66,6 +66,17 @@ export const HIST = {
   dia: { some: 13, volta: 17 }, onibus: { perto: 12, trava: 2.6, freio: .9, passo: 1.7, calcado: .9, dano: 12 }, porao: { enche: 48, vaza: .1 }, som: 30, fio: { emenda: 4.2, dano: 4 },
   morador: { vida: 130, dano: 14, erro: .075, juntoDano: 15, juntoErro: .06, pausa: 1.7, levanta: 40 }, curativo: { s: 45, soro: 25 },
   levas: { um: [11, 3], dois: [5, 4, 4], tres: [5, 3, 6, 4], capanga: 7.5 }, ultima: { vida: 90, vel: 2.7, ritmo: .7, vivos: 11, usp: [12, 12], mp5: [30, 60], seca: 14, cada: 5 }, luzes: { raio: 2.3, pipa: .14, facil: .4, breu: 1.6, pisca: .5, dano: 22, piso: 60 } },
+  p8: { // Parte OITO
+    castigo: { piso: 20, dano: 15 }, colete: 60, municao: { usp: 72, mp5: 180, so: 60 }, pisca: 1.8, // castigo nunca cura; so: balas da rodada só de pistola; pisca: s entre duas piscadas da câmera do poste
+    parceiro: { rocha: { dano: 12, erro: .04 }, tonico: { dano: 42, pausa: 2, erro: .035 }, celia: { pausa: 4.2, dano: 55, ve: 16, perto: 9, dorme: 2.4, lento: .4 }, larga: 15 },
+    volta: { correm: 80 }, bateria: { vel: 1.9 }, gatos: { muda: 8, gira: 3, parada: 2.4, alarme: 22, medo: 5 }, // correm: vida dos dois que correm; s
+    nevoa: { vel: 1.5, espera: 1.6, alcance: 7.9, mais: 1.1, perto: 9 }, // o vizinho do teste: m/s; s no vão; z que o jato alcança e quanto cresce por erro; m: só vem com o jogador na oficina
+    escola: { fase: [8, 3.5, 7], suspeita: 1.6, perto: 9, folga: 1.1, vel: [1.35, 0, 3.3], nome: 1.7, senta: 14, erros: [2, 4, 6] }, // nome: s entre dois apitos; erros: quando a conta aparece, quando vale um a mais ou a menos e quando vale qualquer hora
+    lua: { tempo: 24, foco: .15, largo: .3, ocioso: 12, alcance: 9 },
+    kombi: { com: 1.9, sem: 1.05, meta: 12, gasto: .385, agarra: 2.6, encosta: 1.95, zumbis: [5, 3], ritmo: [2.5, 5], recarga: 14, volta: 55, tv: 45, vida: 75, vel: [2.3, 3.4], piso: 60, aviso: 35, conserto: 25, bia: 6.5, armados: { dano: 8, visao: 1.5, depois: 8 }, vizinhos: [3, 6, 9] }, // m/s com e sem musiquinha; trechos; % de gelo por m; lataria por s e zumbi; piso: lataria mínima ao voltar; depois e vizinhos: trechos acesos
+    dupla: { vitorias: 2, vida: 130, dano: 10, limite: 28, marca: 5.5, par: 170, erro: .055, dist: [12, 7], visao: 1.6, escuro: 2.2, alivio: .85 }, // limite: s para o parceiro resolver sozinho; alivio: vezes o dano a cada derrota
+    prat: { fase: 150, cego: 6, volta: 12, passo: 1.9, isca: 3.1, some: 3.5, apito: 8, meu: 6, costas: .4, arma: { dano: 24, rajada: 1, pausa: 1.9, reacao: 1.4, erro: .06, visao: .85 } },
+  },
   // minutos esperados de cada etapa no Normal, primeira vez: [parte, id, minutos, atividade, traz novidade?, caso?]
   // São estimativas. Só mudam com tempo medido por gente jogando (§9.7).
   duracao: [
@@ -73,5 +84,7 @@ export const HIST = {
     [1, 'percurso', 10, 'tiro', 1], [1, 'aquece', 3, 'treino', 1], [1, 'teste', 8, 'partida', 1], [1, 'resultado', .7, 'cena', 1], [1, 'envelope', .3, 'cena', 0], [1, 'quarto', 4, 'dedução', 1],
     [5, 'abre', .5, 'cena', 1], [5, 'subida', 3, 'andar', 1], [5, 'chegada', 2, 'cena', 1], [5, 'dia', 6, 'conversa', 1], [5, 'graca', 7, 'furtivo', 1, 1], [5, 'pipas', 8, 'conversa', 1, 1], [5, 'antena', 5, 'examinar', 1, 1],
     [5, 'leva1', 2, 'tiro', 1], [5, 'leva2', 4, 'procura', 1], [5, 'leva3', 4, 'tiro', 1], [5, 'sinal', 3, 'examinar', 1], [5, 'terno', 5, 'dedução', 1], [5, 'ultima', 2, 'tiro', 1], [5, 'luzes', 3, 'furtivo', 1], [5, 'rocha', 3, 'cena', 1], [5, 'casa', 2, 'cena', 1],
+    [8, 'abre', .5, 'cena', 1], [8, 'volta', 5, 'andar', 1], [8, 'bairro', 7, 'conversa', 1], [8, 'gatos', 8, 'furtivo', 1, 1], [8, 'escola', 8, 'dedução', 1, 1], [8, 'bia', 6, 'conversa', 1, 1],
+    [8, 'kombi', 8, 'escolta', 1], [8, 'dupla', 6, 'tiro', 1], [8, 'escuro', 8, 'furtivo', 1], [8, 'telhado', 4, 'andar', 1], [8, 'barraco', 3, 'cena', 1],
   ],
 };
