@@ -73,7 +73,7 @@ const ate = (h, f, s) => h.qualquer([h.ate(() => h.robo || f()), h.espera(s)]); 
 
 // a janela da Célia (fim da Parte UM): cenário à parte, 60 m acima do mapa, visto de fora, na chuva. Plano fixo; ela guarda o envelope e apaga a luz
 function janela(h) {
-  const Y = 60, R = []; let env, vidro; const g = h.adereco((g, T) => {
+  const Y = 60, R = [], m4 = new h.M.api.THREE.Matrix4(); let env, vidro, chuva, cai; const g = h.adereco((g, T) => {
     const cx = (w, H, d, x, y, z, cor, luz) => { const m = new T.Mesh(new T.BoxGeometry(w, H, d), luz ? new T.MeshBasicMaterial({ color: cor }) : new T.MeshLambertMaterial({ color: cor })); m.position.set(x, Y + y, z); g.add(m); return m; }, PAR = 0x39414f, MAD = 0xc9bba4;
     for (const s of [-1, 1]) cx(3.4, 6, .3, s * 2.9, 1.4, 0, PAR); cx(2.4, 1.7, .3, 0, .1, 0, PAR); cx(2.4, 2, .3, 0, 3.4, 0, PAR); // parede com o vão de 2,4 por 1,45
     for (const s of [-1, 1]) cx(.1, 1.45, .36, s * 1.2, 1.68, 0, MAD); cx(2.6, .12, .5, 0, .93, .06, MAD); cx(2.6, .1, .36, 0, 2.43, 0, MAD); cx(.05, 1.45, .06, -.62, 1.68, 0, MAD); cx(.05, 1.45, .06, .72, 1.68, 0, MAD);
@@ -81,9 +81,9 @@ function janela(h) {
     for (const s of [-1, 1]) cx(.34, 1.45, .04, s * .98, 1.68, -.25, 0xc9a7ff); // cortina lilás
     env = new T.Group(); const c = document.createElement('canvas'); c.width = 192; c.height = 128; const q = c.getContext('2d'); q.fillStyle = '#15131a'; q.fillRect(0, 0, 192, 128); q.strokeStyle = '#4a4458'; q.lineWidth = 3; q.strokeRect(3, 3, 186, 122); q.fillStyle = '#ffb020'; q.font = '700 58px Teko, sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText('L.A.', 96, 68); const tx = new T.CanvasTexture(c); tx.colorSpace = T.SRGBColorSpace; tx.userData = { tmp: true }; env.add(new T.Mesh(new T.PlaneGeometry(.36, .24), new T.MeshBasicMaterial({ map: tx }))); /* o envelope preto com o selo */ env.position.set(0, Y + 1.3, -.3); g.add(env);
     vidro = new T.Mesh(new T.PlaneGeometry(2.4, 1.45), new T.MeshBasicMaterial({ color: 0x05070c, transparent: true, opacity: 0 })); vidro.position.set(0, Y + 1.68, .02); g.add(vidro);
-    const gota = new T.MeshBasicMaterial({ color: 0x9fb4d8, transparent: true, opacity: .32 }), geo = new T.BoxGeometry(.008, .34, .008); for (let i = 0; i < (h.hist.conforto.reduzir ? 14 : 46); i++) { const m = new T.Mesh(geo, gota); m.position.set((i * .61803 % 1 - .5) * 5, Y + (i * .4142 % 1) * 4, .5 + (i * .7321 % 1) * 1.9); g.add(m); R.push(m); }
-  }); let vivo = true, fecha = 0, apaga = 0;
-  h.paralelo((function* () { while (vivo) { const dt = h.M.dtReal; for (const m of R) { m.position.y -= dt * 7; if (m.position.y < Y - .4) m.position.y += 4.2; } if (fecha) { env.position.x += dt * .5; env.position.y -= dt * .35; if ((fecha += dt) > 1.7) env.visible = false; } if (apaga) vidro.material.opacity = Math.min(.95, vidro.material.opacity + dt * 5); yield; } })());
+    const gota = new T.MeshBasicMaterial({ color: 0x9fb4d8, transparent: true, opacity: .32 }), geo = new T.BoxGeometry(.008, .34, .008), N = h.hist.conforto.reduzir ? 14 : 46; for (let i = 0; i < N; i++) R.push(new T.Vector3((i * .61803 % 1 - .5) * 5, Y + (i * .4142 % 1) * 4, .5 + (i * .7321 % 1) * 1.9)); chuva = new T.InstancedMesh(geo, gota, N); chuva.frustumCulled = false; cai = dt => { R.forEach((p, i) => { p.y -= dt * 7; if (p.y < Y - .4) p.y += 4.2; chuva.setMatrixAt(i, m4.makeTranslation(p.x, p.y, p.z)); }); chuva.instanceMatrix.needsUpdate = true; }; cai(0); g.add(chuva);
+  }, { junta: true }); let vivo = true, fecha = 0, apaga = 0;
+  h.paralelo((function* () { while (vivo) { const dt = h.M.dtReal; cai(dt); if (fecha) { env.position.x += dt * .5; env.position.y -= dt * .35; if ((fecha += dt) > 1.7) env.visible = false; } if (apaga) vidro.material.opacity = Math.min(.95, vidro.material.opacity + dt * 5); yield; } })());
   return { y: Y, guarda: () => { fecha = 1; }, apaga: () => { apaga = 1; }, tira: () => { vivo = false; g.userData.tira(); } };
 }
 export default {
