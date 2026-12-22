@@ -397,6 +397,8 @@ export default {
   'p4.ca.5': ['fala', 'Dan', 'Agora vem a parte difícil: levar dois cachorros até a porta dos fundos sem ninguém latir.'],
   'p4.ca.6': ['fala', 'Dan', 'Eles me seguem se eu andar com calma. Se eu correr, eles acham que é briga.'],
   'p4.ca.7': ['fala', 'Dan', 'Corri, e eles latiram. Parar, respirar… e andar devagar.'],
+  'p4.ca.8': ['fala', 'Dan', 'Os cachorros foram sozinhos até a porta dos fundos. Quero ver se eles estão bem.'],
+  'p4.s.chama': ['interface', 'cachorro chamando'],
   'p4.cs.m0': ['fala', 'Dan', 'As três coisas da mesa estão trocadas. Quem arrumou isto copiou a foto com pressa.'],
   'p4.cs.foto': ['nota', 'JANTAR, 1958\nA colher pequena fica no canto da janela.\nOs óculos, ao lado dela.\nO cachimbo, sozinho, de costas para a parede.'],
   'p4.cs.mp': ['interface', 'O que vai neste lugar?'],
