@@ -12,7 +12,7 @@ Memória entre sessões (máximo 150 linhas). O histórico vai para `docs/histor
 - **Suíte inteira da branch terminou** (sobre `f15fe8f`): duas regressões de verdade, corrigidas no jogo: `controles` (a tecla da caderneta gerava aviso; agora a tecla da história cede sozinha, `bindCede`) e `telas-menu` (o botão História fazia a coluna rolar em 1280x720). Fora isso, só as falhas da base (`campanha-balanco`, `lore`). A suíte inteira roda de novo na Fase 14, sobre o código final.
 - **Roupa dos personagens** (`vestir.js`): o jogo sorteava o avatar pelo id e a Célia era um soldado barbudo. Agora sai do retrato, e fica pronta na tela de carregar.
 - Cena `envelope` refeita e vista em foto. Roteiros de ataque do hacker e do sênior sem achado aberto; viraram `tests/historia-atrito.test.mjs`.
-- **Partes DOIS a DOZE no git só por segurança, fora de `PRONTAS`**: não passaram pelo portão. Os autores fecham a segunda passada e o jogador sem robô de cada uma.
+- **No menu (`PRONTAS`): UM a OITO** (22/12). SEIS e SETE corrigidas depois da banca (`26b6ca0`, uma trava no cofre). NOVE a DOZE: provadas nos três caminhos e já corrigidas pela banca (hacker, sênior e usuário confuso; falta o testador). **Próximo:** tratar o testador, rodar de novo NOVE, ONZE e DOZE no navegador (A, B, C, robô, morrer, sair), DEZ em morrer e sair, e liberar.
 - `historia-robo` ganhou `HIST_MORRE=1` (morre em cada checkpoint) e `HIST_SAI=1` (fecha e continua em cada etapa), para a Fase 13.
 
 **Pedido novo do Caio (22/12, repassado por outra sessão com as palavras dele):** "deixar o jogo leve, jogabilidade confortável e nada de delay ou peso, e o modo história ter a versão multiplayer ou individual; se for multiplayer o KD soma, loot compartilhado e afins; muito cuidado com regressão e sempre usar as skills". Como entra no plano:
@@ -36,7 +36,7 @@ Memória entre sessões (máximo 150 linhas). O histórico vai para `docs/histor
 - **Duração (estimativa, não medida):** as doze somam 11,4 h de história e 3,6 h de casos em `HIST.duracao`; o roteiro §9.5 pede 31 h e 10,75 h. O roteiro proíbe encher linguiça: fica como está e vai dito ao Caio no relatório.
 - Erros reais do jogo achados pelo jogador sem robô: DOIS, telhado da Padaria entalava e a Lia ficava atrás do moinho na estátua; SETE, o objetivo das placas ficava preso na tela depois das cinco (escrevia por cima do da Madame Vidro).
 - O jogador simulado mira na cabeça desenhada (`api.zBoxes`), não em cima do pé: Congelado que parou andando fica inclinado.
-- **CINCO** corrigida (detalhe em `docs/historia/5.md`). Falta: banca de novo só nas áreas mexidas; o jogador simulado ainda recebe pronto o código da escada. Entra em `PRONTAS` só depois de DOIS, TRÊS e QUATRO, porque a partida libera em ordem.
+- **CINCO** corrigida (detalhe em `docs/historia/5.md`). Falta: banca de novo só nas áreas mexidas; o jogador simulado ainda recebe pronto o código da escada. Já no menu.
 - Motor (`63e228d`): aliado que não é essencial agora cai (SETE a DOZE: ver nas partidas sem robô se pesa); mais de 12 vivos vira ERRO; peça que brilha não estoura o bloom (`9934741`).
 
 ## Portão de cada parte (só depois disto entra em `PRONTAS`, `js/historia/menu.js`)

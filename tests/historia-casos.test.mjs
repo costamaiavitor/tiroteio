@@ -54,3 +54,18 @@ for (const ajuda of [true, false]) test('Suspeita cheia: ' + (ajuda ? 'derrubar 
   for (let t = 0; t < 90 && !M.morto && !calmo; t += .1) { vida(); pula(); if (M.esc) M.esc.tecla({ code: 'Digit1' }); const a = M.atores.vivos().find(a => a.id === 'hs:com0'); assert.ok(a, 'sem comprador'); if (u()) { viu++; if (ajuda) { u().fn(); anda(.2); calmo = !u(); continue; } }
     const y = a.yaw, x = a.pos.x - Math.sin(y) * 1.9, z = a.pos.z - Math.cos(y) * 1.9; vai(x, z); me.yaw = Math.atan2(-(a.pos.x - x), -(a.pos.z - z)); me.pitch = Math.atan2(a.pos.y + (a.pose === 'sentado' ? 1.2 : 1.62) - me.pos.y - 1.62, 1.9); anda(.1); }
   assert.ok(viu, 'ninguém desconfiou'); if (ajuda) { assert.ok(calmo); assert.equal(M.vars.copos, 2); } else assert.ok(M.morto, 'ninguém viu o detetive'); });
+
+test('Fonte: a maré não puxa quem está na capela, do outro lado do mapa', async () => {
+  await continua(11, 'fonte', { f: 0, fon: 1, ft: 3 }); anda(1); pula(); vida(); let fora = 0; for (let t = 0; t < 4; t += .2) { vida(); vai(-12, -13.8); anda(.2); pula(); if (me.pos.x > -5) fora++; } assert.equal(fora, 0, 'foi puxado da capela para a fonte'); });
+
+test('Recrutas negativos no perfil não derrubam a Torre', async () => {
+  await entra(12, 'patamar', {}, { casos: { recrutasExtra: -5 } }); const n = M.erros | 0; for (let t = 0; t < 4; t += .2) { vida(); anda(.2); pula(); } assert.equal(M.erros | 0, n); assert.equal(M.etapa.id, 'patamar'); });
+
+test('Defesa da escadaria: na volta do ponto salvo o corredor leste continua fechado', async () => {
+  await continua(12, 'defesa', { ens: 1, l: 1 }); anda(1); assert.ok(T.histApi().COL.some(c => c.minX === 8 && c.maxX === 14 && c.minZ === 13.6)); });
+
+test('Antena: quem sai durante a chuva não repete a carga inteira', async () => {
+  await continua(12, 'antena', { an: 1, ca: [1, 1, 1], carga: 1, cheia: 1 }); for (let t = 0; t < 6; t += .2) { vida(); anda(.2); pula(); } assert.equal(M.semArma, true, 'a chuva já devia ter começado'); assert.equal(M.atores.vivos('zumbi').length, 0); });
+
+test('Convento: se a fila acorda, o objetivo deixa de mandar entrar nela', async () => {
+  await entra(11, 'convento'); let L = []; for (let t = 0; t < 12 && L.length < 3; t += .2) { vida(); anda(.2); pula(); L = M.atores.vivos('zumbi'); } assert.equal(L.length, 3); assert.equal(M.objetivo, 'p11.o.fila'); L[0].vida -= 1; anda(.6); assert.equal(M.objetivo, 'p11.o.acordou'); });
