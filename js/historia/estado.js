@@ -96,7 +96,7 @@ export function recomeca(h, n) { // "Recomeçar a partir da Parte N": apaga esco
   for (const [k, p] of Object.entries(NASCE_CASO)) if (p >= n) delete h.casos[k];
   const daqui = id => (+(/^p(\d+)\./.exec(id)?.[1] ?? 0)) >= n;
   h.resolvidos = h.resolvidos.filter(x => !daqui(/^p\d+\./.test(x) ? x : 'p1.' + x)); /* os casos da Parte UM não têm prefixo */ h.pistas = h.pistas.filter(x => !daqui(x)); h.falas = h.falas.filter(x => !daqui(x)); h.deducao = h.deducao.filter(x => !daqui(x));
-  if (n <= 1) { h.nivelTeste = 2; h.pisoTeste = false; h.tentativas = 0; h.desempenho = .5; }
+  if (n <= 1) { h.testeAberto = false; h.nivelTeste = 2; h.pisoTeste = false; h.tentativas = 0; h.desempenho = .5; }
   h.recorde = Math.max(h.recorde | 0, h.vencidas); h.vencidas = Math.min(h.vencidas, n - 1); h.parte = n; h.checkpoint = h.cpAto = null; h.mortesCp = 0; return h;
 }
 

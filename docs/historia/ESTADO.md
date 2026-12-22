@@ -76,8 +76,8 @@ A suíte da base terminou com só estas falhas (81 arquivos).
 
 ## Problemas abertos
 - **Jogador sem robô** (`tests/historia-joga.test.mjs`, mecânica de cada parte em `tests/joga/pNN.mjs`): a Parte UM inteira passa pelas teclas, com os três casos e o Teste reprovado várias vezes até passar. O de OITO a DOZE está escrito e na fila; o de DOIS a SETE falta escrever.
-- **Revisão**: motor e Parte UM com a onda 1 corrigida e 3 dos 4 jurados da onda 2 corrigidos (falta o usuário confuso; depois, rodar a banca só nas áreas mexidas). Onda 1 feita em todas as partes de DOIS a DOZE, com zero críticos; os autores estão na segunda passada. Relatórios em `docs/historia/revisoes/`.
-- **Parte UM a conferir contra o §5 do prompt**: Desafios do Faísca no Campo de Tiro, fachada da LA, rodadas-surpresa, desbloqueio animado.
+- **Revisão**: motor e Parte UM com as ondas 1 e 2 corrigidas e a banca repetida nas áreas mexidas (22/12): 1 alto (`h.trava` não travava desde `26f27f5`, em todas as partes) e 4 baixos, todos corrigidos e com teste. O que foi conferido nas Partes DOIS a DOZE entre `26f27f5` e essa correção, em etapa com `h.trava`/`h.senta`, tem de rodar de novo. Onda 1 feita de DOIS a DOZE, com zero críticos; autores na segunda passada. Relatórios em `docs/historia/revisoes/`.
+- **Parte UM contra o §5 do prompt**: desafios do Faísca, fachada da LA, rodadas-surpresa e desbloqueio animado conferidos no código. Memória: igual depois de 5 trocas de etapa e de mapa (`historia-memoria` 2/2). Falta ver as fotos em 1920 no Alto.
 - Sem medição: desempenho das aberturas e bench contra a main. `HIST.duracao` só tem a Parte UM, e é estimativa: cerca de 42 min de história e 12 de casos, contra 2 h e 45 min do §9.5. A diferença vai para o relatório final.
 - Fotos: `HIST_FOTOS=<pasta>` faz o jogador sem robô fotografar cada etapa (`HIST_TELA`, `HIST_GFX`, `HIST_CONFORTO`). Parte UM vista em 1280 no Baixo; faltam 1920 no Alto, reduzir movimento e daltonismo.
 

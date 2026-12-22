@@ -36345,7 +36345,7 @@ function bindLoad() {
   bindCede(); bindIdx();
 }
 function bindCede() { // tecla da história nunca atrapalha a dos outros modos: se outra ação usa a mesma, a da história passa para uma livre
-  const usa = new Set(Object.values(BIND_A).filter(a => a.ctx !== 'hist').flatMap(a => BIND.cur[a.id])), H = Object.values(BIND_A).filter(a => a.ctx === 'hist');
+  const usa = new Set(Object.values(BIND_A).filter(a => a.ctx !== 'hist' && bindCtxJunto('hist', a.ctx)).flatMap(a => BIND.cur[a.id])), H = Object.values(BIND_A).filter(a => a.ctx === 'hist');
   for (const a of H) { const L = BIND.cur[a.id]; L.forEach((c, i) => { if (!c || !usa.has(c)) return; L[i] = i ? null : [a.d[0], 'KeyJ', 'KeyX', 'KeyK', 'KeyL', 'KeyO', 'KeyP', 'KeyU', 'KeyI', 'KeyH', 'F6', 'F7', 'F8', 'F9'].find(k => k && !usa.has(k) && !BIND_FIXA.includes(k) && !H.some(b => BIND.cur[b.id].includes(k))) || null; }); }
 }
 function bindIdx() { BIND.by.clear(); for (const [id, L] of Object.entries(BIND.cur)) for (const c of L) if (c) { if (!BIND.by.has(c)) BIND.by.set(c, []); BIND.by.get(c).push(id); } }
