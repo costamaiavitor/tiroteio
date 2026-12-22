@@ -69,3 +69,6 @@ test('Antena: quem sai durante a chuva não repete a carga inteira', async () =>
 
 test('Convento: se a fila acorda, o objetivo deixa de mandar entrar nela', async () => {
   await entra(11, 'convento'); let L = []; for (let t = 0; t < 12 && L.length < 3; t += .2) { vida(); anda(.2); pula(); L = M.atores.vivos('zumbi'); } assert.equal(L.length, 3); assert.equal(M.objetivo, 'p11.o.fila'); L[0].vida -= 1; anda(.6); assert.equal(M.objetivo, 'p11.o.acordou'); });
+
+test('Pregador: a fita da mina já está guardada quando o jogo salva', async () => {
+  await entra(11, 'pregador'); let p; for (let t = 0; t < 20 && !(p = M.atores.vivos('zumbi').find(a => a.nome === 'Pregador')); t += .2) { vida(); vai(12, -9); anda(.2); pula(); } assert.ok(p, 'o Pregador não apareceu'); M.atores.fere(p, 1e6, 'body'); for (let t = 0; t < 3 && !M.vars.pg; t += .1) { vida(); anda(.1); } assert.equal(M.vars.pg, 1); assert.ok(JSON.stringify(M.hist).includes('mina'), 'saiu durante a fala e perdeu a fita'); });
