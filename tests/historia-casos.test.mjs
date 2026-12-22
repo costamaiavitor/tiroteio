@@ -72,3 +72,7 @@ test('Convento: se a fila acorda, o objetivo deixa de mandar entrar nela', async
 
 test('Pregador: a fita da mina já está guardada quando o jogo salva', async () => {
   await entra(11, 'pregador'); let p; for (let t = 0; t < 20 && !(p = M.atores.vivos('zumbi').find(a => a.nome === 'Pregador')); t += .2) { vida(); vai(12, -9); anda(.2); pula(); } assert.ok(p, 'o Pregador não apareceu'); M.atores.fere(p, 1e6, 'body'); for (let t = 0; t < 3 && !M.vars.pg; t += .1) { vida(); anda(.1); } assert.equal(M.vars.pg, 1); assert.ok(JSON.stringify(M.hist).includes('mina'), 'saiu durante a fala e perdeu a fita'); });
+
+test('Lanterna: enfraquece com alguém perto e com sol, e volta inteira no escuro aberto', async () => {
+  await entra(1, 'bairro'); const mede = () => { for (let i = 0; i < 40; i++) M.hudQuadro(.05); return M.lanternaK; }, L = M.atores.L[0]; assert.ok(L, 'sem ninguém no bairro'); M.api.CFG.lant = true; const c = M.api.camera; assert.ok(mede() <= .31, 'de dia o facho passa do limite');
+  M.mapaDef = { ...M.mapaDef, ceu: { sunI: .5 } }; c.getWorldDirection = v => v.set(0, 1, 0); c.position.set(0, 2, 0); assert.ok(mede() > .9, 'no escuro aberto devia ser inteira'); c.position.set(L.pos.x, L.pos.y + 1.2, L.pos.z + 1.5); c.getWorldDirection = v => v.set(0, 0, -1); assert.ok(mede() < .15, 'de perto estoura a imagem'); delete c.getWorldDirection; });
