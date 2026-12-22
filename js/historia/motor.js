@@ -39,6 +39,10 @@ export function cria(base) {
         M.menu.fecha(); M.hud ||= criaHud({ kN: base.kN, toca, conf: () => M.hist.conforto }); M.hud.conforto(); M.vaiPara(id, cp && cp.etapa === id ? cp : null); M.troca(); if (cp) M.aberturaCurta(n);
       } catch (e) { console.warn('história', e); base.warmMsg(); base.toast('Não consegui abrir esta parte da história', 4); throw e; } finally { M.indo = false; }
     },
+    async antes(n, etapa) { // os 3 cartões de "Antes, em O Caso 413…": a parte anterior, o caminho escolhido e o que falta fazer agora
+      const { p, t } = n === M.n && M.parte ? { p: M.parte, t: M.tab } : await M.carregaParte(n), tx = id => monta(entrada(t, id)?.txt || '', M.hist, base.kN), e = p.etapas.find(x => x.id === etapa), L = [tx('ui.ant.' + (n - 1))];
+      if (n >= 4 && M.hist.escolha) L.push(tx('ui.ant.' + M.hist.escolha)); else if (n >= 2) L.unshift(tx('ui.ant.' + (n - 2))); if (e?.objetivo) L.push('Agora: ' + tx(e.objetivo) + '.'); return L.filter(Boolean);
+    },
     monta(def, id) { // sem await daqui até o fim: buildMap e srvStartMatch na mesma tarefa
       const zumbi = !!base.MAPS[def.base].zombie, rod = def.regime === 'rodadas';
       const st = { mode: rod ? 'rounds' : zumbi ? 'zombies' : 'dm', map: def.base, dmv: 4, bots: 0, frags: 50, rounds: def.rodadas || 8, ff: rod ? 1 : 0, wing: 0, diff: 1, zdiff: 1, zmode: 'classico', hist: 1 };

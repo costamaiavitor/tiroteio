@@ -10,7 +10,7 @@ const NASCE_CASO = { segredoBia: 1, ferrugem: 3, dentinhoHesita: 3, caes: 4, pip
 export function histNovo() {
   return { v: 1, criado: false, nome: 'Dan', sexo: 'm', av: '', cores: null, dificuldade: 1, parte: 1, vencidas: 0, checkpoint: null, cpAto: null, mortesCp: 0, escolha: '', aldeoes: 0, maoAbenhata: null,
     corujaViva: false, marretaLivre: false, vespaLivre: false, casos: {}, resolvidos: [], cartoes: '', fitas: [], pistas: [], falas: [], vistas: [], medalhas: {}, pago: {}, deducao: [],
-    tentativas: 0, kdTeste: 0, testeAberto: false, nivelTeste: 2, pisoTeste: false, bonusTeste: '', desempenho: .5, trajes: [], ngPlus: 0, tempo: {}, visto: 0, conforto: confortoPadrao() };
+    tentativas: 0, kdTeste: 0, testeAberto: false, nivelTeste: 2, pisoTeste: false, bonusTeste: '', desempenho: .5, trajes: [], ngPlus: 0, tempo: {}, visto: 0, livre: false, conforto: confortoPadrao() };
 }
 export const confortoPadrao = () => ({ texto: 'letra', legenda: 1, reduzir: false, tremor: 1, flashes: false, semPressa: false, alternar: false, daltonico: false, sons: true, aberturas: 'completas', avisoFoto: false });
 
@@ -35,7 +35,7 @@ export function histLimpa(d) {
   const h = histNovo(); d = obj(d);
   h.criado = d.criado === true; h.nome = nomeLimpo(d.nome) || 'Dan'; h.sexo = d.sexo === 'f' ? 'f' : 'm';
   h.av = typeof d.av === 'string' && d.av.length <= 240 && /^[a-z0-9.+]*$/.test(d.av) ? d.av : '';
-  const k = obj(d.cores); if (['pele', 'cab', 'olho', 'roupa'].every(x => /^#[0-9a-f]{6}$/.test(k[x]))) h.cores = { pele: k.pele, cab: k.cab, olho: k.olho, roupa: k.roupa };
+  const k = obj(d.cores); if (['pele', 'cab', 'olho', 'roupa'].every(x => /^#[0-9a-f]{6}$/.test(k[x]))) { h.cores = { pele: k.pele, cab: k.cab, olho: k.olho, roupa: k.roupa }; for (const x of ['calca', 'tenis', 'bone']) if (/^#[0-9a-f]{6}$/.test(k[x])) h.cores[x] = k[x]; }
   h.dificuldade = int(d.dificuldade, 0, 2, 1); h.vencidas = int(d.vencidas, 0, HIST.partes, 0); h.parte = Math.min(int(d.parte, 1, HIST.partes, 1), h.vencidas + 1);
   h.escolha = ['A', 'B', 'C'].includes(d.escolha) ? d.escolha : ''; h.aldeoes = int(d.aldeoes, 0, 12, 0); h.maoAbenhata = typeof d.maoAbenhata === 'boolean' ? d.maoAbenhata : null;
   for (const k of FLAGS) h[k] = d[k] === true;
@@ -46,7 +46,7 @@ export function histLimpa(d) {
   for (const [k, v] of Object.entries(obj(d.pago)).slice(0, 80)) if (ID.test(k) && v) h.pago[k] = 1;
   for (const [k, v] of Object.entries(obj(d.tempo)).slice(0, 400)) if (ID.test(k)) h.tempo[k] = num(v, 0, 1e6, 0);
   h.kdTeste = int(d.kdTeste, -99, 99, 0); h.testeAberto = d.testeAberto === true; h.tentativas = int(d.tentativas, 0, 999, 0); h.nivelTeste = int(d.nivelTeste, -2, 2, 2); h.bonusTeste = ['ouro', 'max', 'normal'].includes(d.bonusTeste) ? d.bonusTeste : '';
-  h.pisoTeste = d.pisoTeste === true; h.desempenho = num(d.desempenho, 0, 1, .5); h.ngPlus = int(d.ngPlus, 0, 9, 0); h.visto = num(d.visto, 0, 1e14, 0);
+  h.pisoTeste = d.pisoTeste === true; h.desempenho = num(d.desempenho, 0, 1, .5); h.ngPlus = int(d.ngPlus, 0, 9, 0); h.visto = num(d.visto, 0, 1e14, 0); h.livre = d.livre === true; // conta com todos os modos abertos
   const f = obj(d.conforto), p = h.conforto;
   for (const k of ['reduzir', 'flashes', 'semPressa', 'alternar', 'daltonico', 'avisoFoto']) p[k] = f[k] === true;
   p.sons = f.sons !== false; p.texto = ['letra', 'rapido', 'inteiro'].includes(f.texto) ? f.texto : 'letra'; p.aberturas = ['completas', 'curtas', 'desligadas'].includes(f.aberturas) ? f.aberturas : 'completas';

@@ -28,6 +28,7 @@ export default { n: 4, elenco: { 'Nome': { cor: '#…', tipo, escala } },
 - Furtividade: ator com `modo: 'ronda', ronda: [[x, z, espera]…]` ou `modo: 'vigia'` enche `a.ve` (0..1) ao ver o jogador; `h.qualquer([objetivo, h.furtivo()])` termina com `[1]` se foi visto tempo demais. `h.esconde(true)` deixa o jogador escondido.
 - Atores amigos que lutam: `h.npc(nome, pos, { faccao: 'amigo', arma: 'ak47', modo: 'luta', essencial: false })`. `modo: 'segue'` segue o Dan.
 - Escolha que fica no perfil: `h.decide(chave, valor)`, `h.caso(chave, valor)`, `h.decidiu(chave)`. **Só as chaves de `js/historia/estado.js` (FLAGS, CASOS) são guardadas.** Caso secundário resolvido: `h.resolvido(id, idTexto)`; conferir `h.hist.resolvidos.includes(id)` antes de oferecer.
+- Cena que revela algo: `h.cena('p4.manifesto', planos, { pulou: 'p4.x.manifesto' })`; o texto (`interface`, uma linha) vira o cartão "VOCÊ PULOU:" para quem pula.
 - `h.pista(idTexto)` escreve na caderneta. `h.cartaoLA('B')` dá o cartão rasgado.
 - **No fim da parte** há a visita ao Esconderijo (no máximo 5 minutos, pulável, com conversas novas) e o **Quadro do Caso** com a pergunta do §9.4: `yield h.quadro({ pergunta, certas: [3 ids], outras: [[id, idPorqueNão], …3 a 5], acerto })`. As 3 certas sempre saem da história principal.
 - Se um caso secundário puder ser feito depois, ele fica disponível enquanto o jogador estiver no mapa; nunca trava a história.
@@ -37,7 +38,7 @@ export default { n: 4, elenco: { 'Nome': { cor: '#…', tipo, escala } },
 
 ## Provar
 Use o terminal no diretório do projeto. **Todo teste de navegador passa pela fila**: `node docs/historia/suites/t.mjs <arquivo…>` (pode esperar a vez; rode com prazo de 10 minutos). Nunca chame `node --test` direto num teste de navegador, nunca pare processo que não é seu, nunca abra janela.
-1. `node --check js/historia/partes/pNN.js` e `node --test --test-reporter=tap tests/historia-textos.test.mjs` (Node puro, sem fila).
+1. `node --check js/historia/partes/pNN.js` e `HIST_PARTE=N node --test --test-reporter=tap tests/historia-textos.test.mjs` (Node puro, sem fila; com `HIST_PARTE` só confere a sua parte).
 2. Robô: `HIST_PARTE=N node docs/historia/suites/t.mjs tests/historia-robo.test.mjs`. `HIST_ETAPA=id` começa no meio. `HIST_CENARIO='{"escolha":"A"}'` põe campos no perfil: rode **os três caminhos** quando a parte variar. O robô prova que a etapa termina e que existe caminho a pé até cada ponto. Se o robô teleporta para dentro de uma parede ou não há caminho, **o jogador também ficaria preso**: conserte o lugar, nunca esconda o aviso.
 3. Fotos: `node tools/historia/fotos.mjs N <pasta> <roteiro.json>` (formato no cabeçalho; rode pela fila: `node docs/historia/suites/t.mjs` só aceita arquivos sem argumento, então crie na pasta temporária um `.mjs` de uma linha que ajusta `process.argv` e importa o script). Junte com `python tools/historia/folha.py <pasta> <folha.png>` e **olhe a imagem**: objeto flutuando, parede no caminho, texto cortado ou cena escura demais é defeito.
 4. O robô não joga por reflexo: pense como jogador em cada etapa. Dá para entender o que fazer? Dá para falhar e tentar de novo? Tem como ficar preso?

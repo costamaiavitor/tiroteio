@@ -1385,6 +1385,7 @@ button.ok{border-color:var(--ui-ok)!important}
 .mxModes button.on,.mxMaps button.on{border-color:var(--ui-gold);background:linear-gradient(180deg,rgba(226,178,76,.2),rgba(226,178,76,.05));box-shadow:inset 0 -2px 0 var(--ui-gold)}
 .mxModes button.on .mxI,.mxModes button.on b{color:var(--ui-gold)}
 .mxMaps{display:grid;grid-template-columns:repeat(auto-fill,minmax(102px,1fr));gap:6px}
+.mxModes button:disabled,.mxMaps button:disabled,.sg button:disabled,#mnModos button:disabled{opacity:.42;cursor:not-allowed;filter:grayscale(1)}
 .mxMaps button{padding:0;display:flex;flex-direction:column;overflow:hidden}
 .mxTh{display:flex;align-items:center;justify-content:center;height:58px;overflow:hidden;position:relative}
 .mxTh canvas{max-width:92%;max-height:88%;opacity:.95}
@@ -1781,6 +1782,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { MarchingCubes } from 'three/addons/objects/MarchingCubes.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { HIST } from './historia_config.js'; // modo história: aqui só a tabela de desbloqueio (o resto carrega ao entrar)
 import { ZBAL } from './zumbi_config.js'; // zumbi-v2: balanceamento do modo zumbi num arquivo só
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
@@ -26202,6 +26204,7 @@ function tokenReentrada(code) { // um token aleatório por sala, renovado a cada
   } catch (e) { return undefined; }
 }
 function startHost(st) {
+  if (histFechado(st)) return;
   NET.isHost = true; C.myId = 'h'; C.st = st; NET.hostKey = genCode() + genCode(); // segredo do host: vai no link de convite e volta no 'welcome' (quem entrou pelo link confere que caiu na sala certa)
   S.st = st; S.players.clear(); S.nextId = 1; S.colorI = 0;
   buildMap(st.map);
@@ -36559,9 +36562,22 @@ function drawPlanta(cv, id) { // planta do mapa vista de cima, na hora de montar
   cv._rotulos = ocup.filter(b => b.t); // (testes: caixas dos nomes desenhados)
 }
 // ---------- escolha da partida: um componente só (aba Jogar e lobby pelo "Trocar", menu de pausa do host) ----------
+// desbloqueio dos modos pela história (§2.7 do roteiro): uma função só. Desligado (HIST.bloqueio falso), sem login ou com a conta livre, tudo fica aberto.
+function histParteDe(modo, mapa, extra = {}) { // a parte que abre; 0 = nunca fecha
+  const A = HIST.abre[modo]; if (!A) return 0; return Math.max(A.modo | 0, A.mapas?.[mapa] | 0, modo === 'dm' && extra.dmv != null ? A.dmv[extra.dmv] | 0 : 0, modo === 'rounds' && extra.wing ? A.wing : 0, modo === 'zombies' && extra.zdiff != null ? A.zdiff[extra.zdiff] | 0 : 0);
+}
+function liberado(modo, mapa, extra) { if (!HIST.bloqueio || !PROF.uid) return true; const h = PROF.data?.hist; return !!h?.livre || (h?.vencidas | 0) >= histParteDe(modo, mapa, extra); }
+function histFechado(st) { if (liberado(st.mode, st.map, st)) return false; toast('Esse modo desbloqueia na PARTE ' + HIST_EXT[histParteDe(st.mode, st.map, st)] + ' da História', 4); return true; } // quem cria a partida; entrar na sala de outra pessoa nunca é barrado
+const HIST_EXT = ['', 'UM', 'DOIS', 'TRÊS', 'QUATRO', 'CINCO', 'SEIS', 'SETE', 'OITO', 'NOVE', 'DEZ', 'ONZE', 'DOZE'], histCadeado = (modo, mapa, extra) => liberado(modo, mapa, extra) ? '' : ` disabled data-cad="1" aria-label="Fechado. Desbloqueia na PARTE ${HIST_EXT[histParteDe(modo, mapa, extra)]}" title="Desbloqueia na PARTE ${HIST_EXT[histParteDe(modo, mapa, extra)]}"`;
 const mxHex = c => '#' + (c >>> 0).toString(16).padStart(6, '0');
 const mxThumbBg = m => !m || m.sky === undefined ? 'linear-gradient(180deg,#2a2f36,#0c0d0b)' : `linear-gradient(180deg,${mxHex(m.skyTop ?? m.sky)},${mxHex(m.fogC ?? m.sky)} 56%,${mxHex(m.theme?.floor?.[1] ?? 0x555555)} 58%,#0c0d0b)`;
 const MX_MODES = [['dm', 'Mata-mata', 'Renasce na hora'], ['rounds', 'Rodadas', 'Bomba: ataque x defesa'], ['zombies', 'Zumbis', 'Cooperativo, até 4']];
+function histArruma(st) { // escolha guardada que ainda está fechada: troca pela primeira aberta do mesmo modo (com o modo fechado, fica e o startHost recusa)
+  const z = st.mode === 'zombies', k = z ? 'zmap' : 'map'; if (!liberado(st.mode)) return;
+  if (!liberado(st.mode, st[k])) st[k] = Object.keys(MAPS).find(m => !!MAPS[m].zonly === z && (z || (st.mode === 'rounds') === !!MAPS[m].bomb) && liberado(st.mode, m)) || st[k];
+  if (st.mode === 'dm' && !liberado('dm', null, { dmv: st.dmv })) st.dmv = [4, 0, 1, 3, 2].find(v => liberado('dm', null, { dmv: v })) ?? st.dmv; if (!liberado('rounds', null, { wing: 1 })) st.wing = 0;
+  if (z) while (st.zdiff > 0 && !liberado('zombies', null, { zdiff: st.zdiff })) st.zdiff--;
+}
 function mxPlantas(el) { el.querySelectorAll('canvas[data-pl]').forEach(c => { if (!c.width || c.width === 300) plantaMini(c, c.dataset.pl); }); }
 function matchForm(el, st0, onChange) {
   // modo em abas, mapas em miniaturas e opções em linhas (botões segmentados); o modo Zumbis lembra o próprio mapa
@@ -36578,11 +36594,13 @@ function matchForm(el, st0, onChange) {
   const ROUNDS = [3, 5, 8, 10, 13, 16], FRAGS = [10, 15, 20, 30, 50];
   st.rounds = ROUNDS.includes(+st.rounds) ? +st.rounds : 8; st.frags = FRAGS.includes(+st.frags) ? +st.frags : 20; st.bots = clamp(st.bots | 0, 0, 7); st.diff = clamp(st.diff | 0, 0, 2);
   st.dmv = clamp(st.dmv | 0, 0, DMV_N.length - 1); st.wing = st.wing ? 1 : 0; st.ff = +st.ff === 0 ? 0 : 1;
-  const seg = (k, opts) => `<div class="sg">${opts.map(([v, t, ti]) => `<button type="button" data-k="${k}" data-v="${v}"${ti ? ` title="${ti}"` : ''}${String(st[k]) === String(v) ? ' class="on"' : ''}>${t}</button>`).join('')}</div>`;
+  const cadK = (k, v) => ['dmv', 'wing', 'zdiff'].includes(k) ? histCadeado(st.mode, null, { [k]: +v }) : '';
+  const seg = (k, opts) => `<div class="sg">${opts.map(([v, t, ti]) => `<button type="button" data-k="${k}" data-v="${v}"${cadK(k, v) || (ti ? ` title="${ti}"` : '')}${String(st[k]) === String(v) ? ' class="on"' : ''}>${t}</button>`).join('')}</div>`;
   const row = (t, k, opts) => `<div class="mxRow"><span>${t}</span>${seg(k, opts)}</div>`;
   const render = () => {
     if (st.mode === 'rounds' && !MAPS[st.map]?.bomb) st.map = 'duna'; // rodadas: só os mapas de bomba
     if (st.mode === 'dm' && MAPS[st.map]?.bomb) st.map = 'arena'; // mata-mata: os mapas de bomba não entram
+    if (HIST.bloqueio) histArruma(st);
     const z = st.mode === 'zombies', cur = z ? st.zmap : st.map, M = MAPS[cur] || {};
     const maps = Object.entries(MAPS).filter(([, m]) => !!m.zonly === z && (z || (st.mode === 'rounds') === !!m.bomb));
     const opts = z
@@ -36592,8 +36610,8 @@ function matchForm(el, st0, onChange) {
         : row('Variante', 'dmv', DMV_N.map((t, i) => [i, t])) + (+st.dmv === 4 || +st.dmv === 2 ? '' : row('Abates p/ vencer', 'frags', FRAGS.map(n => [n, n])))) // w3: o Treino não acaba e a Corrida armada acaba nos níveis: sem "Abates p/ vencer"
         + row('Bots', 'bots', [0, 1, 2, 3, 4, 5, 6, 7].map(n => [n, n])) + row('Nível dos bots', 'diff', [[0, 'Fácil'], [1, 'Normal'], [2, 'Difícil']]);
     el.innerHTML = `<div class="mx m-${st.mode}">
-      <div class="mxSec"><div class="mxL">Modo</div><div class="mxModes">${MX_MODES.map(([k, t, d]) => `<button type="button" data-mode="${k}"${st.mode === k ? ' class="on"' : ''}><span class="mxI">${MICON[k]}</span><b>${t}</b><small>${d}</small></button>`).join('')}</div></div>
-      <div class="mxSec"><div class="mxL">Mapa <span>${maps.length} ${maps.length === 1 ? 'mapa' : 'mapas'}</span></div><div class="mxMaps">${maps.map(([k, m]) => `<button type="button" data-map="${k}" title="${esc(m.desc || '')}"${cur === k ? ' class="on"' : ''}><i class="mxTh" style="background:${mxThumbBg(m)}">${z ? '' : `<canvas data-pl="${k}"></canvas>`}</i><b>${esc(m.name)}</b></button>`).join('')}</div>
+      <div class="mxSec"><div class="mxL">Modo</div><div class="mxModes">${MX_MODES.map(([k, t, d]) => `<button type="button" data-mode="${k}"${st.mode === k ? ' class="on"' : ''}${histCadeado(k)}><span class="mxI">${MICON[k]}</span><b>${t}</b><small>${d}</small></button>`).join('')}</div></div>
+      <div class="mxSec"><div class="mxL">Mapa <span>${maps.length} ${maps.length === 1 ? 'mapa' : 'mapas'}</span></div><div class="mxMaps">${maps.map(([k, m]) => `<button type="button" data-map="${k}"${histCadeado(st.mode, k) || ` title="${esc(m.desc || '')}"`}${cur === k ? ' class="on"' : ''}><i class="mxTh" style="background:${mxThumbBg(m)}">${z ? '' : `<canvas data-pl="${k}"></canvas>`}</i><b>${esc(m.name)}</b></button>`).join('')}</div>
         <div class="mxMd"><b>${esc(M.name || cur)}</b>${M.desc ? ' · ' + esc(M.desc) : ''}</div></div>
       <div class="mxSec mxOpts"><div class="mxL">Opções</div>${opts}</div></div>`;
     if (!z) mxPlantas(el);
@@ -36788,8 +36806,11 @@ function cleanProf(d) {
   const eq0 = d.equipped && typeof d.equipped === 'object' ? { ...d.equipped } : {}; for (const [w, f] of Object.entries(eq0)) if (typeof f === 'string' && Object.hasOwn(SKIN_FORA, f)) eq0[w] = SKIN_FORA[f][1]; // sk1: equipada continua equipada (a substituta)
   p.equipped = cleanSk(eq0); for (const [w, f] of Object.entries(p.equipped)) if (w !== '_faca' && !p.items.includes(w + ':' + f)) delete p.equipped[w];
   delete p.equipped._av; delete p.equipped._lv; delete p.equipped._w; p.av = avtLimpa(d.av) || avtLimpa(load('avatar', null)) || ''; // avatar (aba Personagem); a cópia em 'avatar' cobre a conta na nuvem
-  const h = load('hist.' + (PROF.uid || 'guest'), null); if (h && typeof h === 'object') p.hist = h; // progresso da história: só neste aparelho; quem usa passa pelo histLimpa
+  const h = load('hist.' + (PROF.uid || 'guest'), null); if (h && typeof h === 'object') p.hist = h; if (HIST.bloqueio) histLivre(p); // progresso da história: só neste aparelho; quem usa passa pelo histLimpa
   return p;
+}
+function histLivre(p) { // conta que já jogava antes da história (ou de outro aparelho) continua com tudo aberto; com os modos fechados, conta nova não tem partidas antes de vencer a Parte UM
+  if (PROF.uid && !p.hist?.livre && !(p.hist?.vencidas > 0) && ((p.st?.m | 0) > 0 || (p.st?.zr | 0) > 0)) { p.hist = { ...(p.hist || {}), livre: true }; save('hist.' + PROF.uid, p.hist); }
 }
 const profKey = () => 'prof.' + (PROF.uid || 'guest');
 function profLoadLocal() { const d = load(profKey(), null); PROF.data = d ? cleanProf(d) : newProfile(); if (d && SKM.n) save(profKey(), PROF.data); } // sk1: perfil com skin tirada: grava já trocado
@@ -37710,7 +37731,7 @@ function mnModos() {
   const el = $('#mnModos'); if (!el) return;
   const edita = !LB.on || NET.isHost, st = mnSt(), md = st.mode;
   el.classList.toggle('hidden', !edita);
-  setHTMLm('mnModos', MN_MODOS.map(([k, t, d]) => `<button type="button" data-mm="${k}" role="tab" aria-selected="${k === md}" title="${d}"${k === md ? ' class="on"' : ''}><span class="mxI">${MICON[k]}</span><b>${t}</b>${k === 'zombies' && !load('vistoZ', 0) ? '<i class="nv"></i>' : ''}</button>`).join(''));
+  setHTMLm('mnModos', MN_MODOS.map(([k, t, d]) => `<button type="button" data-mm="${k}" role="tab" aria-selected="${k === md}"${histCadeado(k) || ` title="${d}"`}${k === md ? ' class="on"' : ''}><span class="mxI">${MICON[k]}</span><b>${t}</b>${k === 'zombies' && !load('vistoZ', 0) ? '<i class="nv"></i>' : ''}</button>`).join(''));
   const key = JSON.stringify(st) + edita, c = $('#mnCard');
   if (MN.cardK !== key) { MN.cardK = key; c.innerHTML = mxCard(st, { edit: edita, tag: edita ? '' : 'Escolhido pelo host' }); c.classList.toggle('ro', !edita); mxPlantas(c); c.classList.remove('flip'); void c.offsetWidth; c.classList.add('flip'); }
   $('#mfpSub').textContent = LB.on ? 'Muda para todos na sala' : 'Vale para a sala que você criar';
@@ -38285,9 +38306,9 @@ $('#mnCard').onclick = e => { if (LB.on && !NET.isHost) return; if ($('#mfPop').
 $('#mfpX').onclick = $('#mfpOk').onclick = () => mfClose();
 document.addEventListener('pointerdown', e => { const p = $('#mfPop'); if (!p.classList.contains('hidden') && !p.contains(e.target) && !e.target.closest('#mnCard,#mnModos,#uiConf')) mfClose(); });
 addEventListener('resize', mfPos);
-$('#lbGo').onclick = () => { mfClose(); lobbyStartAviso(); }; // 6-g06
+$('#lbGo').onclick = () => { if (histFechado(LB.getForm())) return; mfClose(); lobbyStartAviso(); }; // 6-g06
 $('#lbOut').onclick = () => lbSair();
-$('#btnCampo').onclick = () => { audioInit(); window.abrirCampoTiro?.(); };
+$('#btnCampo').onclick = () => { if (!liberado('campo')) return toast('O Campo de Tiro desbloqueia na PARTE ' + HIST_EXT[histParteDe('campo')] + ' da História', 4); audioInit(); window.abrirCampoTiro?.(); };
 $('#btnHist').onclick = () => { audioInit(); histAbre(); };
 function histAbre() { if (inGame || LB.on || HS.indo) return; HS.indo = true; import('./js/historia/motor.js').then(m => { HS.m ||= m.cria(histApi()); HS.m.abre(); }).catch(e => { console.warn('história', e); toast('Não consegui abrir a História', 3); }).finally(() => { HS.indo = false; }); } /* Campo de Tiro: módulo à parte (abrirCampoTiro) */
 $('#btnSairCampo').onclick = () => { if (typeof window.sairCampoTiro === 'function') window.sairCampoTiro(); else leaveGame(); };
@@ -38299,7 +38320,7 @@ $('#ucNo').onclick = () => ucClose();
 $('#uiConf').onclick = e => { if (e.target === e.currentTarget) ucClose(); };
 // teclado fora da partida: Enter = ação principal (jogar / iniciar / pronto), Esc = fecha o que estiver aberto ou sai do lobby; na pausa, Enter continua
 addEventListener('keydown', e => {
-  if (e.key !== 'Enter' && e.key !== 'Escape') return;
+  if (e.key !== 'Enter' && e.key !== 'Escape') return; if (HS.m?.menu?.aberto) return; /* tela da História na frente: o Enter é dela (aqui ele criava uma sala) */
   const conf = !$('#uiConf').classList.contains('hidden');
   if (conf) { e.preventDefault(); e.stopPropagation(); if (e.key === 'Escape') ucClose(); else $('#ucOk').click(); return; }
   const ae = document.activeElement, typing = ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && ae.type !== 'range' && ae.type !== 'checkbox';
@@ -38374,7 +38395,7 @@ document.addEventListener('fullscreenchange', () => { if (!document.fullscreenEl
 let getPauseForm = null;
 $('#btnApply').onclick = () => {
   if (!NET.isHost || !getPauseForm) return;
-  if (HS.on) return; const st = getPauseForm(); save('lastSt', st);
+  if (HS.on) return; const st = getPauseForm(); if (histFechado(st)) return; save('lastSt', st);
   S.st = st; broadcast({ t: 'match', st }); srvStartMatch(); requestLock();
 };
 // menu de pausa: navegação à esquerda (Continuar, Partida, Configurações, Sala, Sair) e o conteúdo da aba à direita
@@ -39461,7 +39482,7 @@ if (DEBUG) Object.assign(window.__T, { ZINT, ZINT_MAPA, ZINT_BARRIL, ZINT_FN, zi
 if (DEBUG) Object.assign(window.__T, { ZKIND, CAMP, CAMP_G, CAMP_IA, zfTipo, zTipoDeF, campTipo, campNasce, campStatus, campIA, campDano, campMorte, campZhitOk, campZona, campFracoK, zMix, zRecycle, zFreeze });
 // ===== FIM O3-D03 =====
 if (DEBUG) Object.assign(window.__T, { CAMPO, abrirCampoTiro, ctListas, ctCands, ctDano, ctExplosao, ctEquipar, ctPainel, ctPainelRender, ctIr, ctLevantaTodos, ctZerar, ctUsar, ctAttEq, attOn, wMag, skinOf, calcSpread, grantXP, curMap: () => curMap, get WARM() { return !!WARM; } }); /* Campo de tiro: ganchos de teste */
-if (DEBUG) Object.assign(window.__T, { HS, histApi, histAbre, saneSt, profSave, profOnUser, FB, bindCtxJunto }); // testes do modo história
+if (DEBUG) Object.assign(window.__T, { HS, histApi, histAbre, saneSt, profSave, profOnUser, FB, bindCtxJunto, HIST, liberado, histParteDe, histLivre }); // testes do modo história
 </script>
 </body>
 </html>

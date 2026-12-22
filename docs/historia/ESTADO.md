@@ -9,7 +9,7 @@ Memória entre sessões (máximo 150 linhas). O histórico vai para `docs/histor
 
 ## Próxima ação exata
 1. Receber cada parte: ler o diff, pôr os retratos que faltarem, rodar `historia-textos` e o robô (três caminhos), olhar as fotos, pôr em `PRONTAS` (`js/historia/menu.js`) e fazer o commit.
-2. Fase 0, o que falta: `diagnostico.md` (itens do §7 do prompt); testes com jogo de verdade (percurso, teste em Rodadas, KD e abandono, que o robô pula); desempenho das aberturas; perfil na nuvem e trava (0.4, `HIST.bloqueio` fica falso até a Fase 13); teste de ritmo (`HIST.duracao`); ficha do detetive completa (calça, sapato, boné, boneco girando); "Antes, em O Caso 413…"; cartão "Você pulou:"; `HIST.botJogo` igual ao `BOT_DIFF`.
+2. Fase 0, o que falta: percurso jogado de verdade (o robô pula o reflexo); desempenho das aberturas; teste de ritmo (`HIST.duracao`); prova de que os outros modos não mudaram (suíte inteira com os ganchos). Feitos e testados: diagnóstico, partida real com KD e abandono, nuvem, zero Peer, ficha completa, recapitulação, bloqueio (desligado até a Fase 13).
 3. Fase 13 (desbloqueios §2.7), 14 (polimento), suíte inteira contra a base, bench, banca final, `relatorio.md` e o pedido de merge.
 
 ## Como testar

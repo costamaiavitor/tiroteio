@@ -4,6 +4,13 @@ export const HIST = {
   bloqueio: false, // cadeado dos modos por parte (§2.7 do roteiro): desligado até a Fase 13
   nuvem: false, // o campo hist só sobe para a nuvem depois de o Vitor publicar o firestore.rules (padrão do AV_NUVEM)
   partes: 12,
+  // §2.7: a parte que abre cada coisa (vale o maior número entre modo, mapa e opção)
+  abre: {
+    campo: { modo: 1 },
+    rounds: { modo: 1, mapas: { miragem: 1, duna: 9, vilarejo: 10 }, wing: 8 },
+    dm: { modo: 1, mapas: { arena: 1, armazem: 4, favela: 5, neve: 6, dust: 7 }, dmv: [4, 5, 7, 6, 1] }, // dmv: Todos contra todos, Times, Corrida armada, Só cabeça, Treino
+    zombies: { modo: 2, mapas: { vila: 2, sanatorio: 3 }, zdiff: [2, 2, 10, 11] }, // Fácil, Normal, Difícil, Pesadelo
+  },
   // dificuldade da ficha: 0 Fácil, 1 Normal, 2 Difícil
   dific: [
     { nome: 'Fácil', dano: .6, vida: .85, prazo: 1.25, reacao: 1.5, erros: 0, espera: 0 },
