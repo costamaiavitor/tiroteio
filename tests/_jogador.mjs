@@ -31,7 +31,8 @@ export async function poeJogador(page, op = {}) {
         if (Math.hypot(x - me.pos.x, z - me.pos.z) < raio) { J.tecla('fwd', false); return true; } const a = dif(Math.atan2(-(x - me.pos.x), -(z - me.pos.z)) - me.yaw), g = giro * dt; me.yaw += Math.max(-g, Math.min(g, a)); J.tecla('fwd', Math.abs(a) < .25); if (pula && Math.abs(a) < .25 && Math.hypot(me.vel.x, me.vel.z) < 1.5) J.toque('jump', .5); return false;
       },
       atira(x, y, z, dt, rajada = 1) { J.para(); if ((J.tiro -= dt) > 0) { if (J.tiro < .28) J.solta(); J.mira(x, y, z, dt); return; } if (J.mira(x, y, z, dt)) { J.tecla('fire', true); J.tiro = .28 + .09 * rajada; J.ex = rnd() * erro; J.ey = rnd() * erro; } },
-      luta(dt, L = M.atores.vivos().filter(a => a.faccao === 'gangue' || a.faccao === 'zumbi'), alt = 1.15) { // atira em quem vê, anda até quem não vê; true = não sobrou ninguém
+      troca() { const A = M.api.G.ammo, tem = w => !A[w] || A[w].mag + A[w].res > 0, w = me.weapon || M.api.G.cur, v = M.api.G.inv || {}; if (!w || tem(w)) return; const k = v.secondary && tem(v.secondary) ? 'slot2' : v.primary && tem(v.primary) ? 'slot1' : null; if (k && J.t - (J.trocou || -9) > 1) { J.trocou = J.t; J.toque(k); } }, // arma sem bala nenhuma: pega a outra, como qualquer pessoa
+      luta(dt, L = M.atores.vivos().filter(a => a.faccao === 'gangue' || a.faccao === 'zumbi'), alt = 1.15) { J.troca(); // atira em quem vê, anda até quem não vê; true = não sobrou ninguém
         if (!L.length) { J.solta(); return true; } const w = G.cur, q = L.map(a => ({ a, d: a.pos.distanceTo(me.pos), v: J.ve(a.pos.x, a.pos.y + alt, a.pos.z) })).sort((a, b) => b.v - a.v || a.d - b.d)[0];
         if (w === 'knife' || !api.G.ammo[w]) J.toque(G.inv?.primary ? 'slot1' : 'slot2', 1); else if (G.ammo[w].mag <= 0) J.toque('reload', 1.5);
         if (q.v) J.atira(q.a.pos.x, q.a.pos.y + alt, q.a.pos.z, dt, 3); else { J.solta(); J.anda(q.a.pos.x, q.a.pos.z, dt, { raio: 1 }); } return false;

@@ -45,15 +45,16 @@ export function criaAtores(api, M) { // M: o motor (dific, danoJog, jogador morr
       const n = L.filter(x => x.vivo && x.tipo !== 'gato').length; if (n > HIST.maxAtores && cheio !== M.etapa) { cheio = M.etapa; M.registro.push(`ERRO ${M.etapa?.id}: ${n} personagens vivos ao mesmo tempo (máximo ${HIST.maxAtores})`); } return a;
     },
     tira(a) { if (!a) return; const i = L.indexOf(a); if (i >= 0) L.splice(i, 1); porId.delete(a.id); if (a.rp) api.soltaBoneco(a.rp); if (a.g) { api.scene.remove(a.g); if (a.tipo === 'gato') api.disposeGroup(a.g); else if (a.tipo === 'zumbi') { a.g.userData.skel?.dispose(); a.g.traverse(o => { if (!o.geometry?.userData.keep) o.geometry?.dispose(); }); } /* a malha do zumbi é um molde de todos: só o esqueleto é dele */ } },
-    limpa() { for (const a of [...L]) A.tira(a); regiao = null; tiros.length = 0; }, acha: id => porId.get('hs:' + id),
+    acertou: 0, limpa() { A.acertou = api.now; for (const a of [...L]) A.tira(a); regiao = null; tiros.length = 0; }, acha: id => porId.get('hs:' + id),
     vai(a, p, corre) { a.modo = 'vai'; a.dest = { x: p[0], z: p[p.length - 1] }; a.corre = !!corre; a.rota = null; a.chegou = false; },
     segue(a, quem = null) { a.modo = 'segue'; a.lider = quem; a.rota = null; },
     // tiro/faca/explosão do jogador num ator; devolve { morte, d } ou null (nada a mostrar)
     fere(a, d, zona, de) {
       if (!a?.vivo || !(d > 0)) return null; const quem = de || 'jogador';
-      if (a.essencial || a.faccao === 'neutro' || a.faccao === 'amigo') { if (quem === 'jogador') M.atirouEm(a, zona); return null; }
+      if (a.essencial || a.faccao === 'neutro' || a.faccao === 'amigo' && quem === 'jogador') { /* amigo que não é essencial cai na mão do inimigo, nunca na do jogador */ if (quem === 'jogador') M.atirouEm(a, zona); return null; }
       if (a.tipo === 'zumbi' && quem === 'jogador') api.zFlinch(a.zc, zona, Math.min(1, .3 + d / 200), api.me.pos);
-      a.vida -= d; a.tranco = .18; if (quem === 'jogador') { a.sabe = api.me.pos.clone(); a.ve = 1; }
+      if (a.faccao === 'amigo') d *= HIST.amigo.casca; a.vida -= d; a.tranco = .18; if (quem === 'jogador') { a.sabe = api.me.pos.clone(); a.ve = 1; }
+      if (quem === 'jogador') A.acertou = api.now;
       if (a.vida > 0) return { morte: false, d }; derruba(a, zona, quem); return { morte: true, d };
     },
     derruba, acorda(a) { a.vivo = true; a.cai = 0; a.vida = a.vidaMax; a.modo = 'parado'; if (a.rp) { a.rp.dead = false; a.rp.alive = true; } },
@@ -101,7 +102,7 @@ export function criaAtores(api, M) { // M: o motor (dific, danoJog, jogador morr
   }
   function escolheAlvo(a) { // o inimigo visível mais perto (o jogador é um deles)
     let m = null, md = 1e9; const de = olho(a); const me = api.me; if (me.alive && !M.escondido && inimigos(a.faccao, 'jogador')) { const d = dist2(a.pos, me.pos); if ((a.tipo === 'zumbi' || a.ve >= 1 || a.o.alerta) && (a.tipo === 'zumbi' || api.losClear(de, olhoJog()))) { m = 'eu'; md = d; } }
-    for (const b of L) if (b.vivo && b !== a && b.tipo !== 'gato' && inimigos(a.faccao, b.faccao)) { const d = dist2(a.pos, b.pos); if (d < md && d < HIST.capanga.alvo && (a.tipo === 'zumbi' || api.losClear(de, olho(b, new V3())))) { m = b; md = d; } } return m;
+    for (const b of L) if (b.vivo && b !== a && b.tipo !== 'gato' && inimigos(a.faccao, b.faccao)) { const d = dist2(a.pos, b.pos); if (d < md && d < HIST.capanga.alvo && !(a.nega?.get(b) > api.now) && (a.tipo === 'zumbi' || api.losClear(de, olho(b, new V3())))) { m = b; md = d; } } return m;
   }
   function pensa(a, dt) {
     a.vel.x = a.vel.z = 0; if (a.tranco) a.tranco = Math.max(0, a.tranco - dt); const K = HIST.npc, me = api.me; if (a.cerebro) a.cerebro(a, dt, { anda, vira, visao, dist2, yawPara });
@@ -116,7 +117,7 @@ export function criaAtores(api, M) { // M: o motor (dific, danoJog, jogador morr
   function luta(a, dt) {
     if (a.tipo === 'zumbi') return morde(a, dt); const K = HIST.capanga, D = dif(), me = api.me; visao(a, dt); if ((a.pensaT = (a.pensaT || 0) - dt) <= 0) { a.pensaT = .25; const v = escolheAlvo(a); if (v && a.alvo !== v) a.pronto = K.reacao * D.reacao * calma() * (a.o.reacao || 1) * (.8 + Math.random() * .5); a.alvo = v; }
     const v = a.alvo, vp = v === 'eu' ? me.pos : v?.vivo ? v.pos : null;
-    if (!vp) { a.rj = 0; if (a.sabe) { if (anda(a, a.sabe, K.vel * .8, dt, 1.5)) a.sabe = null; } else if (a.o.posto) { if (anda(a, { x: a.o.posto[0], z: a.o.posto[1] }, K.vel * .7, dt, .6)) vira(a, a.yaw0, dt); } else if (a.o.alerta && inimigos(a.faccao, 'jogador')) anda(a, me.pos, K.vel * .7, dt, 7); return; }
+    if (!vp) { a.rj = 0; if (a.sabe && a.o.posto && (a.faccao === 'amigo' || a.base.y > .5)) { /* quem guarda um posto (ou uma laje) não larga o lugar: olha e volta */ vira(a, yawPara(a.pos, a.sabe), dt, 4); if ((a.olhaT = (a.olhaT || 0) + dt) > 1.5) { a.olhaT = 0; a.sabe = null; } } else if (a.sabe) { if (anda(a, a.sabe, K.vel * .8, dt, 1.5)) a.sabe = null; } else if (a.o.posto) { if (anda(a, { x: a.o.posto[0], z: a.o.posto[1] }, K.vel * .7, dt, .6)) vira(a, a.yaw0, dt); } else if (a.o.alerta && inimigos(a.faccao, 'jogador')) anda(a, me.pos, K.vel * .7, dt, 7); return; }
     a.sabe = { x: vp.x, z: vp.z }; const d = dist2(a.pos, vp), bom = a.o.dist || 11; vira(a, yawPara(a.pos, vp), dt, 8);
     if (a.o.posto) { if (dist2(a.pos, { x: a.o.posto[0], z: a.o.posto[1] }) > 1.2) anda(a, { x: a.o.posto[0], z: a.o.posto[1] }, K.vel, dt, .6); } else if (d > bom) anda(a, vp, K.vel * .75, dt, bom - 1); else { a.ladoT = (a.ladoT || 0) - dt; if (a.ladoT <= 0) { a.lado = [-1, 0, 1][Math.random() * 3 | 0]; a.ladoT = .8 + Math.random(); } const y = a.yaw + Math.PI / 2; a.vel.x = -Math.sin(y) * a.lado * K.vel * .5; a.vel.z = -Math.cos(y) * a.lado * K.vel * .5; }
     if (a.cegoAte > api.now) return; vira(a, yawPara(a.pos, vp), 1, 1); if ((a.pronto -= dt) > 0) return; if (!a.rj) a.rj = a.o.rajada || K.rajada; atira(a, v, d); a.rj--; a.pronto = a.rj > 0 ? (a.o.cadencia || K.cadencia) * .4 : (a.o.pausa || K.pausa) * D.reacao * calma() * (.8 + Math.random() * .5);
@@ -124,12 +125,13 @@ export function criaAtores(api, M) { // M: o motor (dific, danoJog, jogador morr
   function atira(a, v, d) {
     const K = HIST.capanga, D = dif(), alvo = v === 'eu' ? olhoJog().clone() : olho(v, new V3()); alvo.y -= .3; const o = olho(a, new V3()), erro = (a.o.erro || K.erro) * D.reacao * (v === 'eu' && api.me.crouch ? 1.25 : 1) * (v === 'eu' && api.me.sprinting ? 1.3 : 1), dir = alvo.clone().sub(o).normalize(); dir.x += (Math.random() - .5) * 2 * erro; dir.y += (Math.random() - .5) * 1.4 * erro; dir.z += (Math.random() - .5) * 2 * erro; dir.normalize();
     const c = v === 'eu' ? [{ id: 'eu', pos: api.me.pos, crouch: api.me.crouch }] : [{ id: v.id, pos: v.pos }], r = api.trace(o, dir, K.alcance + 10, c), boca = api.bocaArma(a.rp, o); a.rp.shotT = api.now; api.tracer(boca, r.p, a.o.tinta || undefined); api.muzzleFlash(boca, true, .3); api.play(a.o.som || 'pistol', o); if (!r.id) { api.impact(r.p, r.n); return; }
-    const dano = (a.o.dano || K.dano) * (r.zone === 'head' ? K.cabeca : r.zone === 'legs' ? K.pernas : 1) * Math.max(.5, 1 - d / K.queda); if (r.id === 'eu') M.danoJog(dano * D.dano, a.pos, a); else A.fere(v, dano, r.zone, a);
+    const dano = (a.o.dano || K.dano) * (r.zone === 'head' ? K.cabeca : r.zone === 'legs' ? K.pernas : 1) * Math.max(.5, 1 - d / K.queda); if (r.id === 'eu') M.danoJog(dano * D.dano, a.pos, a); else A.fere(v, dano * ajuda(a), r.zone, a);
   }
+  const ajuda = a => a.faccao === 'amigo' && !M.semArma && !M.maosVazias && api.now - A.acertou > HIST.amigo.espera ? HIST.amigo.sozinho : 1; // com o jogador armado e parado, o amigo segura, mas não vence por ele
   function morde(a, dt) {
     const K = HIST.zumbi, D = dif(), zc = a.zc; if ((a.pensaT = (a.pensaT || 0) - dt) <= 0) { a.pensaT = .3; a.alvo = escolheAlvo(a); } const v = a.alvo, vp = v === 'eu' ? api.me.pos : v?.vivo ? v.pos : a.o.rumo ? { x: a.o.rumo[0], z: a.o.rumo[1], y: 0 } : null; const vel = (a.o.veloz ? K.veloz : a.o.vel || K.vel) * (a.lento || 1);
     zc.f = (a.o.veloz ? 2 : vel > 2 ? 1 : 0) | (a.bate > 0 ? 4 : 0); if (a.bate > 0) { a.bate -= dt; if (a.bate <= 0 && vp && dist2(a.pos, vp) < K.alcance + .45 && Math.abs(vp.y - a.pos.y) < 1.4) { const g = Math.min(40, (a.o.dano || K.dano) * D.dano); if (v === 'eu') M.danoJog(g, a.pos, a); else if (v?.vivo) A.fere(v, g, 'body', a); } return; }
-    if (!vp) return; const d = dist2(a.pos, vp); if (v && d < K.alcance && Math.abs(vp.y - a.pos.y) < 1.6) { vira(a, yawPara(a.pos, vp), 1, 1); if ((a.espera = (a.espera || 0) - dt) <= 0) { a.bate = .42 * calma(); a.espera = K.golpe * calma(); zc.atk0 = api.now; api.play('snarl', a.pos); } } else { a.espera = Math.max(0, (a.espera || 0) - dt); anda(a, vp, vel, dt, v ? K.alcance * .8 : 1); }
+    if (!vp) return; const d = dist2(a.pos, vp); if (v && v !== 'eu' && d < 2.5 && Math.abs(vp.y - a.pos.y) >= 1.6) { if ((a.embaixo = (a.embaixo || 0) + dt) > HIST.zumbi.desiste) { a.embaixo = 0; (a.nega ||= new Map()).set(v, api.now + HIST.zumbi.esquece); a.pensaT = 0; } } else a.embaixo = 0; if (v && d < K.alcance && Math.abs(vp.y - a.pos.y) < 1.6) { vira(a, yawPara(a.pos, vp), 1, 1); if ((a.espera = (a.espera || 0) - dt) <= 0) { a.bate = .42 * calma(); a.espera = K.golpe * calma(); zc.atk0 = api.now; api.play('snarl', a.pos); } } else { a.espera = Math.max(0, (a.espera || 0) - dt); anda(a, vp, vel, dt, v ? K.alcance * .8 : 1); }
   }
   function desenha(a, dt) {
     if (a.tipo === 'gato') { const u = a.g.userData; a.anim += dt * (a.spd * 5 + .8); a.g.position.copy(a.pos); a.g.rotation.y = a.yaw; const s = Math.sin(a.anim), m = Math.min(1, a.spd / 1.5); u.ps.forEach((p, i) => { p.rotation.x = s * (i % 3 ? -1 : 1) * .8 * m; }); u.r.rotation.x = -.9 + Math.sin(a.anim * .6) * .15; u.r.rotation.y = Math.sin(a.anim * .43) * .5; u.c.rotation.y = Math.sin(a.anim * .21) * .4 * (1 - m); return; }

@@ -34,9 +34,10 @@ export const HIST = {
   // atores da história (antes da dificuldade)
   maxAtores: 12, // personagens vivos ao mesmo tempo, amigos e inimigos (gato não conta): meta de desempenho
   capanga: { vida: 100, dano: 11, cadencia: .5, rajada: 3, pausa: 1.3, alcance: 34, vel: 3.4, reacao: .7, erro: .055, cabeca: 1.6, pernas: .7, queda: 70, some: 14, alvo: 26 }, // cabeca e pernas: vezes o dano; queda: m em que o dano chegaria a zero; some: s até o corpo sumir; alvo: m até onde briga com outro ator
+  amigo: { espera: 10, sozinho: .3, casca: .4 }, // s sem o jogador armado acertar ninguém até os amigos baterem mais fraco; vezes o dano deles; vezes o dano que levam
   torreta: { dano: 9, pausa: .55, alcance: 16 },
   jogador: { faca: [55, 95], explosao: { raio: 6, dano: 130, queda: .75 }, fogo: { dano: 10, cada: .25 }, gelo: { alcance: 9, cos: .8 } }, // contra os atores da história: faca [leve, forte]
-  zumbi: { vida: 100, dano: 24, vel: 2.4, veloz: 4.6, golpe: 1.3, alcance: 1.15 }, // no máximo 40 por golpe (decisão do dono)
+  zumbi: { vida: 100, dano: 24, vel: 2.4, veloz: 4.6, golpe: 1.3, alcance: 1.15, desiste: 3, esquece: 12 }, // no máximo 40 por golpe (decisão do dono)
   sonambulo: { vel: 1.15, abraco: 1.1, livre: 3, toques: 6, tiros: 3 },
   // recapitulação "Antes, em O Caso 413…": dias fora do jogo
   recap: { dias: 2 },
