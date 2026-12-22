@@ -10,6 +10,7 @@ import { criaAtores } from './atores.js';
 import { criaHud } from './hud.js';
 import { corDe } from './retratos.js';
 import GERAL from './textos/geral.js';
+import { vestir, elencoDe } from './vestir.js';
 import { contexto, luz } from './contexto.js';
 import { criaAbertura } from './aberturas.js';
 import { criaMenu } from './menu.js';
@@ -40,7 +41,7 @@ export function cria(base) {
       if (M.indo) return; M.indo = true; const daCapa = M.menu.aberto && !HS.on; M.nCarga = n; base.audioInit(); base.warmMsg({ i: 0, n: 1, pre: 1, hist: M });
       try {
         const { p, t } = await M.carregaParte(n); await new Promise(r => requestAnimationFrame(() => r())); if (!HS.on && (base.inGame || base.LB.on || base.NET.joining || daCapa && !M.menu.aberto)) { base.warmMsg(); return; } /* enquanto baixava, a pessoa voltou ao menu ou entrou noutra partida */
-        M.mapaId = ''; /* cada entrada monta o mapa de novo */ M.n = n; M.parte = p; M.tab = t; M.treino = !!op.treino; M.mortes = op.cp ? M.hist.mortesCp | 0 : 0; M.vars = {}; M.itens = new Set(); M.prazo = null; M.erros = 0; M.cp = M.cpAto = null; M.fimParte = false; if (op.cp) { M.cp = M.hist.checkpoint; M.cpAto = M.hist.cpAto; }
+        M.mapaId = ''; /* cada entrada monta o mapa de novo */ M.n = n; M.parte = p; M.tab = t; if (!M.robo) for (const q of elencoDe(t)) base.avtEnt(vestir(q), 'm', .5); M.treino = !!op.treino; M.mortes = op.cp ? M.hist.mortesCp | 0 : 0; M.vars = {}; M.itens = new Set(); M.prazo = null; M.erros = 0; M.cp = M.cpAto = null; M.fimParte = false; if (op.cp) { M.cp = M.hist.checkpoint; M.cpAto = M.hist.cpAto; }
         const cp = op.cp ? M.hist.checkpoint : null, id = cp && p.etapas.some(e => e.id === cp.etapa) ? cp.etapa : op.etapa || p.etapas[0].id;
         M.menu.fecha(); M.hud ||= criaHud({ kN: base.kN, toca, conf: () => M.hist.conforto }); M.hud.conforto(); M.vaiPara(id, cp && cp.etapa === id ? cp : null); { const l = document.querySelector('#warmMsg .linfo p'); if (l) l.textContent = M.carga().lugar; } M.troca(); if (!base.WARM) base.warmMsg(); if (cp) M.aberturaCurta(n);
       } catch (e) { console.warn('história', e); base.warmMsg(); if (!base.inGame && HS.on) { HS.on = HS.parado = false; pend = null; M.etapa = null; paradas.clear(); travas.clear(); M.hud?.tira(); M.hud = null; } /* o mapa não montou: o menu e os outros modos não podem ficar com a história ligada */ base.toast('Não consegui abrir esta parte da história', 4); throw e; } finally { M.indo = false; }

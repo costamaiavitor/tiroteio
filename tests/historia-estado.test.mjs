@@ -70,3 +70,9 @@ test('duas abas: quem foi mais longe vale, e o que se ganhou nunca some nem paga
   const c = E.histNovo(); c.vencidas = c.recorde = 3; const k = E.junta(c, E.histLimpa(a)); assert.equal(k.vencidas, 3); assert.equal(E.paga(k, 'p01'), false);
 });
 test('perfil com objeto no lugar de texto ou número não derruba a leitura', () => { for (const k of ['nome', 'cartoes', 'vencidas', 'parte', 'visto']) assert.equal(E.histLimpa({ [k]: JSON.parse('{"toString":1,"valueOf":1}') }).nome, 'Dan'); });
+test('roupa dos personagens: toda peça existe, cada um tem sempre a mesma, e só militar e capanga usam roupa de combate', async () => {
+  const { vestir, pecas } = await import('../js/historia/vestir.js'), { decodificar } = await import('../js/avatar/avatar.js'), { CARAS } = await import('../js/historia/retratos.js'), Q = pecas(), O = Q.OPCOES;
+  for (const p of [...Object.values(Q.JEITO), ...Q.BANDO, ...Q.POVO]) for (const k of ['tronco', 'calca', 'calcado', 'chapeu', 'colete', 'luvas']) if (p[k]) assert.ok(k in O && p[k] in O[k], k + ': ' + p[k]); for (const k of Q.PELE) assert.ok(k in O.pele, k); for (const k of [...Q.CAB, ...Object.values(Q.CABELO)]) assert.ok(k in O.cabelo, k);
+  for (const n in CARAS) { const c = decodificar(vestir(n, 'a')); assert.equal(vestir(n, 'a'), vestir(n, 'a')); if (!['Nogueira', 'Coronel Ramiro'].includes(n)) assert.ok(!/farda|combate|ghillie|policia/.test(c.tronco) && !/capacete|selva|balaclava/.test(c.chapeu), n); }
+  const c = decodificar(vestir('Célia', 'hs:Célia')); assert.deepEqual([c.cabelo, c.chapeu, c.colete, c.cores.tronco], ['coque', 'nenhum', 'nenhum', '#c9a7ff']); assert.ok(new Set([...'abcdefghijklmnop'].map(x => vestir('Capanga', x, true))).size >= 4);
+});

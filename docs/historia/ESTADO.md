@@ -8,14 +8,14 @@ Memória entre sessões (máximo 150 linhas). O histórico vai para `docs/histor
 - **Regra 12 mudada pelo Caio em 21/12/2026**: não esperar ele jogar no fim da 0.7 nem de cada parte; o robô e os revisores jogam. `HIST.duracao` só muda com tempo medido por gente. **Push e merge**: em 21/12/2026, depois de ler que os dois dependiam do ok dele, o Caio respondeu na própria sessão: "faça independente do meu ok, se não tiver bom eu testo no jogo e peço depiis para voce mudaar". Leitura: não parar para pedir ok, e juntar na `main` **só no fim da Fase 14**, com o portão inteiro cumprido, nenhum achado crítico ou alto aberto e nenhuma falha nova contra a main. Nada de `--force`. Se ele disser o contrário, vale o contrário. `firestore.rules` continua com o Vitor e dependência nova continua fora.
 
 ## Próxima ação exata
-**Parada de 21/12/2026, 22:55, por limite de uso da conta.** Retomar por aqui:
-- `partes/p01.js` (cena `envelope` refeita: janela, chuva, luz que apaga) está sem commit e sem prova: rodar `historia-joga` com `HIST_PARTE=1 HIST_ETAPA=envelope HIST_ATE=quarto HIST_FOTOS=<pasta>`, olhar as fotos e só então commitar.
-- Os roteiros de ataque do hacker e do sênior (`hk.mjs`, `senior.mjs`, no scratchpad da sessão) estavam na fila sobre `74dd28c`: sem resultado ainda. Falta também o jurado usuário confuso.
-- Segunda passada: ONZE entregue; OITO, NOVE, DEZ, DOZE, DOIS e SETE escritas e esperando prova no navegador (sem relatório final); SEIS parou no limite de turnos; TRÊS, QUATRO e CINCO foram interrompidas no meio: conferir cada achado de `revisoes/` contra o arquivo.
-- Às 22:54 as doze partes passavam em `node --check` e `historia-textos`. Só isso está provado nas partes DOIS a DOZE depois da segunda passada; elas seguem fora do git e fora de `PRONTAS`.
-- Falta escrever `tests/joga/p02..p07.mjs` (jogador sem robô).
+**Situação em 22/12/2026, manhã** (o limite de uso parou o trabalho de 23:00 a 07:50):
+- **Suíte inteira da branch terminou** (sobre `f15fe8f`): duas regressões de verdade, corrigidas no jogo: `controles` (a tecla da caderneta gerava aviso; agora a tecla da história cede sozinha, `bindCede`) e `telas-menu` (o botão História fazia a coluna rolar em 1280x720). Fora isso, só as falhas da base (`campanha-balanco`, `lore`). A suíte inteira roda de novo na Fase 14, sobre o código final.
+- **Roupa dos personagens** (`vestir.js`): o jogo sorteava o avatar pelo id e a Célia era um soldado barbudo. Agora sai do retrato, e fica pronta na tela de carregar.
+- Cena `envelope` refeita e vista em foto. Roteiros de ataque do hacker e do sênior sem achado aberto; viraram `tests/historia-atrito.test.mjs`.
+- **Partes DOIS a DOZE no git só por segurança, fora de `PRONTAS`**: não passaram pelo portão. Os autores fecham a segunda passada e o jogador sem robô de cada uma.
+- `historia-robo` ganhou `HIST_MORRE=1` (morre em cada checkpoint) e `HIST_SAI=1` (fecha e continua em cada etapa), para a Fase 13.
 
-1. **Regressão primeiro**: a suíte inteira com os ganchos roda sozinha assim que a da base escrever `FIM`, num export limpo do último commit (`docs/historia/suites/ramo/`). Comparar com a base **antes de juntar qualquer outra parte**.
+1. Fechar as partes pelo portão abaixo, poucas por vez, na ordem do roteiro.
 2. Fechar a Fase 0 e a Parte UM (lista em "Problemas abertos").
 3. Receber cada parte pelo portão abaixo. As doze estão escritas; a onda 1 começou em 21/12 pelas Partes OITO, DEZ, ONZE e DOZE (`docs/historia/revisoes/`).
 4. Fase 13 (desbloqueios §2.7), 14 (polimento), suíte inteira de novo, bench, banca final, `relatorio.md` e o pedido de merge.
@@ -63,14 +63,13 @@ Tags locais `hist-<id>-inicio`: 0.3 a 0.7 e 1 em `6d70ba8`, 2 a 7 em `897382b`, 
 | `campanha-zumbis-sanatorio` | 0 de 9 na base: tempo esgotado no clique do `#lbEdit`; rodar sozinho de novo |
 | `carga-acoes` › "Arena: as primeiras ações" | falha na base (desempenho) |
 
-A suíte da base terminou (81 arquivos, `docs/historia/suites/base/_resumo.txt`): só estas falhas. A suíte com os ganchos roda sobre `f15fe8f` (`suites/ramo/_resumo.txt`), um arquivo entre uma prova e outra; em 21/12 às 22:35 tinha 2 arquivos, sem falha.
+A suíte da base terminou com só estas falhas (81 arquivos).
 
 ## Conferido por cima (detalhe na 0.1)
 - `PROTO` = 10. Os nomes `MN_MODOS`, `MX_MODES`, `ctComeca`, `startHost`, `saneSt`, `cleanProf`, `profSave`, `syncBots`, `teamPick`, `BOT_DIFF`, `bindCtxJunto`, `dsIntroStart`, `dsLoadEl`, `dsEndScreen` e `campCliOn` existem no `index.html`. O comportamento de cada um ainda não foi conferido.
 
 ## Problemas abertos
 - **Jogador sem robô** (`tests/historia-joga.test.mjs`, mecânica de cada parte em `tests/joga/pNN.mjs`): a Parte UM inteira passa pelas teclas, com os três casos e o Teste reprovado várias vezes até passar. O de OITO a DOZE está escrito e na fila; o de DOIS a SETE falta escrever.
-- **Regressão desconhecida**: a suíte inteira com os ganchos ainda não terminou.
 - **Revisão**: motor e Parte UM com a onda 1 corrigida e 3 dos 4 jurados da onda 2 corrigidos (falta o usuário confuso; depois, rodar a banca só nas áreas mexidas). Onda 1 feita em todas as partes de DOIS a DOZE, com zero críticos; os autores estão na segunda passada. Relatórios em `docs/historia/revisoes/`.
 - **Parte UM a conferir contra o §5 do prompt**: Desafios do Faísca no Campo de Tiro, fachada da LA, rodadas-surpresa, desbloqueio animado.
 - Sem medição: desempenho das aberturas e bench contra a main. `HIST.duracao` só tem a Parte UM, e é estimativa: cerca de 42 min de história e 12 de casos, contra 2 h e 45 min do §9.5. A diferença vai para o relatório final.

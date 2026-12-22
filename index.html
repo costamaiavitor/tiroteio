@@ -1530,11 +1530,12 @@ input[type=range]:focus{outline:0}input[type=range]:focus-visible::-webkit-slide
 .sfCor button.on{box-shadow:0 0 0 2px var(--ui-gold)}
 .sfCn{margin-left:auto;font:600 13px var(--ui-fb);color:var(--ui-tx-3)}
 #menu .campo{display:flex;flex-wrap:wrap;align-content:center;align-items:baseline;gap:0 10px;height:40px;padding:3px 14px 0;background:var(--ui-bg);text-align:left}
+#menu .sozinho{display:flex;flex-direction:column;gap:var(--ui-gap)}#menu .sozinho:not(:has(.campo:not(.hidden))){display:none}
 #menu .campo span{font:400 21px/1 var(--ui-fd);letter-spacing:1.5px;text-transform:uppercase}
 #menu .campo small{font:600 13px var(--ui-fb);color:var(--ui-tx-3)}
 @media(max-height:820px){.mcH{height:112px}.mcT b{font-size:34px}#menu .pact button.big{height:56px;font-size:30px!important}.lbwait{height:56px}.mqmodes button{height:46px}.pzT{font-size:46px}#pause .pzTabs button{height:42px}.sfG{gap:8px;padding:10px 14px 12px}.prC>b{font-size:46px}}
 @media(min-width:2200px) and (min-height:1250px){#menu,#uiConf{zoom:1.333}} /* 2560x1440 e 3440x1440: o menu ficava em tamanho de 1080p (texto de 13 px numa tela enorme, tudo encolhido num canto) */
-@media(max-height:740px){.pcol,#menu .playgrid .pside{gap:8px}.mcH{height:96px}#menu .playgrid:not(.lbon) .pkeys{display:none}#menu .pact button.big{height:50px}.mqmodes button{height:38px}#menu .playgrid #sideFr.sidefr{padding:8px 14px!important;min-height:0}} /* 1280x720: "Amigos online" e o atalho do Enter ficavam embaixo do rodapé (o atalho sai fora da sala) */
+@media(max-height:740px){#menu .sozinho{flex-direction:row;gap:8px}#menu .sozinho .campo{flex:1;min-width:0;justify-content:center;padding:3px 8px 0}#menu .sozinho .campo small{display:none}.pcol,#menu .playgrid .pside{gap:8px}.mcH{height:96px}#menu .playgrid:not(.lbon) .pkeys{display:none}#menu .pact button.big{height:50px}.mqmodes button{height:38px}#menu .playgrid #sideFr.sidefr{padding:8px 14px!important;min-height:0}} /* 1280x720: "Amigos online" e o atalho do Enter ficavam embaixo do rodapé (o atalho sai fora da sala) */
 @media(max-width:1100px){.mfpop{min-width:0;width:calc(100vw - 420px)}.pzGrid{grid-template-columns:1fr}}
 </style>
 <!-- Bibliotecas servidas do próprio repositório (vendor/: mesmas versões e bytes das CDNs, hashes em vendor/HASHES.md): uma CDN comprometida
@@ -1659,8 +1660,8 @@ input[type=range]:focus{outline:0}input[type=range]:focus-visible::-webkit-slide
             <div class="jrow"><span class="jlbl">Tem um código?</span><input id="inCode" maxlength="40" placeholder="K7P2Q" autocomplete="off" spellcheck="false" aria-label="Código da sala"><button id="btnJoin" disabled>Carregando...</button></div>
             <div id="joinStatus" class="status"></div>
           </div>
-          <button type="button" id="btnCampo" class="ghost campo hidden"><span>Campo de Tiro</span><small>Treino sozinho, sem sala</small></button>
-          <button type="button" id="btnHist" class="ghost campo hidden"><span>História</span><small>O Caso 413 · um jogador</small></button>
+          <div class="sozinho"><button type="button" id="btnCampo" class="ghost campo hidden"><span>Campo de Tiro</span><small>Treino sozinho, sem sala</small></button>
+          <button type="button" id="btnHist" class="ghost campo hidden"><span>História</span><small>O Caso 413 · um jogador</small></button></div>
           <div id="sideFr" class="sidefr"></div>
         </div>
         <div class="pkeys" id="pKeys"></div>
@@ -36341,14 +36342,18 @@ function bindNorm(code) { return { ControlRight: 'ControlLeft', ShiftRight: 'Shi
 function bindLoad() {
   const s = load('binds', {}), ok = c => typeof c === 'string' && c.length < 40 && !BIND_FIXA.includes(c);
   for (const a of Object.values(BIND_A)) { const v = s && Array.isArray(s[a.id]) ? s[a.id].slice(0, 2).map(c => ok(c) ? c : null) : null; BIND.cur[a.id] = v ? [v[0] || null, v[1] || null] : [a.d[0] || null, a.d[1] || null]; }
-  bindIdx();
+  bindCede(); bindIdx();
+}
+function bindCede() { // tecla da história nunca atrapalha a dos outros modos: se outra ação usa a mesma, a da história passa para uma livre
+  const usa = new Set(Object.values(BIND_A).filter(a => a.ctx !== 'hist').flatMap(a => BIND.cur[a.id])), H = Object.values(BIND_A).filter(a => a.ctx === 'hist');
+  for (const a of H) { const L = BIND.cur[a.id]; L.forEach((c, i) => { if (!c || !usa.has(c)) return; L[i] = i ? null : [a.d[0], 'KeyJ', 'KeyX', 'KeyK', 'KeyL', 'KeyO', 'KeyP', 'KeyU', 'KeyI', 'KeyH', 'F6', 'F7', 'F8', 'F9'].find(k => k && !usa.has(k) && !BIND_FIXA.includes(k) && !H.some(b => BIND.cur[b.id].includes(k))) || null; }); }
 }
 function bindIdx() { BIND.by.clear(); for (const [id, L] of Object.entries(BIND.cur)) for (const c of L) if (c) { if (!BIND.by.has(c)) BIND.by.set(c, []); BIND.by.get(c).push(id); } }
-function bindSave() { const o = {}; for (const a of Object.values(BIND_A)) { const L = BIND.cur[a.id]; if (L[0] !== (a.d[0] || null) || L[1] !== (a.d[1] || null)) o[a.id] = L; } save('binds', o); bindIdx(); }
+function bindSave() { bindCede(); const o = {}; for (const a of Object.values(BIND_A)) { const L = BIND.cur[a.id]; if (L[0] !== (a.d[0] || null) || L[1] !== (a.d[1] || null)) o[a.id] = L; } save('binds', o); bindIdx(); }
 const bindActs = code => BIND.by.get(code) || [];
 const bindIs = (code, a) => !!code && BIND.cur[a]?.includes(code);
 const bHeld = a => { if (HS.on && HS.m.liga[a] > now) return true; /* história: "segurar vira alternar" */ const L = BIND.cur[a]; return !!L && !!((L[0] && keys[L[0]]) || (L[1] && keys[L[1]])); }; /* ação "segurada" (andar, agachar, segurar F...) */
-function bindConflito(id, code) { const a = BIND_A[id]; return Object.values(BIND_A).filter(b => b.id !== id && BIND.cur[b.id].includes(code) && bindCtxJunto(a.ctx, b.ctx) && !bindPar(id, b.id)).map(b => b.id); }
+function bindConflito(id, code) { const a = BIND_A[id]; return Object.values(BIND_A).filter(b => b.id !== id && BIND.cur[b.id].includes(code) && (a.ctx === 'hist' || b.ctx !== 'hist') && bindCtxJunto(a.ctx, b.ctx) && !bindPar(id, b.id)).map(b => b.id); } /* a ação da história cede sozinha (bindCede), sem aviso nos outros modos */
 function bindPoe(id, slot, code, modo) { // modo: 'troca' (quem tinha a tecla fica com a antiga desta) ou 'limpa' (quem tinha perde a tecla)
   const antiga = BIND.cur[id][slot];
   for (const o of bindConflito(id, code)) { const L = BIND.cur[o], i = L.indexOf(code); L[i] = modo === 'troca' && antiga && !L.includes(antiga) ? antiga : null; }
@@ -39463,7 +39468,7 @@ function histApi() {
   return { get now() { return now; }, get COL() { return COL; }, get world() { return world; }, get curMap() { return curMap; }, get curMapId() { return curMapId; }, get inGame() { return inGame; }, get ZD() { return ZD; }, get WARM() { return WARM; }, get MAP_ANIM() { return MAP_ANIM; },
     HS, THREE, me, C, S, G, W, R, NET, CFG, MAPS, ZC, Z, BIND, DS, AVT, PROF, FF, LB, scene, camera, vmScene, renderer, sun, hemi, keys, smokes, nades,
     buildMap, B, casa, border, floor, stairs, mir, worldMat, mc, mcE, canvasTex, disposeGroup, mergeParts, moveBody, blockedAt, trace, losClear, footFree, footFreeH, segClear, segClearH, colQuery,
-    playerModel, pmJunta, zombieModel, zAnimInit, zAnimHuman, zAnimDead, zBoxes, zFlinch, zSize, gunModel, nameSprite, tpPose, tpArm, tpInfo, tpMorto, tpMuzzle, setRemoteGun, avtRemoto, avtFinos, avtDespir, avtMod, avtLimpa, cloneShared,
+    playerModel, pmJunta, zombieModel, zAnimInit, zAnimHuman, zAnimDead, zBoxes, zFlinch, zSize, gunModel, nameSprite, tpPose, tpArm, tpInfo, tpMorto, tpMuzzle, setRemoteGun, avtRemoto, avtEnt, avtFinos, avtDespir, avtMod, avtLimpa, cloneShared,
     puff, tracer, impact, muzzleFlash, bloodSplat, showHitmarker, play, SND, tn, nz, vox, audioInit, updateListener, addFx, boomFx, clearFx,
     srvStartMatch, srvAddPlayer, srvSpawn, srvState, srvInvSync, srvDamage, srvStartRound, srvEndRound, setTeam, sendToHost, equip, wMag, broadcast, pickSpawn, enterGame, leaveGame, skEnvio, zHurt, zSpawnOne, zClearDynamic, zAbrePorta, zBuildWalk, zRoomAt, zKill, campEnergia, histTele, saneSt, mapOk: id => Object.hasOwn(MAPS, id),
     fechaLoja: closeBuy, toast, centerMsg, setHTML, esc, kN, bHeld, bindIs, requestLock, releaseInput, locked, uiConfirm, warmMsg, visMap, visApply, buildSky, load, save, profSave, grantXP, skinsUI };

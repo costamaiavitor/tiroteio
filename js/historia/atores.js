@@ -1,5 +1,6 @@
 // Atores da história: gente, capangas, Sonâmbulos, zumbis de cena e o gato. Não são jogadores nem entram na rede.
 // Cada ator tem facção, vida, visão em cone, caminho só na região da cena e um `modo` (o que está fazendo). A API vem do index.html.
+import { vestir } from './vestir.js';
 import { HIST } from '../../historia_config.js';
 
 const PIOR = { jogador: ['gangue', 'zumbi', 'la'], amigo: ['gangue', 'zumbi', 'la'], gangue: ['jogador', 'amigo', 'zumbi'], la: ['jogador', 'amigo', 'zumbi'], zumbi: ['jogador', 'amigo', 'gangue', 'la'], neutro: [] };
@@ -64,7 +65,7 @@ export function criaAtores(api, M) { // M: o motor (dific, danoJog, jogador morr
   function modelo(a) {
     if (a.tipo === 'gato') { a.g = gato(); api.scene.add(a.g); return; }
     if (a.tipo === 'zumbi') { a.zc = api.criaZumbi(a.id, a.o.kind | 0, a.pos, a.yaw); a.g = a.zc.model; api.scene.add(a.g); return; }
-    a.rp = api.criaBoneco(a.id, { cor: a.o.cor || '#8a8f96', av: a.o.av || '', arma: a.arma, nome: a.o.placa ? a.nome : '' }); a.g = a.rp.model; a.g.scale.setScalar(a.esc);
+    a.rp = api.criaBoneco(a.id, { cor: a.o.cor || '#8a8f96', av: a.o.av && !a.o.av.startsWith('bot:') ? a.o.av : vestir(a.nome, a.o.av || a.id, a.tipo === 'capanga'), arma: a.arma, nome: a.o.placa ? a.nome : '' }); a.rp.semBanda = a.tipo !== 'capanga'; a.g = a.rp.model; a.g.scale.setScalar(a.esc);
   }
   function gato() { // Biscoito: laranja rajado, 45 cm, tudo em caixa
     const g = new THREE.Group(), m = c => new THREE.MeshLambertMaterial({ color: c }), la = m(0xd9822b), cl = m(0xf2c48a), es = m(0x9a4f16), pr = m(0x1c1512), P = (w, h, d, x, y, z, mt, par = g) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mt); o.position.set(x, y, z); o.castShadow = true; par.add(o); return o; };

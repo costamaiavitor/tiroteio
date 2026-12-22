@@ -7,6 +7,7 @@ export function ponte(base) {
     const model = base.pmJunta(base.playerModel(cor)); scene.add(model); model.userData.pmM = []; model.traverse(o => { if (o.isMesh) model.userData.pmM.push(o); });
     if (base.CFG.gfx === 'alto') model.traverse(o => { if (o.isMesh) o.castShadow = true; });
     const rp = { id, model, pos: new V3(), last: new V3(), yaw: 0, pitch: 0, crouch: 0, alive: true, dead: false, deadT: 0, w: null, sk: {}, color: cor, avSrc: av || 'bot:' + id, tk: { aim: 0, run: 0, sw: 0 }, ck: 0, anim: Math.random() * 6, pk: 0, shotT: -9, swT: -9, tag: null };
+    rp.some = model.userData.pmM.filter(o => o.visible); rp.nasc = base.now; for (const o of rp.some) o.visible = false; // espera a roupa: não aparece o boneco padrão do jogo no lugar do personagem
     if (nome) { rp.tag = base.nameSprite(nome, '#ffffff'); model.add(rp.tag); }
     if (arma) base.setRemoteGun(rp, arma); return rp;
   };
@@ -27,7 +28,7 @@ export function ponte(base) {
     if (o.pose === 'sentado') { ud.inner.position.y = -.44; ud.legL.rotation.x = ud.legR.rotation.x = 1.45; } else if (o.pose === 'deitado') { M.rotation.x = -Math.PI / 2; M.position.y = o.pos.y + .16; ud.legL.rotation.x = ud.legR.rotation.x = 0; } else { ud.legL.rotation.x = la; ud.legR.rotation.x = -la; }
     if (o.pose === 'feliz') ud.head.rotation.z = Math.sin(now * .8 + rp.anim) * .16; else ud.head.rotation.z = 0;
   };
-  api.avatares = L => { const c = base.camera.position, P = L.filter(r => r.model.visible).sort((a, b) => a.pos.distanceToSquared(c) - b.pos.distanceToSquared(c)), f = base.CFG.gfx === 'baixo' ? [] : P.filter(r => r.pos.distanceTo(c) < 4.5).slice(0, 1); for (const r of L) base.avtRemoto(r, f); };
+  api.avatares = L => { const c = base.camera.position, P = L.filter(r => r.model.visible).sort((a, b) => a.pos.distanceToSquared(c) - b.pos.distanceToSquared(c)), f = base.CFG.gfx === 'baixo' ? [] : P.filter(r => r.pos.distanceTo(c) < 4.5).slice(0, 1); for (const r of L) { base.avtRemoto(r, f); if (r.some && (r.avE || base.AVT.falhou || base.now - r.nasc > 4)) { if (!r.avE) for (const o of r.some) o.visible = true; r.some = null; } if (r.semBanda && r.avE) for (const b of r.model.userData.av.band) b.visible = false; } }; // semBanda: só capanga usa braçadeira
   api.bocaArma = (rp, o) => rp ? base.tpMuzzle(rp, o) : o;
   api.criaZumbi = (id, kind, pos, yaw) => {
     const zid = ++nz, model = base.zombieModel(false, kind, zid); if (base.CFG.gfx === 'alto') model.traverse(o => { if (o.isMesh && !o.userData.noShadow) o.castShadow = true; });

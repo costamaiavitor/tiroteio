@@ -21,3 +21,7 @@ test('login que chega com a história aberta: o progresso da conta não é troca
     T.HS.on = true; T.PROF.uid = null; M.hist.vencidas = 5; M.grava(); const g = L('hist.guest'), c2 = L('hist.dono1'), paga = M.recibos(); T.HS.on = false; M.menu.fecha(); T.PROF.cloud = false; return { antes, depois, v: conta.vencidas, pago: conta.pago, g, c2: c2.vencidas, paga }; }, nuvem);
   assert.match(r.antes, /Antes de começar/); assert.match(r.depois, /O Caso 413/); assert.equal(r.v, 4); assert.deepEqual(r.pago, { p01: 1 }); assert.equal(r.g, null, 'o convidado não herda o progresso da conta'); assert.equal(r.c2, 5); assert.equal(r.paga, false, 'não paga na conta errada'); assert.deepEqual(j.erros, []);
 });
+test('tecla da história cede a vez: usar o J noutra ação não avisa, e a caderneta vai para uma tecla livre', async () => {
+  const r = await noJogo(page, T => { const B = T.BIND, a = T.bindConflito('jump', 'KeyJ'); T.bindPoe('jump', 0, 'KeyJ'); const c = B.cur.caderneta[0], outras = Object.entries(B.cur).filter(([k, L]) => k !== 'caderneta' && L.includes(c)).length; T.bindPadrao(); return { a, mudou: !!c && c !== 'KeyJ', outras, volta: B.cur.caderneta[0] }; });
+  assert.deepEqual(r, { a: [], mudou: true, outras: 0, volta: 'KeyJ' });
+});
