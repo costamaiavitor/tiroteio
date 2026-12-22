@@ -1,7 +1,7 @@
 // Ponte entre os atores da história e os bonecos do jogo: cria, veste, anima e solta os modelos que o index.html já usa nos jogadores e zumbis.
 const lerp = (a, b, k) => a + (b - a) * k, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export function ponte(base) {
-  const api = Object.create(base), { THREE, scene } = base, V3 = THREE.Vector3, _s = new V3(), _h = new V3(); let nz = 90000;
+  const api = Object.create(base), { THREE, scene } = base, V3 = THREE.Vector3, _s = new V3(), _h = new V3();
   api.lanterna = () => !!base.CFG.lant;
   api.criaBoneco = (id, { cor, av, arma, nome }) => {
     const model = base.pmJunta(base.playerModel(cor)); scene.add(model); model.userData.pmM = []; model.traverse(o => { if (o.isMesh) model.userData.pmM.push(o); });
@@ -31,7 +31,7 @@ export function ponte(base) {
   api.avatares = L => { const c = base.camera.position, P = L.filter(r => r.model.visible).sort((a, b) => a.pos.distanceToSquared(c) - b.pos.distanceToSquared(c)), f = base.CFG.gfx === 'baixo' ? [] : P.filter(r => r.pos.distanceTo(c) < 4.5).slice(0, 1); for (const r of L) { base.avtRemoto(r, f); if (r.some && (r.avE || base.AVT.falhou || base.now - r.nasc > 4)) { if (!r.avE) for (const o of r.some) o.visible = true; r.some = null; } if (r.semBanda && r.avE) for (const b of r.model.userData.av.band) b.visible = false; } }; // semBanda: só capanga usa braçadeira
   api.bocaArma = (rp, o) => rp ? base.tpMuzzle(rp, o) : o;
   api.criaZumbi = (id, kind, pos, yaw) => {
-    const zid = ++nz, model = base.zombieModel(false, kind, zid); if (base.CFG.gfx === 'alto') model.traverse(o => { if (o.isMesh && !o.userData.noShadow) o.castShadow = true; });
+    const zid = 90001 + [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % 60, /* a aparência sai do nome: o mesmo zumbi volta igual, e os moldes não acumulam */ model = base.zombieModel(false, kind, zid); if (base.CFG.gfx === 'alto') model.traverse(o => { if (o.isMesh && !o.userData.noShadow) o.castShadow = true; });
     const zc = { id: zid, sid: id, model, buf: [], pos: pos.clone(), last: pos.clone(), yaw, f: 0, dog: false, kind, sz: base.zSize(kind, zid), dead: false, deadT: 0, anim: Math.random() * 6, spd: 0, groanT: 99, lastSeen: base.now, atk: false, atk0: -9, fling: null, eo: new V3(), rx: 0, rz: 0, rt: 0, xt: false };
     base.zAnimInit(zc); model.position.copy(pos); model.rotation.y = yaw; return zc;
   };
