@@ -586,4 +586,6 @@ export default {
   'p7.s.vaia': ['interface', 'vaia no terraço'],
   'p7.l.terraco': ['interface', 'A frente do salão, embaixo do terraço'],
   'p7.on.terraco': ['interface', 'O terraço é o telhado do salão, no nordeste do mercado, em cima do letreiro O LEILÃO.'],
+  'p7.b.telhado': ['interface', 'ATIRADORES'],
+  'p7.b.cacadores': ['interface', 'CAÇADORES'],
 };
