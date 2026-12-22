@@ -47,6 +47,11 @@ test('todas as tabelas de texto cumprem o cânone', async () => {
   for (const f of fs.readdirSync(dir).filter(x => x.endsWith('.js'))) { const parte = +(/p(\d+)/.exec(f)?.[1] ?? 0), tab = (await import(new URL(f, dir))).default; for (const id of Object.keys(tab)) { n++; assert.deepEqual(T.problemas(T.entrada(tab, id), parte), [], f + ' › ' + id); } }
   assert.ok(n >= 0);
 });
+test('ritmo: toda parte liberada no menu tem os minutos de cada etapa', async () => {
+  const pr = (await import('node:fs')).readFileSync(new URL('../js/historia/menu.js', import.meta.url), 'utf8').match(/PRONTAS = (\[[^\]]*\])/)[1];
+  for (const n of JSON.parse(pr)) assert.ok(HIST.duracao.filter(l => l[0] === n).length > 5, `Parte ${n} sem linhas em HIST.duracao`);
+});
+
 test('ritmo: nenhuma atividade passa do limite e a novidade chega a tempo', () => {
   const R = HIST.ritmo; for (let p = 1; p <= HIST.partes; p++) { let ativ = '', soma = 0, seco = 0; for (const [parte, id, min, tipo, novo, caso] of HIST.duracao) { if (parte !== p || caso) continue; soma = tipo === ativ ? soma + min : min; ativ = tipo; seco = novo ? min : seco + min; assert.ok(soma <= R.atividade, `${id}: ${soma} min seguidos de ${tipo}`); assert.ok(seco <= R.novidade, `${id}: ${seco} min sem novidade`); } }
 });

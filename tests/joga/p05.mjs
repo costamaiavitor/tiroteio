@@ -1,5 +1,7 @@
 // Mecânicas da Parte CINCO que a regra geral do jogador simulado não resolve: subir de laje em laje, telhado podre, canos, ônibus, som, emendar na rajada, segurar a antena, ensaio, escolta no escuro, degraus e a corrida de janela em janela.
 // Tudo pelas teclas; o que o jogador "sabe" é o que está na tela ou no cenário (texto, legenda de som, parafusos, cano que jorra, luz no chão).
+// Cenários (HIST_CENARIO): {"escolha":"A"|"B"|"C"}; {"d1":0|1|2} muda onde os moradores ficam; {"montagem":2} põe o tonel; {"obedece":1} sai do posto na leva 3.
+// Não prova: ler os números da escada (o código entra pela regra geral), ser ouvido na farmácia, perder a porta do som.
 const AJUDA = `
   const me = M.api.me, v = M.vars, O = M.objetivo, tx = id => M.tx(id), D = (x, z) => Math.hypot(x - me.pos.x, z - me.pos.z), R = c => M.hist.resolvidos.includes(c), alto = me.onGround ? J.chao = me.pos.y : J.chao ?? me.pos.y;
   const acha = id => J.usaveis().find(o => o.txt === tx(id)), dif = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -8,7 +10,7 @@ const AJUDA = `
   const usa = (id, de) => { const o = acha(id); if (!o) return false; if (!de || D(...de) < .5) { if (de || D(o.p.x, o.p.z) < 1.7) aponta(o, !!o.u.segura); else J.usa(o.p, dt, !!o.u.segura); } else J.anda(de[0], de[1], dt, { raio: .4 }); return true; };
   const rota = (nome, P) => { /* pontos em linha reta, um depois do outro: [x, z, altura mínima para pular] */ const k = J.rt5 ||= {}; if (k.n !== nome) { k.n = nome; k.i = 0; k.t = J.t; } const p = P[k.i]; if (!p) return true; if (reto(p[0], p[1], p[3] || .4) && me.onGround && (p[2] == null || alto > p[2] - .4)) { k.i++; k.t = J.t; } else if (p[2] != null && alto < p[2] - .4 && me.onGround && Math.hypot(me.vel.x, me.vel.z) < 1.6 && J.t - k.t > .5) J.toque('jump', .5); if (J.t - k.t > 9) { k.n = ''; } return false; };
   const ESC = [[5.2, -12.2], [5.2, -19]], naEsc = me.pos.x > 4.4 && me.pos.x < 6.1 && me.pos.z < -12.6, naLaje = () => alto > 3.2 && me.pos.x < 4.5;
-  const sobeLaje = () => { /* a escadaria leste da casa vermelha e o passo para a laje */ if (naLaje()) return true; if (alto < .3 && !naEsc) { J.anda(5.2, -12.2, dt, { raio: .5 }); return false; } if (alto < 3.2) reto(5.2, -18.6, .2); else reto(3, -18.2, .3); return false; };
+  const sobeLaje = () => { /* a escadaria leste da casa vermelha e o passo para a laje */ if (naLaje()) return true; if (alto < .3 && !naEsc && !(Math.abs(me.pos.x - 5.2) < .6 && me.pos.z < -11.4)) { J.anda(5.2, -12.2, dt, { raio: .5 }); return false; } if (alto < 3.2) reto(5.2, -18.6, .2); else reto(3, -18.2, .3); return false; };
   const sobeAzul = () => { if (alto > 5.6) return true; if (!sobeLaje()) return false; const P = [[-1.6, -20.3], [-3.4, -20.3, 4.4], [-5.3, -20.3, 5.2], [-8, -20.2, 5.9]]; rota('azul' + (J.az | 0), P); if (alto < 3 && me.pos.x < -4) J.az = (J.az | 0) + 1; return false; };
 `;
 const com = f => ({ toString: () => `(J, M, dt) => {${AJUDA} return (${f})(); }` });
@@ -24,12 +26,12 @@ export default {
     if (O === 'p5.o.sobe') { if (reto(-18.2, -19, .4)) { const o = acha('p5.u.escada'); if (o) aponta(o); } return true; }
     J.tecla('sprint', false); if (alto > 5.6 || me.pos.x < -4) { reto(-1.6, -20.3, .4); if (me.pos.x > -6.9 && me.pos.x < -6.3) J.toque('jump', 1); } else reto(-1.6, -18.6, .3); return true;
   }) },
-  dia: { max: 2600, travou: 260, escolhe: M => { const t = document.getElementById('hsEsc').textContent; if (t.includes(M.tx('p5.fa.o2'))) return 1; if (t.includes('não dá para voltar')) return M.parte.casos.every(c => M.hist.resolvidos.includes(c)) ? 1 : 0; return 0; },
+  dia: { max: 2600, travou: 260, escolhe: M => { const t = document.getElementById('hsEsc').textContent; if (t.includes(M.tx('p5.fa.o2'))) return 1; if (t.includes('não dá para voltar')) return M.parte.casos.every(c => M.hist.resolvidos.includes(c)) ? 1 : 0; if (t.includes(M.tx('p5.pr.a1'))) return M.hist.d1 | 0; if (t.includes(M.tx('p5.pr.m2')) && M.hist.montagem === 2) return document.querySelectorAll('#hsEsc button').length - 1; return 0; },
     passo: com(() => {
       if (!J.ouve5) { J.ouve5 = 1; const f = M.hud.som; M.hud.som = function (a) { if (a === M.tx('p5.s.assobio')) J.assobio = J.t; return f.apply(this, arguments); }; } // a legenda (e o som) avisam a rajada
       J.solta();
       if (O === 'p5.o.ensaio') { const a = M.atores.L.find(a => /^hs:en|^en/.test(a.id) && a.vivo); J.tecla('sprint', true); if (a) J.anda(a.pos.x, a.pos.z, dt, { raio: 1 }); else J.para(); return true; } J.tecla('sprint', false);
-      if (v.d1 == null) { const o = J.usaveis().find(o => Math.hypot(o.p.x - 3.4, o.p.z - 2.4) < 1); if (o) { J.usa(o.p, dt); return true; } }
+      if (v.d1 == null) { const o = J.usaveis().find(o => Math.hypot(o.p.x - 3.4, o.p.z + 3.6) < 1); if (o) { J.usa(o.p, dt); return true; } }
       if (v.d2 == null && usa('p5.u.montar', [4, -9.2])) return true;
       if (v.d3 == null) { const o = J.usaveis().find(o => Math.hypot(o.p.x - 26.6, o.p.z + 11.4) < 1); if (o) { J.usa(o.p, dt); return true; } }
       const pipa = (x, z) => J.usaveis().find(o => o.txt === tx('p5.u.recado') && Math.hypot(o.p.x - x, o.p.z - z) < 1);
@@ -48,15 +50,16 @@ export default {
     }) },
   leva1: { max: 700, travou: 200 },
   leva2: { max: 900, travou: 240, passo: com(() => { // acha a lanterna que pisca e traz o morador
-    if (O !== 'p5.o.perdido') return false; const L = M.atores.vivos().filter(a => a.faccao === 'gangue' && D(a.pos.x, a.pos.z) < 14 && J.ve(a.pos.x, a.pos.y + 1.15, a.pos.z)); if (L.length) { J.luta(dt, L); return true; } J.solta(); if (M.meta) J.anda(M.meta.p.x, M.meta.p.z, dt, { raio: 1 }); return true; }) },
-  leva3: { max: 900, travou: 240, escolhe: M => document.getElementById('hsEsc').textContent.includes(M.tx('p5.v3.o2')) ? 1 : 1 },
-  sinal: { max: 400, travou: 120, passo: com(() => { if (M.digita || M.painel) return false; if (!J.vaso5) { const o = acha('p5.u.vaso'); if (!o) { J.vaso5 = 1; return true; } if (D(5.2, -13.2) > 1 && alto < .3) J.anda(5.2, -12.4, dt, { raio: .5 }); else if (Math.abs(o.p.z - me.pos.z) > 1.5) reto(5.2, o.p.z + 1.2, .3); else aponta(o); return true; }
+    if (O !== 'p5.o.perdido' && O !== 'p5.o.perdido2') return false; const L = M.atores.vivos().filter(a => a.faccao === 'gangue' && D(a.pos.x, a.pos.z) < 14 && J.ve(a.pos.x, a.pos.y + 1.15, a.pos.z)); if (L.length) { J.luta(dt, L); return true; } J.solta(); if (O === 'p5.o.perdido2') { J.anda(-1.4, -11.4, dt, { raio: 1 }); return true; } const m = M.atores.vivos().find(a => a.luzG && a.faccao === 'neutro'); if (m && m.luzG.visible && J.ve(m.pos.x, m.pos.y + 1.2, m.pos.z)) J.lant = [m.pos.x, m.pos.z]; /* só a luz que pisca e que se vê */ const P = [[-9, -9], [-10, 1], [-10, 11], [-19, 12], [4, 11], [4, 0]]; J.pt = J.pt | 0; const q = J.lant || P[J.pt % P.length]; if (D(...q) < 1.4) { if (J.lant) J.lant = null; J.pt++; } else J.anda(q[0], q[1], dt, { raio: 1 }); return true; }) },
+  leva3: { max: 900, travou: 240, escolhe: M => document.getElementById('hsEsc').textContent.includes(M.tx('p5.v3.o2')) && M.hist.obedece ? 0 : 1 },
+  sinal: { max: 400, travou: 120, passo: com(() => { if (M.digita || M.painel) return false; if (!J.vaso5) { const o = acha('p5.u.vaso'); if (!o) { J.vaso5 = 1; return true; } if (alto < .3 && !(Math.abs(me.pos.x - 5.2) < .6 && me.pos.z < -11.4)) J.anda(5.2, -12.4, dt, { raio: .5 }); else if (Math.abs(o.p.z - me.pos.z) > 1.5) reto(5.2, o.p.z + 1.2, .3); else aponta(o); return true; }
     if (!sobeLaje()) return true; const o = acha('p5.u.dial'); if (!o) { J.para(); return true; } if (reto(2, -20.4, .35)) aponta(o); return true; }) },
   terno: { max: 500, travou: 120, escolhe: M => { const t = document.getElementById('hsEsc').textContent; if (t.includes(M.tx('p5.te.go3'))) return 2; if (t.includes(M.tx('p5.te.o1'))) return 0; return null; } },
-  ultima: { max: 700, travou: 240 },
+  ultima: { max: 700, travou: 240, passo: com(() => { // segura a laje da Mãe Joana e atira só em quem vê, até secar
+    if (M.semArma) { J.solta(); J.para(); return true; } const L = M.atores.vivos().filter(a => a.faccao === 'zumbi' && D(a.pos.x, a.pos.z) < 28 && J.ve(a.pos.x, a.pos.y + 1.15, a.pos.z)); if (L.length && (naLaje() || D(L[0].pos.x, L[0].pos.z) < 6)) { J.luta(dt, L); return true; } J.solta(); if (sobeLaje()) { if (reto(0, -14.4, .5)) J.mira(0, 1, 0, dt); } return true; }) },
   luzes: { max: 500, travou: 100, passo: com(() => { // corre para a luz nova; na laje, levanta a lanterna
     J.tecla('sprint', true); if (O === 'p5.o.luz2') { if (sobeLaje()) { J.tecla('sprint', false); const o = acha('p5.u.lanterna'); if (o) { if (reto(0, -15.6, .4)) aponta(o, true); } else J.para(); } return true; }
-    if (M.meta && M.real - M.meta.t < .3) J.anda(M.meta.p.x, M.meta.p.z, dt, { raio: .8 }); else J.para(); return true; }) },
+    let l = null; M.api.scene.traverse(o => { if (o.geometry?.type === 'CircleGeometry' && o.material.transparent && o.parent?.visible) l = o; }); /* o círculo de luz no chão, o último que acendeu */ if (l) J.anda(l.position.x, l.position.z, dt, { raio: .8 }); else J.para(); return true; }) },
   rocha: { max: 200, passo: com(() => { const o = J.usaveis()[0]; if (!o) { J.para(); return true; } if (D(o.p.x, o.p.z) > 2) reto(o.p.x, o.p.z, 1.8); else aponta(o); return true; }) },
   casa: { max: 400 },
 };

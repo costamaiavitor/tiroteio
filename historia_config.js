@@ -62,10 +62,16 @@ export const HIST = {
   botJogo: [{ react: .6, turn: 5, err: .06, headP: .1, strafe: 0 }, { react: .35, turn: 8, err: .032, headP: .25, strafe: 1 }, { react: .2, turn: 14, err: .016, headP: .45, strafe: 1 }], // cópia do BOT_DIFF (teste confere que é igual)
   // ritmo (testes/historia-ritmo): limites do §9.2 e metas do §9.5 do roteiro, em minutos e horas
   ritmo: { atividade: 15, novidade: 20, historiaMin: 28, totalMin: 37 },
+  p5: { // Parte CINCO, por etapa (m, s, vida)
+  dia: { some: 13, volta: 17 }, onibus: { perto: 12, trava: 2.6, freio: .9, passo: 1.7, calcado: .9, dano: 12 }, porao: { enche: 48, vaza: .1 }, som: 30, fio: { emenda: 4.2, dano: 4 },
+  morador: { vida: 130, dano: 14, erro: .075, juntoDano: 15, juntoErro: .06, pausa: 1.7, levanta: 40 }, curativo: { s: 45, soro: 25 },
+  levas: { um: [11, 3], dois: [5, 4, 4], tres: [5, 3, 6, 4], capanga: 7.5 }, ultima: { vida: 90, vel: 2.7, ritmo: .7, vivos: 11, usp: [12, 12], mp5: [30, 60], seca: 14, cada: 5 }, luzes: { raio: 2.3, pipa: .14, facil: .4, breu: 1.6, pisca: .5, dano: 22, piso: 60 } },
   // minutos esperados de cada etapa no Normal, primeira vez: [parte, id, minutos, atividade, traz novidade?, caso?]
   // São estimativas. Só mudam com tempo medido por gente jogando (§9.7).
   duracao: [
     [1, 'prologo', 6, 'andar', 1], [1, 'dias', 1, 'cena', 1], [1, 'bairro', 2, 'andar', 1], [1, 'bicicleta', 4, 'rastro', 1, 1], [1, 'muro', 4, 'conversa', 1, 1], [1, 'terno', 4, 'furtivo', 1, 1], [1, 'dia48', 4, 'rastro', 1], [1, 'saguao', 3, 'examinar', 1],
     [1, 'percurso', 10, 'tiro', 1], [1, 'aquece', 3, 'treino', 1], [1, 'teste', 8, 'partida', 1], [1, 'resultado', .7, 'cena', 1], [1, 'envelope', .3, 'cena', 0], [1, 'quarto', 4, 'dedução', 1],
+    [5, 'abre', .5, 'cena', 1], [5, 'subida', 3, 'andar', 1], [5, 'chegada', 2, 'cena', 1], [5, 'dia', 6, 'conversa', 1], [5, 'graca', 7, 'furtivo', 1, 1], [5, 'pipas', 8, 'conversa', 1, 1], [5, 'antena', 5, 'examinar', 1, 1],
+    [5, 'leva1', 2, 'tiro', 1], [5, 'leva2', 4, 'procura', 1], [5, 'leva3', 4, 'tiro', 1], [5, 'sinal', 3, 'examinar', 1], [5, 'terno', 5, 'dedução', 1], [5, 'ultima', 2, 'tiro', 1], [5, 'luzes', 3, 'furtivo', 1], [5, 'rocha', 3, 'cena', 1], [5, 'casa', 2, 'cena', 1],
   ],
 };
