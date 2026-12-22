@@ -132,7 +132,7 @@ export function cria(base) {
       if (M.hist.conforto.alternar && (a === 'crouch' || a === 'sprint' || a === 'use')) { M.liga[a] = M.liga[a] > base.now ? 0 : base.now + (a === 'use' ? 12 : 1e9); if (a !== 'use' && M.liga[a]) M.liga[a === 'crouch' ? 'sprint' : 'crouch'] = 0; }
       if (a === 'use') { if (M.uso && !M.uso.segura) { const u = M.uso; M.liga.use = 0; u.fn(); return true; } if (M.uso) return true; if (M.regime === 'rodadas') { base.sendToHost({ t: 'pick' }); return true; } return false; }
       if (a === 'caderneta') { M.menu.caderneta(); return true; } // tecla trocada para um botão do mouse
-      if (a === 'mark' && M.regra.marca) { M.regra.marca(); return true; }
+      if (a === 'melee' && M.semTiro()) return true; if (a === 'mark' && M.regra.marca) { M.regra.marca(); return true; }
       return a === 'pick' || a === 'team' || a === 'chat' || a === 'teamchat' || (a === 'drop' && M.regime !== 'rodadas');
     },
     tecla(e) { // teclado cru, antes do jogo; true = consumida

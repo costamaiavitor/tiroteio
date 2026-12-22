@@ -3,6 +3,16 @@
 22/12/2026. As linhas são as da árvore de trabalho desta manhã. As medições são de 21/12, entre 23:04 e 23:13, com gráficos no Baixo, 320×180 e placa simulada (SwiftShader).
 **[medido]** saiu de uma execução; **[contado]** saiu de uma conta em Node sobre a decoração; **[lido]** é só leitura do código, sem execução que mostre o efeito.
 
+## Atualização de 22/12, 09:38 (vale sobre o texto abaixo)
+
+- **Achado 1 resolvido e rebaixado para baixo.** O jogo puro, sem história, deixa as mesmas 32 texturas por `buildMap('arena')`: 21 `DataTexture` de 8×8 e 11 de 12×12, cerca de 0,02 MB por troca. Pelo formato, são texturas de ossos; o esqueleto que as cria não foi rastreado. Não é defeito da história. As placas aparecem como criadas a cada montagem, mas são soltas depois.
+- **Teste de memória: 2 aprovados.** O teste atual não conta essas 32 texturas do jogo de base. Descontadas elas, texturas (123), programas e objetos na cena ficaram iguais nas 5 voltas. Tick com 12 atores: média de 0,12 a 0,18 ms.
+- **Já aplicados por outra pessoa, conferidos no código:** achados 2, 3, 4, 6 e 7.
+- **Achado 14 sobe para médio:** o tick longo da OITO `dupla` se repetiu (48,6 ms e agora 54,6 ms, uns 3 quadros a 60 FPS). A causa segue desconhecida; falta perfilar essa etapa. Outro pico: ONZE `pregador` 17,4 ms, visto uma vez.
+- **Chamadas de desenho, agora medidas** (Baixo, um quadro no começo da etapa, cena toda e não só a decoração): maiores em ONZE `predio` 259, `jardim` 220, UM `teste` 210 e DEZ `passeio` 202. Adereços que mais pesam: ONZE `fonte` 67, `altar` 42, UM `envelope` 37.
+- **Programa novo durante a etapa:** 2 na OITO `volta` e 2 na ONZE `galeria`; nenhum nas outras. Origem não investigada.
+- Etapas reais: tick médio de até 0,293 ms (ONZE `tuneis`). `percurso`, `kombi` e `julgamento` continuam sem medida de tick. FPS real e comparação com a main continuam sem medição.
+
 ## Resultado
 
 - **Tick do motor: dentro do limite.** Com 12 atores lutando, a média ficou entre 0,09 e 0,22 ms em quatro medidas de 10 s (limite 1,5). Nas etapas reais, entre 0,013 e 0,181 ms.
