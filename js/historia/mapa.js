@@ -16,7 +16,7 @@ export function juntaBrilho(api, g) {
 // enfeites: peças simples de caixa e cilindro, juntadas por material (poucas chamadas de desenho)
 export function enfeites(api) {
   const { THREE } = api, g = new THREE.Group(), mats = new Map();
-  const mat = (cor, brilho) => { const k = cor + '|' + (brilho || 0); let m = mats.get(k); if (!m) { m = new THREE.MeshLambertMaterial({ color: cor }); if (brilho) { m.emissive = new THREE.Color(cor); m.emissiveIntensity = brilho; } mats.set(k, m); } return m; };
+  const mat = (cor, brilho) => { const k = cor + '|' + (brilho || 0); let m = mats.get(k); if (!m) { m = new THREE.MeshLambertMaterial({ color: cor }); if (brilho) { m.emissive = new THREE.Color(cor); m.emissiveIntensity = brilho; m.color.multiplyScalar(1 - .7 * Math.min(1, brilho)); /* sol e brilho somados estouravam o bloom do Alto e cobriam placas e gente */ } mats.set(k, m); } return m; };
   const col = (x, z, w, d, y0, y1, livre) => api.COL.push({ minX: x - w / 2, maxX: x + w / 2, minY: y0, maxY: y1, minZ: z - d / 2, maxZ: z + d / 2, ...(livre ? { livre: 1 } : {}) });
   const D = { g, mat, colisor: col,
     // caixa com a base em y; op: { gira, brilho, solido, sombra }
