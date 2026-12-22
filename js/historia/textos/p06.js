@@ -339,6 +339,7 @@ export default {
   'p6.so.m3': ['fala', 'Rocha', '…Ela nunca errou um tiro que importasse. Entra. A gente chora em casa.'],
   'p6.so.cao': ['fala', 'Lia', 'O Fubá vem com a gente. Não é pergunta.'],
   'p6.ba.1': ['fala', 'Mãe Joana', 'Entra, tem caldo. Neve eu só vi em filme, e já não gostei.'],
+  'p6.ba.1b': ['fala', 'Mãe Joana', 'O meu barraco é lá em cima. Este de baixo fica sempre aberto, para quem desce da estrada com frio e sem ter onde bater.'],
   'p6.ba.2': ['fala', 'Mãe Joana', 'Menino que apanhou muito aprende a bater. Isso explica, {meu filho/minha filha}. Não desculpa. Guarda as duas coisas.'],
   'p6.ba.l1': ['fala', 'Lia', 'Ele tinha oito anos. Eu tenho nove.'],
   'p6.ba.l2': ['fala', 'Dan', 'Ninguém vai fazer isso com você.'],
