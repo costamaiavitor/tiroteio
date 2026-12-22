@@ -30,7 +30,10 @@ Memória entre sessões (máximo 150 linhas). O histórico vai para `docs/histor
 - **Economia pedida pelo Caio**: "peça que seja uma economia bem efetiva para durar as 5 horas de seção"; "Agentes apenas se uma skill utilizar mas se for por conta própria não use mesmo". Uma parte por vez, nesta sessão, saída filtrada. Os onze agentes autores foram parados; o trabalho deles está na árvore, sem commit.
 - **Motor** (`atores.js`, prova `historia-atores` 4/4, reprova o motor antigo): amigo com posto não cai da laje; amigo bate 30% com o jogador armado parado há 10 s; zumbi larga alvo inalcançável.
 - **Bateria** `suites/bateria.sh <saída> <partes>`: robô, morrer, sair e jogador sem robô, só resumo.
-- **OITO**: 20 correções da banca escritas, falta provar. **DOIS**: ilhas e 13 personagens em `doze`, conferir. **SEIS**: `p6.ba.pip` e barraco de baixo, conferir. **TRÊS, QUATRO, SETE, NOVE a DOZE**: falta conferir as regras 1 a 14 de `suites/contrato.txt`.
+- **Passam sem robô nos caminhos A, B e C, no navegador:** DOIS (`c7132d9`), TRÊS (`9508fbd`), CINCO (`deb778c`, em pedaços), SEIS (`e8489c9`), OITO (`1181029`). Falta em todas: regras 1 a 14 de `suites/contrato.txt`, relatório `docs/historia/N.md`, banca e, em DOIS, TRÊS e SEIS, números em `HIST.pNN` e duração.
+- **QUATRO e SETE**: correções na fila do navegador, ainda sem commit. **NOVE a DOZE**: primeira bateria na fila; fora do navegador, 24 de 42 etapas passam (as outras podem ser só tela com botão, que esse atalho não lê).
+- Erros reais do jogo achados pelo jogador sem robô: DOIS, telhado da Padaria entalava e a Lia ficava atrás do moinho na estátua; SETE, o objetivo das placas ficava preso na tela depois das cinco (escrevia por cima do da Madame Vidro).
+- O jogador simulado mira na cabeça desenhada (`api.zBoxes`), não em cima do pé: Congelado que parou andando fica inclinado.
 - **CINCO** corrigida (detalhe em `docs/historia/5.md`). Falta: banca de novo só nas áreas mexidas; o jogador simulado ainda recebe pronto o código da escada. Entra em `PRONTAS` só depois de DOIS, TRÊS e QUATRO, porque a partida libera em ordem.
 - Motor (`63e228d`): aliado que não é essencial agora cai (SETE a DOZE: ver nas partidas sem robô se pesa); mais de 12 vivos vira ERRO; peça que brilha não estoura o bloom (`9934741`).
 
