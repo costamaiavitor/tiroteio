@@ -1,22 +1,10 @@
 // Parte SETE, "O Leilão": a fila do serviço, o garçom no salão, a placa L.A., a corrida armada no mercado, os bastidores, o palco só com a faca e a Madame Vidro.
+import { HIST } from '../../../historia_config.js';
 const PI = Math.PI, L_ = -PI / 2, O_ = PI / 2, N_ = 0, S_ = PI, hip = Math.hypot; // olhar: leste, oeste, norte, sul
 const via = h => h.decidiu('escolha') || 'B', fone = (h, a, r) => via(h) === 'A' ? a : r; // no fone: a Célia no caminho A, a Rocha nos outros
 const CASOS = ['p7.lotes', 'p7.prato', 'p7.lance'], feito = (h, c) => h.resolvidos.includes(c) || !!h.vars['c.' + c], quantos = h => CASOS.filter(c => feito(h, c)).length;
-// números de balanceamento da parte, todos aqui (vão para HIST.p07)
-const P7 = {
-  suspeita: { ritmo: [.24, .34, .46], semPressa: .6, deducao: .75, alcance: 11, perto: 4, pertoK: 1.25, carencia: .7, cai: .13, teto: .96, disfarce: 11, placa: .3, prato: .35, frasco: .3, taca: .3 },
-  escuta: { raio: 4.4, fala: 1.3, cone: .93 },
-  mao: { prazo: 7, gesto: 1.3 },
-  barraca: { vida: 100, meia: 50, tiroMin: 7, tiroK: .22, tiroTeto: 34, capanga: 12, luneta: 60 },
-  corrida: { n: [6, 6, 4], juntos: [2, 3, 2], juntosDificil: 3, juntosBeco: 1, ritmo: [1.4, 1.2, 1], bala: 240, granadas: 2, areia: { visao: .55, dist: 5, erro: .09 }, campeao: { dano: 13, dist: 7, rajada: 1, pausa: 1.1, vida: 110 }, faro: 3.5, neblina: [1.5, 15] },
-  luneta: { vida: 80, mira: 2.7, trava: .38, dano: 46 },
-  plateia: { prazo: 45, colete: 50, granadas: 1 },
-  lance: { prazo: 30, pergunta: 10, chama: .55, erro: 9, seco: 5, aviso: 8, pinga: 2.2, ouve: 5 },
-  colete: 60, coleteSaida: 40, guarda: 95,
-  palco: { vida: 100, campeao: 220, apara: .7, dano: 24, arma: .62, aberto: 1, vel: 3, velEscuro: 2.4, alcance: 1.95, capanga: { dano: 6, erro: .12, pausa: 1.8, reacao: 1.6, vida: 400 } },
-  vidro: { vida: 480, fases: [.67, .34], dano: 28, alcance: 3.7, carga: .95, procura: 7, acha: 4.4, some: 1.2, exposta: 3.6, lance: 8, pergunta: 9, agarraVel: .45, agarra: 6, agarraAcha: 3, anda: .95, neblina: 13.5, bala: { deagle: 70, mp5: 240 } },
-  saida: { bala: { mp5: 180, deagle: 42 }, motor: 7, raioMotor: 20, onda: { n: 5, juntos: 2, ritmo: 2.4 }, agente: { dano: 8, erro: .07, reacao: 1.3, pausa: 1.5 }, escolta: 4.5 },
-};
+// números de balanceamento da parte: HIST.p7, no historia_config.js
+const P7 = HIST.p7;
 const faixa = (v, k, a, b) => { if (v[k] !== undefined) v[k] = Math.max(a, Math.min(b, Math.trunc(+v[k]) || 0)); }; // progresso salvo que serve de índice entra sempre dentro da lista
 const fecha = function* (h, c, t) { h.vars['c.' + c] = 1; yield h.resolvido(c, t); h.guarda(); };
 // ---------- o salão, a cozinha, a sala dos lotes e os bastidores (mapa novo) ----------
