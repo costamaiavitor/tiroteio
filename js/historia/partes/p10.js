@@ -1,20 +1,11 @@
 // Parte DEZ, "O menino que não pisca": o passeio de bandeira branca, a noite de 1990 num plano só (o jogador é o menino),
 // a volta armada pela mesma rua, a casa da infância, o aperto de mão e o cerco pelos esconderijos que o menino usou.
+import { HIST } from '../../../historia_config.js';
 import { enfeites } from '../mapa.js';
 import { codificar } from '../../avatar/avatar.js';
 const PI = Math.PI, L_ = -PI / 2, O_ = PI / 2, N_ = 0, S_ = PI, hip = Math.hypot, lim = (v, a, b) => Math.max(a, Math.min(b, v));
 // números desta parte
-const K10 = {
-  menino: { altura: .6, olho: [.9, .42], desce: 1.1 }, // fração da altura do Dan; olhos do menino em pé e agachado (m)
-  medico: { longe: 8.5, ang: .62, enche: 1, passo: 1.55, escala: 1.35, calma: 3.5, arrasta: 7 },
-  aperto: { segura: 2.4, folga: .4, espera: 15 },
-  pratos: { rodadas: [3, 4, 3], ajuda: .25, reage: [1.5, 1.18, .9], hesita: .5, erra: .12 }, // s até o tiro dele, por dificuldade
-  foto: { perto: 1.1, ang: .13, firme: .8, longe: 7 }, lupa: { raio: .05, passo: .3, zoom: 3, dica: 25 }, // raio de acerto e passo em frações da foto
-  cerco: { luz: 2.7, aviso: 1.1, dano: 13, sombra: 4.2, susto: .95, reforco: 3, bote: 1.6 },
-  agente: { vida: 80, dano: 9 }, blindado: { vida: 340, dano: 13, rajada: 1, pausa: 2.2, dist: 8, escala: 1.12 }, onda: { n: 8, juntos: 3, ritmo: 1.4 }, tanques: { vida: 90, ritmo: 3.2, juntos: 3, total: 16, cura: 60 },
-  cobre: { dano: 34, erro: .02, rajada: 1, pausa: 1.7 }, aliado: { erro: .06, dano: 11 }, abenhata: { dano: 40, erro: .02, rajada: 1, pausa: 1.5 }, rocha: { dano: 17, erro: .03, rajada: 4 }, // quem luta do lado do Dan: na volta e no cerco
-  armas: { mp5: 210, usp: 84, python: 48, colete: 50, vantagem: 90 }, pedra: { batida: .8, conta: 5, folga: .42 },
-};
+const K10 = HIST.p10; // números de balanceamento da parte: historia_config.js
 const CASOS = ['p10.foto', 'p10.pratos', 'p10.cartas'], NOME = { 'p10.foto': 'p10.c.foto', 'p10.pratos': 'p10.c.pratos', 'p10.cartas': 'p10.c.cartas' };
 const indice = (v, k, max) => v[k] = lim(v[k] | 0, 0, max); // o que veio do save vira índice de lista: nunca fora dela
 const foca = h => { const v = h.vars; h.objetivo(v.ctOn && [0, 1, 2, 3].every(i => v['ct' + i]) && !feito(h, 'p10.cartas') ? 'p10.o.entrega' : v.obj || 'p10.o.livre', 'p10.l.casa'); }; // ao fim de um caso o objetivo é o que ainda falta

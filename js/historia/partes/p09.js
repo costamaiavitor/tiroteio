@@ -1,19 +1,10 @@
 // Parte NOVE, "Cidade-Simulação": os bastidores da LA, a cidade que se remonta, o Marreta e a parede errada, a Vespa que copia a rodada anterior,
 // a Duna em que o Faísca acorda, o arquivo "RECRUTA 413 — SELEÇÃO" e o helicóptero da Rocha.
 // As rodadas são feitas aqui, com atores, e não no regime `rodadas`: lá o veterano morre (não cai) e os bots não desviam de parede que nasce no meio.
+import { HIST } from '../../../historia_config.js';
 import { enfeites } from '../mapa.js';
 // Números da parte (vão para HIST.p09 no fechamento). Tempos em segundos, distâncias em metros, velocidades em m/s.
-const K9 = {
-  reacao: [1.45, 1, .75], forca: [.6, 1, 1.4], // Fácil, Normal, Difícil: tempo de reação e dano dos inimigos
-  grana: { comeca: 800, deducao: 1450, ganhou: 1400, perdeu: 900, teto: 4000 }, preco: { colete: 650, mp5: 1200, fumaca: 300 },
-  rodada: { doses: 2, perde: 3, marreta: 110, vespa: 100 }, radio: { comeca: 4, espera: 22, hesita: 4.5, prazo: 10 },
-  marreta: { anda: 2.7, corre: 9, mira: 1.2, dano: 15, erro: .05, pausa: 2.3, alcance: 9, batida: 38, tontoParede: 1.3, tontoBatida: 1.1, dose: 8, avisa: 1, avisaTarde: 9 },
-  vespa: { vida: 150, vidaDuna: 190, dano: 7, erro: .05, reflexo: [2, .95, .25], alcance: 19, costas: 2, esquiva: .35, esquivaDura: 6, hesita: 1.6, dose: 7 },
-  feliz: { vida: 70, dano: 9, erro: .06, reage: 1.3, pausa: 1.3, pausaMais: .7, anda: 2.9 },
-  torreta: { dano: 7, alcance: 44, pausa: .62, troca: 3.6 }, fantasma: { dano: 30, espera: 9, passo: 4.4, replay: 9, falhasEco: 2 },
-  turno: { gasta: .8, volta: .3, perto: 9, cheira: 3, ordem: 8, armadilha: 6 },
-  duna: { granada: 24, raio: 2.8, ritmo: 3.4, pavio: 1.5, parede: 4.5, paredeDura: 9, paredeVespa: 70, colete: 60, pergunta: 14, errar: 12, aliado: 600, ondas: [[6, 3], [3, 1], [4, 2]] },
-};
+const K9 = HIST.p9; // números de balanceamento da parte: historia_config.js
 const PI = Math.PI, L_ = -PI / 2, O_ = PI / 2, N_ = 0, S_ = PI, hip = Math.hypot; // olhar: leste, oeste, norte, sul
 const indice = (v, k, max) => v[k] = Math.max(0, Math.min(max, v[k] | 0)); // h.vars que vira índice: checkpoint velho ou estragado não sai da lista
 const calma = h => h.hist.conforto.semPressa ? h.M.HIST.semPressa : 1; // "sem pressa": estica o reflexo sem mexer na dificuldade
