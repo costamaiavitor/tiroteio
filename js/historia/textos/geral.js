@@ -13,7 +13,7 @@ export default {
   'ui.ant.6': ['interface', 'No arquivo do Posto de Neve estava a ficha de um menino que não pisca.'],
   'ui.ant.7': ['interface', 'O leilão do Deserto terminou no palco, só com a faca, e a Madame Vidro caiu.'],
   'ui.ant.8': ['interface', '{nome} voltou para casa, e o bairro estava tomado. A Kombi acendeu as ruas de novo.'],
-  'ui.ant.9': ['interface', 'Na Cidade-Simulação, um monitor mostrou que a LA escolheu {nome} antes de ele bater na porta.'],
+  'ui.ant.9': ['interface', 'Na Cidade-Simulação, um monitor mostrou que a LA escolheu {nome} antes de {ele/ela} bater na porta.'],
   'ui.ant.10': ['interface', 'No Vilarejo, {nome} soube como o Abenhata parou de piscar.'],
   'ui.ant.11': ['interface', 'Embaixo da vila, no cano-mestre, estava o que faltava para a cura.'],
   'ui.ant.A': ['interface', 'No cais, {nome} enfrentou a gangue para salvar a Célia.'], 'ui.ant.B': ['interface', '{nome} se escondeu e ouviu tudo. A gangue levou a Célia no helicóptero.'], 'ui.ant.C': ['interface', '{nome} ficou para levar os moradores até a Igreja.'],

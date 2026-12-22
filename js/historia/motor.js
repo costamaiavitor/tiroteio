@@ -28,8 +28,9 @@ export function cria(base) {
     grava() { M.hist.visto = Date.now(); base.save('hist.' + (M.dono ??= conta()), M.hist); if (base.PROF.data && M.minha) base.PROF.data.hist = M.hist; },
     recibos() { const p = histLimpa(base.load('hist.' + M.dono, null)).pago; Object.assign(M.hist.pago, p); return M.minha; }, // antes de pagar: outra aba pode ter pago; e só paga na conta certa
     tecla_: a => base.kN(a),
-    txt(id) { const e = entrada(M.tab, id); if (!e) throw new Error('texto não existe: ' + id); return { ...e, quem: e.quem === 'Dan' ? M.hist.nome : monta(e.quem, M.hist, base.kN), txt: monta(e.txt, M.hist, base.kN) }; },
-    tx(id) { return id && M.tab[id] ? M.txt(id).txt : id ? monta(id, M.hist, base.kN) : ''; }, cor: q => corDe(q === M.hist.nome ? 'Dan' : q),
+    async arquivo() { /* textos das partes já jogadas: a caderneta guarda pistas e falas de todas */ if (M.arqN === M.hist.parte) return false; const N = Math.min(HIST.partes, Math.max(M.hist.parte, M.hist.recorde | 0)), L = await Promise.all(Array.from({ length: N }, (_, i) => import(`./textos/${nn(i + 1)}.js`).then(m => m.default, () => ({})))); M.arq = Object.assign({}, ...L); M.arqN = M.hist.parte; return true; },
+    txt(id) { const e = entrada(M.tab, id) || entrada(M.arq || {}, id); if (!e) throw new Error('texto não existe: ' + id); return { ...e, quem: e.quem === 'Dan' ? M.hist.nome : monta(e.quem, M.hist, base.kN), txt: monta(e.txt, M.hist, base.kN) }; },
+    tx(id) { return id && (M.tab[id] || M.arq?.[id]) ? M.txt(id).txt : id ? monta(id, M.hist, base.kN) : ''; }, cor: q => corDe(q === M.hist.nome ? 'Dan' : q),
     ouviu(id) { if (!M.hist.falas.includes(id)) M.hist.falas.push(id); },
     // ---------- entrar ----------
     async carregaParte(n) { if (typeof n === 'string') { const [d, t, g] = await Promise.all([import('./desafios.js'), import('./textos/desafios.js'), import('./textos/geral.js')]); return { p: d.parteDesafio(n.slice(3)), t: { ...g.default, ...t.default } }; } const [p, t, g] = await Promise.all([import(`./partes/${nn(n)}.js`), import(`./textos/${nn(n)}.js`), import('./textos/geral.js')]); return { p: p.default, t: { ...g.default, ...t.default } }; },
@@ -123,7 +124,7 @@ export function cria(base) {
     temUso: () => !!M.uso, mouseSolto: () => M.menu.aberto || !!M.painel,
     acao(a, code) { // ações do jogo; true = a história ficou com ela
       if (M.morto) { if (a === 'fire' || a === 'use' || a === 'jump') teclaMorte('Enter'); return true; } if (M.esc && (a === 'fire' || a === 'next' || a === 'prev')) { M.esc.mouse(a); return true; } if (M.dlg || M.esc || M.nota || M.digita) { if (a === 'fire' || a === 'use' || a === 'jump') { if (M.dlg) M.dlg.avanca(); else if (M.nota) M.nota.fecha(); } return true; } if (HS.parado || M.cam) return true;
-      if (M.hist.conforto.alternar && (a === 'crouch' || a === 'sprint' || a === 'use')) { M.liga[a] = M.liga[a] ? 0 : base.now + (a === 'use' ? 12 : 1e9); if (a !== 'use' && M.liga[a]) M.liga[a === 'crouch' ? 'sprint' : 'crouch'] = 0; }
+      if (M.hist.conforto.alternar && (a === 'crouch' || a === 'sprint' || a === 'use')) { M.liga[a] = M.liga[a] > base.now ? 0 : base.now + (a === 'use' ? 12 : 1e9); if (a !== 'use' && M.liga[a]) M.liga[a === 'crouch' ? 'sprint' : 'crouch'] = 0; }
       if (a === 'use') { if (M.uso && !M.uso.segura) { const u = M.uso; u.fn(); return true; } if (M.uso) return true; if (M.regime === 'rodadas') { base.sendToHost({ t: 'pick' }); return true; } return false; }
       if (a === 'caderneta') { M.menu.caderneta(); return true; } // tecla trocada para um botão do mouse
       if (a === 'mark' && M.regra.marca) { M.regra.marca(); return true; }

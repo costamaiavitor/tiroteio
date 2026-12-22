@@ -35,6 +35,7 @@ export function criaAtores(api, M) { // M: o motor (dific, danoJog, jogador morr
     // o: { nome, faccao, pos: [x, z] ou [x, y, z], olha: [x, z], arma, av (código do avatar), cor, vida, essencial, modo, id, voo (ignora paredes) }
     novo(tipo, o = {}) {
       const id = 'hs:' + (o.id || ++N); A.tira(porId.get(id)); const p = o.pos, pos = new V3(p[0], p.length > 2 ? p[1] : 0, p[p.length - 1]);
+      if (!o.voo && tipo !== 'gato' && naParede(pos)) { const f = pos.y < .5 && livrePerto(pos.x, pos.z); M.registro.push(`ERRO ${M.etapa?.id}: ${o.nome || tipo} nasceu dentro de uma parede em [${p.join(', ')}]` + (f ? `; livre: [${f.map(v => v.toFixed(1)).join(', ')}]` : '')); if (f) { pos.x = f[0]; pos.z = f[1]; } } // dentro da parede a física joga o boneco para cima dela, e ninguém mais fala com ele
       const K = tipo === 'zumbi' ? HIST.zumbi : HIST.capanga, vida = (o.vida ?? (tipo === 'zumbi' || tipo === 'capanga' ? K.vida : 100)) * (o.faccao === 'amigo' ? 1 : dif().vida);
       const a = { id, tipo, nome: o.nome || '', faccao: o.faccao || (tipo === 'zumbi' ? 'zumbi' : tipo === 'capanga' ? 'gangue' : 'neutro'), pos, vel: new V3(), h: tipo === 'gato' ? .4 : 1.75, onGround: true, yaw: 0, vida, vidaMax: vida, vivo: true, cai: 0,
         essencial: !!o.essencial, modo: o.modo || 'parado', arma: o.arma || null, alvo: null, rota: null, rotaT: 0, preso: 0, ult: pos.clone(), spd: 0, anim: Math.random() * 6, ve: 0, vendo: false, sabe: null, esc: o.escala || 1, voo: !!o.voo, pose: o.pose || '', o, rp: null, g: null };
@@ -83,6 +84,7 @@ export function criaAtores(api, M) { // M: o motor (dific, danoJog, jogador morr
     if (dist2(a.pos, a.ult) > .35) { a.ult.copy(a.pos); a.preso = 0; } else if ((a.preso += dt) > HIST.npc.preso && !noOlho(a.pos)) { const r = a.rota?.[Math.min(1, a.rota.length - 1)] || [p.x, p.z]; const f = livrePerto(r[0], r[1]); if (f && !noOlho(_a.set(f[0], a.pos.y, f[1]))) { a.pos.x = f[0]; a.pos.z = f[1]; a.preso = 0; a.rota = null; a.realoc = (a.realoc | 0) + 1; } }
     return false;
   }
+  const naParede = p => api.COL.some(c => c.maxY - p.y > 1.6 && c.minY - p.y < 1.2 && c.minX < p.x + .12 && c.maxX > p.x - .12 && c.minZ < p.z + .12 && c.maxZ > p.z - .12);
   function livrePerto(x, z) { for (let r = 0; r < 4; r += .5) for (let k = 0; k < 8; k++) { const X = x + Math.cos(k * .785) * r, Z = z + Math.sin(k * .785) * r; if (api.footFree(X, Z, .4)) return [X, Z]; } return null; }
   function noOlho(p) { const c = api.camera; _b.set(p.x, p.y + 1, p.z); const d = _b.clone().sub(c.position), l = d.length(); if (l < 2) return true; c.getWorldDirection(_a); return d.multiplyScalar(1 / l).dot(_a) > .55 && api.losClear(c.position, _b); }
   const vira = (a, y, dt, v = 7) => { a.yaw += dAng(a.yaw, y) * Math.min(1, dt * v); };

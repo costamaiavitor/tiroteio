@@ -15,10 +15,10 @@ const geral = (J, M, dt) => { // também usada por quem escreve `passo` próprio
   const ini = M.atores.vivos().filter(a => (a.faccao === 'gangue' || a.faccao === 'zumbi') && !a.essencial), vistos = ini.filter(a => a.pos.distanceTo(me.pos) < 45 && J.ve(a.pos.x, a.pos.y + 1.15, a.pos.z));
   if (armado && vistos.length && !M.regra.furtivo) { J.tecla('use', false); return J.luta(dt, vistos); } J.solta();
   const AL = [...M.alvos.values()].filter(a => a.vivo).map(a => a.g.position); if (armado && AL.length) { const p = AL.sort((a, b) => J.ve(b.x, b.y, b.z) - J.ve(a.x, a.y, a.z) || a.distanceTo(me.pos) - b.distanceTo(me.pos))[0]; return J.ve(p.x, p.y, p.z) ? J.atira(p.x, p.y, p.z, dt) : J.anda(p.x, p.z, dt, { raio: 1 }); }
-  J.usos ||= new Map(); const U = J.usaveis().map(o => ({ ...o, n: J.usos.get(o.txt) | 0, d: Math.hypot(o.p.x - me.pos.x, o.p.z - me.pos.z) })).sort((a, b) => a.n - b.n || a.d - b.d), meta = M.meta && M.real - M.meta.t < .3 ? M.meta.p : null;
-  if (J.foco && (J.t - J.foco.t > 25 || !U.some(o => o.u === J.foco.u))) { J.usos.set(J.foco.txt, (J.usos.get(J.foco.txt) | 0) + 1); J.foco = null; J.tecla('use', false); }
+  J.usos ||= new Map(); const U = J.usaveis().map(o => { const k = o.txt + '|' + Math.round(o.p.x) + '|' + Math.round(o.p.z); return { ...o, k, n: J.usos.get(k) | 0, d: Math.hypot(o.p.x - me.pos.x, o.p.z - me.pos.z) }; }).sort((a, b) => a.n - b.n || a.d - b.d), meta = M.meta && M.real - M.meta.t < .3 ? M.meta.p : null;
+  if (J.foco && (J.t - J.foco.t > 25 || !U.some(o => o.u === J.foco.u))) { J.usos.set(J.foco.k, (J.usos.get(J.foco.k) | 0) + 1); J.foco = null; J.tecla('use', false); }
   if (meta && !(U.length && Math.floor(J.t / 30) % 2)) { J.tecla('use', false); return J.anda(meta.x, meta.z, dt, { raio: .5 }); } // alterna entre ir ao lugar e usar o que há por perto
-  if (U.length) { J.foco ||= { u: U[0].u, txt: U[0].txt, t: J.t }; const o = U.find(o => o.u === J.foco.u); if (o) return J.usa(o.p, dt, !!o.u.segura); }
+  if (U.length) { J.foco ||= { u: U[0].u, k: U[0].k, t: J.t }; const o = U.find(o => o.u === J.foco.u); if (o) return J.usa(o.p, dt, !!o.u.segura); }
   if (armado && ini.length) return J.luta(dt, ini); J.para();
 };
 for (const n of quais) test(`Parte ${n}: joga sem robô, etapa por etapa`, async () => {
