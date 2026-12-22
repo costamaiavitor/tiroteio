@@ -32,6 +32,7 @@ export const HIST = {
   // furtividade: cone de visão (m, graus de cada lado), s até ser visto no meio da distância, s para esquecer
   visao: { longe: 15, ang: 48, perto: 2, enche: 1.1, esquece: 2.6, agachado: .55, escuro: .5, folga: 3 },
   // atores da história (antes da dificuldade)
+  maxAtores: 12, // personagens vivos ao mesmo tempo, amigos e inimigos (gato não conta): meta de desempenho
   capanga: { vida: 100, dano: 11, cadencia: .5, rajada: 3, pausa: 1.3, alcance: 34, vel: 3.4, reacao: .7, erro: .055, cabeca: 1.6, pernas: .7, queda: 70, some: 14, alvo: 26 }, // cabeca e pernas: vezes o dano; queda: m em que o dano chegaria a zero; some: s até o corpo sumir; alvo: m até onde briga com outro ator
   torreta: { dano: 9, pausa: .55, alcance: 16 },
   jogador: { faca: [55, 95], explosao: { raio: 6, dano: 130, queda: .75 }, fogo: { dano: 10, cada: .25 }, gelo: { alcance: 9, cos: .8 } }, // contra os atores da história: faca [leve, forte]
