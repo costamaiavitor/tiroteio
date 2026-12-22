@@ -31,8 +31,9 @@ Memória entre sessões (máximo 150 linhas). O histórico vai para `docs/histor
 - **Motor** (`atores.js`, prova `historia-atores` 4/4, reprova o motor antigo): amigo com posto não cai da laje; amigo bate 30% com o jogador armado parado há 10 s; zumbi larga alvo inalcançável.
 - **Bateria** `suites/bateria.sh <saída> <partes>`: robô, morrer, sair e jogador sem robô, só resumo.
 - **Passam sem robô nos caminhos A, B e C, no navegador:** DOIS (`c7132d9`), TRÊS (`9508fbd`), QUATRO (`cd9cbe9`), CINCO (`deb778c`, em pedaços), SEIS (`e8489c9`), OITO (`1181029`). Números em `HIST.p2` a `p6` e `p8`. Falta em todas: relatório `docs/historia/N.md` (só a CINCO tem) e banca.
-- **SETE**: na fila do navegador, sem commit (duelo dos telhados falhou 1 vez no caminho A, causa não achada; o simulado agora troca de lugar). **NOVE**: bateria inteira passa, faltam A, B e C. **DEZ a DOZE**: primeira bateria na fila.
-- **Duração (estimativa, não medida):** UM a SEIS e OITO somam 8,2 h em `HIST.duracao`; o roteiro §9.5 pede 25,5 h para as mesmas. O roteiro proíbe encher linguiça: fica como está e vai dito ao Caio no relatório.
+- **SETE** (`6a71376`), **NOVE** (`c40e296`) e **DEZ** (`092afe8`) provadas nos três caminhos. NOVE: a segunda onda da duna travou 1 vez no C, causa não achada; depois passou no navegador e 18 de 18 fora dele. **ONZE**: robô, morrer e sair passam; refúgio, altar e fonte paravam por erro do jogador simulado (lia o nome da família na lista escondida e digitava sempre o mesmo), corrigido em `tests/joga/p11.mjs`; a galeria parou 1 vez no B, em prova de novo. **DOZE**: as quatro provas do caminho padrão passam; faltam A, B e C.
+- **Banca em DOIS, TRÊS e QUATRO (22/12)**: aprovadas com ressalvas; altos de progresso corrigidos (lista em `2.md`, `3.md`, `4.md`; prova em `tests/historia-casos.test.mjs`). Ficou para depois: `calma`/`abre` copiadas em dez partes, código morto da TRÊS, tiro do `brigao` igual ao de `atores.js`, recibo de XP só no navegador, jogador simulado no Fácil/Difícil e que não receba respostas prontas.
+- **Duração (estimativa, não medida):** as doze somam 11,4 h de história e 3,6 h de casos em `HIST.duracao`; o roteiro §9.5 pede 31 h e 10,75 h. O roteiro proíbe encher linguiça: fica como está e vai dito ao Caio no relatório.
 - Erros reais do jogo achados pelo jogador sem robô: DOIS, telhado da Padaria entalava e a Lia ficava atrás do moinho na estátua; SETE, o objetivo das placas ficava preso na tela depois das cinco (escrevia por cima do da Madame Vidro).
 - O jogador simulado mira na cabeça desenhada (`api.zBoxes`), não em cima do pé: Congelado que parou andando fica inclinado.
 - **CINCO** corrigida (detalhe em `docs/historia/5.md`). Falta: banca de novo só nas áreas mexidas; o jogador simulado ainda recebe pronto o código da escada. Entra em `PRONTAS` só depois de DOIS, TRÊS e QUATRO, porque a partida libera em ordem.
@@ -50,6 +51,7 @@ O Caio dispensou jogar no fim das partes; a revisão continua obrigatória.
 
 ## Como testar
 - `node docs/historia/suites/t.mjs <arquivo…>`: fila de um navegador por vez (pausa a suíte da base enquanto roda).
+- Limite por arquivo em `t.mjs`: 25 min (`MINUTOS`). Com outro programa pesado aberto, 9 não bastavam.
 - Suíte da base (código de `c0f6fd2`): resumo em `docs/historia/suites/base/_resumo.txt`, termina com `FIM`.
 - Robô: `HIST_PARTE`, `HIST_ETAPA`, `HIST_CENARIO`. Ele pula luta, cena, abertura e partida real: isso precisa de prova à parte.
 

@@ -136,7 +136,7 @@ export function criaAtores(api, M) { // M: o motor (dific, danoJog, jogador morr
   function desenha(a, dt) {
     if (a.tipo === 'gato') { const u = a.g.userData; a.anim += dt * (a.spd * 5 + .8); a.g.position.copy(a.pos); a.g.rotation.y = a.yaw; const s = Math.sin(a.anim), m = Math.min(1, a.spd / 1.5); u.ps.forEach((p, i) => { p.rotation.x = s * (i % 3 ? -1 : 1) * .8 * m; }); u.r.rotation.x = -.9 + Math.sin(a.anim * .6) * .15; u.r.rotation.y = Math.sin(a.anim * .43) * .5; u.c.rotation.y = Math.sin(a.anim * .21) * .4 * (1 - m); return; }
     if (a.zc) { const zc = a.zc; zc.pos.copy(a.pos); zc.yaw = a.yaw; zc.spd = a.spd; zc.lastSeen = api.now; api.animaZumbi(zc, dt); return; }
-    api.animaBoneco(a.rp, { pos: a.pos, yaw: a.yaw, spd: a.spd, dt, alive: a.vivo, dead: !a.vivo, pose: a.pose, pitch: a.pitch || 0, agachado: a.pose === 'agachado' });
+    api.animaBoneco(a.rp, { pos: a.pos, yaw: a.yaw, spd: a.spd, dt, alive: a.vivo, dead: !a.vivo, pose: a.pose, pitch: a.pitch || 0, agachado: a.pose === 'agachado', oculto: a.oculto });
   }
   return A;
 }

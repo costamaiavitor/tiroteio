@@ -68,7 +68,7 @@ export function cria(base) {
       const cp = q.cp, d = M.mapaDef, C0 = api.curMap, fora = p => Math.abs(p[0]) > (C0.zombie ? 260 : (C0.w || 60) / 2 + 2) || Math.abs(p[2]) > (C0.zombie ? 260 : (C0.d || 60) / 2 + 2) || p[1] < -30 || p[1] > 60; if (cp?.pos && fora(cp.pos)) cp.pos = null; /* checkpoint estragado: volta ao começo da etapa */ const pos = cp?.pos || (e.pos ? [e.pos[0], e.pos.length > 3 ? e.pos[1] : 0, e.pos[e.pos.length > 3 ? 2 : 1]] : null), yaw = cp?.pos ? cp.yaw : e.pos ? e.pos[e.pos.length - 1] : 0;
       if (cp) restaura(cp, pos || [me.pos.x, me.pos.y, me.pos.z], yaw); else if (pos || novo) { const s = pos || (d.chega ? [d.chega[0], 0, d.chega[1]] : nasce()); if (novo || M.regime === 'explora') renasce(s, yaw, novo); }
       M.atores.regiao(e.regiao || d.regiao || null); M.hud.obj(e.objetivo ? M.tx(e.objetivo) : '', e.lugar ? M.tx(e.lugar) : ''); M.objetivo = e.objetivo; M.lugar = e.lugar; M.pensar = e.pensar; M.pensou = { t: 0, erros: 0 };
-      M.principal = tarefa(e.roda(contexto(M))); M.quer = e.cp && !cp ? 1 : 0; M.pronto = false;
+      const cx = contexto(M); M.parte.valida?.(cx); /* o que o salvamento traz, conferido antes de a etapa usar */ M.principal = tarefa(e.roda(cx)); M.quer = e.cp && !cp ? 1 : 0; M.pronto = false;
     },
     guarda() { // checkpoint: só com o jogador vivo e no chão
       const p = S.players.get('h'); if (!p?.alive || !me.alive) return false; const armas = ['primary', 'secondary', 'third'].map(k => p.inv[k]).filter(Boolean).map(id => ({ id, mag: G.ammo[id]?.mag | 0, res: G.ammo[id]?.res | 0 })), gr = {}; for (const k of GRAN) if (p.inv[k]) gr[k] = p.inv[k];

@@ -47,6 +47,7 @@ export default {
   'p4.o.empi': ['interface', 'Puxe uma alavanca quando a empilhadeira passar debaixo da carga'],
   'p4.o.empi2': ['interface', 'No escuro, as cargas balançam. Solte na hora certa'],
   'p4.o.empi3': ['interface', 'Ele freia antes das cargas. Descubra por quê'],
+  'p4.o.empi5': ['interface', 'Apague com um tiro a lâmpada em cima da carga'],
   'p4.o.empi4': ['interface', 'Solte a carga em cima da empilhadeira vazia'],
   'p4.o.saida': ['interface', 'Corra com a Lia até a porta dos fundos'],
   'p4.o.corrente': ['interface', 'Atire no cadeado da porta dos fundos'],

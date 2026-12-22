@@ -62,7 +62,7 @@ export const HIST = {
   botJogo: [{ react: .6, turn: 5, err: .06, headP: .1, strafe: 0 }, { react: .35, turn: 8, err: .032, headP: .25, strafe: 1 }, { react: .2, turn: 14, err: .016, headP: .45, strafe: 1 }], // cópia do BOT_DIFF (teste confere que é igual)
   // ritmo (testes/historia-ritmo): limites do §9.2 e metas do §9.5 do roteiro, em minutos e horas
   ritmo: { atividade: 15, novidade: 20, historiaMin: 28, totalMin: 37 },
-  p2: /* Parte DOIS */ { sino: { dura: 26, vel: [1.7, 2.1, 2.5], solta: [7, 5, 4], max: 4 }, folego: [11, 8, 6.5], doze: 240, ica: 95, nuvem: [2, 2.5, 2.9], volta: 25, badaladas: 5,
+  p2: /* Parte DOIS */ { tonico: { doze: 30, sino: 26, pausa: 2.6 }, sino: { dura: 26, vel: [1.7, 2.1, 2.5], solta: [7, 5, 4], max: 4 }, folego: [11, 8, 6.5], doze: 240, ica: 95, nuvem: [2, 2.5, 2.9], volta: 25, badaladas: 5,
     colete: { cripta: 60, deducao: 40, corrida: 50 }, cofrinho: 1500, capanga: { vida: 90, dentinho: 150, cacador: 70 }, escuro: { n: 5, juntos: [2, 2, 3], ritmo: 2.2, reacao: 1.5 }, // prêmios dos casos e a luta do Porto
     esteira: { garrafas: 6, virada: 3, passo: 2.5, cansa: 1.6 }, estatua: { conta: [3.4, 2.8, 2.3], varia: .5, alonga: .4, reflexo: .45, olha: 1.7, mexe: .7 }, notas: { ritmo: 1.3, lento: 1.9 }, // quebra-cabeças
     persegue: { frasco: 1.7, raio: 3.3, dura: 9, vag: 8.5, dano: 18 }, ondas: { n: [6, 6, 9, 5, 8], juntos: [3, 3, 2, 3, 4] } },
@@ -70,11 +70,11 @@ export const HIST = {
     capanga: 8, balaMin: 24, dedColete: 60, aldeiaColete: 60, // dano por tiro, bala mínima ao começar um trecho, coletes de prêmio
     sinal: { ve: 14, acha: 3, perde: 7, perdeAnda: 5, vel: .75, anda: 6 }, // rádio do Dentinho, em metros e m/s
     fe: { cego: 1.25, lanterna: 1.35, ouveVai: 4.4, ouveAgacha: 2.6, ve: 7.5, medo: 1.1, avisos: 6, janela: 4.6 }, // Ferrugem
-    lab: { meta: 90, escuro: 48, claro: 64, deriva: .03, gira: .3, bomDe: .25, bomAte: .75, zumbi: 6, capanga: 11, dano: 7 }, // destilador, em segundos bons
+    lab: { meta: 90, escuro: 48, claro: 64, deriva: .05, gira: .3, bomDe: .25, bomAte: .75, zumbi: 6, capanga: 11, dano: 7 }, // destilador, em segundos bons
     awp: { dano: 30, pausa: 3.4, reacao: 2.4, erro: .018, vida: 70 },
     agua: { sobe: .0125, sobeCalma: .006, comeca: .15, baixa: .3, erra: .18, afoga: 1.65, zumbi: 7 }, // porão
     nuvem: { raio: 4.6, raioEu: 3.4, dano: 18, raioFuga: 7, segura: 6 }, // caixas do Fixador
-    fuga: { dano: 5, erro: .1, pausa: 2.2, longe: 26 }, gem: { dano: 5, erro: .09, pausa: 2.3, colete: 300, dif: [.85, 1, 1.2], tonto: 5.5, esfria: 7, alcance: 12, largura: 4 },
+    fuga: { dano: 5, erro: .1, pausa: 2.2, longe: 26 }, gem: { pratinha: { vida: 380, ciclo: 7.2, corre: [5.2, 4], bate: 1.1, dano: 22, dif: [.6, 1, 1.4], vel: 5.1 }, dano: 5, erro: .09, pausa: 2.3, colete: 300, dif: [.85, 1, 1.2], tonto: 5.5, esfria: 7, alcance: 12, largura: 4 },
   },
   p4: /* Parte QUATRO */ {
     gente: 11, // teto de atores vivos quando chega reforço
@@ -127,6 +127,28 @@ export const HIST = {
     dupla: { vitorias: 2, vida: 130, dano: 10, limite: 28, marca: 5.5, par: 170, erro: .055, dist: [12, 7], visao: 1.6, escuro: 2.2, alivio: .85 }, // limite: s para o parceiro resolver sozinho; alivio: vezes o dano a cada derrota
     prat: { fase: 150, cego: 6, volta: 12, passo: 1.9, isca: 3.1, some: 3.5, apito: 8, meu: 6, costas: .4, arma: { dano: 24, rajada: 1, pausa: 1.9, reacao: 1.4, erro: .06, visao: .85 } },
   },
+  p9: { // Parte NOVE
+    reacao: [1.45, 1, .75], forca: [.6, 1, 1.4], // Fácil, Normal, Difícil: tempo de reação e dano dos inimigos
+    grana: { comeca: 800, deducao: 1450, ganhou: 1400, perdeu: 900, teto: 4000 }, preco: { colete: 650, mp5: 1200, fumaca: 300 },
+    rodada: { doses: 2, perde: 3, marreta: 110, vespa: 100 }, radio: { comeca: 4, espera: 22, hesita: 4.5, prazo: 10 },
+    marreta: { anda: 2.7, corre: 9, mira: 1.2, dano: 15, erro: .05, pausa: 2.3, alcance: 9, batida: 38, tontoParede: 1.3, tontoBatida: 1.1, dose: 8, avisa: 1, avisaTarde: 9 },
+    vespa: { vida: 150, vidaDuna: 190, dano: 7, erro: .05, reflexo: [2, .95, .25], alcance: 19, costas: 2, esquiva: .35, esquivaDura: 6, hesita: 1.6, dose: 7 },
+    feliz: { vida: 70, dano: 9, erro: .06, reage: 1.3, pausa: 1.3, pausaMais: .7, anda: 2.9 },
+    torreta: { dano: 7, alcance: 44, pausa: .62, troca: 3.6 }, fantasma: { dano: 30, espera: 9, passo: 4.4, replay: 9, falhasEco: 2 },
+    turno: { gasta: .8, volta: .3, perto: 9, cheira: 3, ordem: 8, armadilha: 6 },
+    duna: { granada: 24, raio: 2.8, ritmo: 3.4, pavio: 1.5, parede: 4.5, paredeDura: 9, paredeVespa: 70, colete: 60, pergunta: 14, errar: 12, aliado: 600, ondas: [[6, 3], [3, 1], [4, 2]] },
+  },
+  p10: { // Parte DEZ
+    menino: { altura: .6, olho: [.9, .42], desce: 1.1 }, // fração da altura do Dan; olhos do menino em pé e agachado (m)
+    medico: { longe: 8.5, ang: .62, enche: 1, passo: 1.55, escala: 1.35, calma: 3.5, arrasta: 7 },
+    aperto: { segura: 2.4, folga: .4, espera: 15 },
+    pratos: { rodadas: [3, 4, 3], ajuda: .25, reage: [1.5, 1.18, .9], hesita: .5, erra: .12 }, // s até o tiro dele, por dificuldade
+    foto: { perto: 1.1, ang: .13, firme: .8, longe: 7 }, lupa: { raio: .05, passo: .3, zoom: 3, dica: 25 }, // raio de acerto e passo em frações da foto
+    cerco: { luz: 2.7, aviso: 1.1, dano: 13, sombra: 4.2, susto: .95, reforco: 3, bote: 1.6 },
+    agente: { vida: 80, dano: 9 }, blindado: { vida: 340, dano: 13, rajada: 1, pausa: 2.2, dist: 8, escala: 1.12 }, onda: { n: 8, juntos: 3, ritmo: 1.4 }, tanques: { vida: 90, ritmo: 3.2, juntos: 3, total: 16, cura: 60 },
+    cobre: { dano: 34, erro: .02, rajada: 1, pausa: 1.7 }, aliado: { erro: .06, dano: 11 }, abenhata: { dano: 40, erro: .02, rajada: 1, pausa: 1.5 }, rocha: { dano: 17, erro: .03, rajada: 4 }, // quem luta do lado do Dan: na volta e no cerco
+    armas: { mp5: 210, usp: 84, python: 48, colete: 50, vantagem: 90 }, pedra: { batida: .8, conta: 5, folga: .42 },
+  },
   // minutos esperados de cada etapa no Normal, primeira vez: [parte, id, minutos, atividade, traz novidade?, caso?]
   // São estimativas. Só mudam com tempo medido por gente jogando (§9.7).
   duracao: [
@@ -155,5 +177,13 @@ export const HIST = {
     [7, 'vidro', 5, 'tiro', 1], [7, 'saida', 4, 'tiro', 1], [7, 'barraco', 3, 'cena', 1],
     [8, 'abre', .5, 'cena', 1], [8, 'volta', 5, 'andar', 1], [8, 'bairro', 7, 'conversa', 1], [8, 'gatos', 8, 'furtivo', 1, 1], [8, 'escola', 8, 'dedução', 1, 1], [8, 'bia', 6, 'conversa', 1, 1],
     [8, 'kombi', 8, 'escolta', 1], [8, 'dupla', 6, 'tiro', 1], [8, 'escuro', 8, 'furtivo', 1], [8, 'telhado', 4, 'andar', 1], [8, 'barraco', 3, 'cena', 1],
+    [9, 'abre', .5, 'cena', 1], [9, 'chegada', 6, 'examinar', 1], [9, 'recrutas', 7, 'conversa', 1, 1], [9, 'cidade', 5, 'andar', 1], [9, 'marreta', 8, 'tiro', 1], [9, 'marreta', 2, 'conversa', 1], [9, 'vespa', 7, 'tiro', 1], [9, 'fantasma', 7, 'rastro', 1, 1],
+    [9, 'turno', 7, 'furtivo', 1], [9, 'arquivos', 6, 'examinar', 1, 1], [9, 'duna', 9, 'tiro', 1], [9, 'duna', 2, 'conversa', 1], [9, 'servidor', 7, 'dedução', 1], [9, 'heli', 4, 'dedução', 1],
+    [10, 'abre', .5, 'cena', 1], [10, 'passeio', 8, 'conversa', 1], [10, 'rua', 4, 'andar', 1], [10, 'menino', 10, 'furtivo', 1], [10, 'volta', 7, 'tiro', 1], [10, 'casa', 6, 'examinar', 1], [10, 'foto', 5, 'dedução', 1, 1], [10, 'pratos', 5, 'tiro', 1, 1], [10, 'cartas', 6, 'rastro', 1, 1],
+    [10, 'aperto', 3, 'cena', 1], [10, 'cerco', 11, 'tiro', 1], [10, 'pensao', 3, 'conversa', 1], [10, 'heli', 4, 'dedução', 1],
+    [11, 'abre', .5, 'cena', 1], [11, 'boca', 5, 'furtivo', 1], [11, 'galeria', 7, 'rastro', 1], [11, 'pregador', 5, 'tiro', 1], [11, 'elevador', 6, 'escolta', 1], [11, 'refugio', 5, 'examinar', 1], [11, 'fitas', 8, 'rastro', 1, 1], [11, 'nomes', 9, 'dedução', 1, 1], [11, 'capela', 7, 'furtivo', 1, 1],
+    [11, 'altar', 3, 'dedução', 1], [11, 'fonte', 5, 'furtivo', 1], [11, 'torre', 5, 'rastro', 1], [11, 'jardim', 4, 'furtivo', 1], [11, 'predio', 4, 'tiro', 1], [11, 'alas', 5, 'examinar', 1], [11, 'tuneis', 4, 'furtivo', 1], [11, 'convento', 6, 'conversa', 1], [11, 'ambulancia', 4, 'dedução', 1],
+    [12, 'abre', .5, 'cena', 1], [12, 'rua', 5, 'tiro', 1], [12, 'saguao', 3, 'examinar', 1], [12, 'escuro', 6, 'furtivo', 1], [12, 'lab', 5, 'dedução', 1], [12, 'patamar', 5, 'conversa', 1], [12, 'galdino', 8, 'escolta', 1, 1], [12, 'secreto', 6, 'examinar', 1, 1], [12, 'trofeus', 7, 'furtivo', 1, 1],
+    [12, 'defesa', 8, 'tiro', 1], [12, 'sala', 3, 'cena', 1], [12, 'julgamento', 8, 'dedução', 1], [12, 'chefe', 13, 'tiro', 1], [12, 'queda', 1, 'cena', 1], [12, 'antena', 7, 'tiro', 1], [12, 'lugares', 3, 'cena', 1], [12, 'ultima', 4, 'conversa', 1],
   ],
 };

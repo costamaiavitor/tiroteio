@@ -16,7 +16,7 @@ export function ponte(base) {
   api.animaBoneco = (rp, o) => {
     const ud = rp.model.userData, dt = o.dt, now = base.now, K = rp.tk, f = 1 - Math.exp(-dt * 10), M = rp.model;
     if (rp.gun?.userData.esp && (rp.espT = (rp.espT || 0) - dt) <= 0) { rp.espT = .5; const w = rp.w; rp.w = null; base.setRemoteGun(rp, w); } // a arma baixada ficou pronta depois
-    rp.pos.copy(o.pos); rp.yaw = o.yaw; rp.spd = o.spd; M.position.copy(o.pos); M.rotation.y = o.yaw; M.rotation.x = 0; M.visible = true;
+    rp.pos.copy(o.pos); rp.yaw = o.yaw; rp.spd = o.spd; M.position.copy(o.pos); M.rotation.y = o.yaw; M.rotation.x = 0; M.visible = !o.oculto;
     rp.ck = lerp(rp.ck, o.agachado ? 1 : 0, .3); ud.inner.position.y = -.42 * rp.ck; ud.legL.scale.y = ud.legR.scale.y = 1 - .49 * rp.ck; ud.arms.rotation.x = o.pitch; ud.head.rotation.x = o.pitch * .5;
     if (o.dead) { base.tpMorto(M, (now - rp.deadT) / .45); const k = clamp((now - rp.deadT) / .45, 0, 1); M.rotation.x = -k * Math.PI / 2 * .98; M.position.y = o.pos.y + k * .15; ud.legL.rotation.x = ud.legR.rotation.x = 0; if (rp.gun) rp.gun.visible = false; if (rp.tag) rp.tag.visible = false; return; }
     if (rp.gun) rp.gun.visible = true;

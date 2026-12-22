@@ -1,7 +1,7 @@
 // Textos de interface que valem para todas as partes.
 export default {
   'ui.salvo': ['interface', 'Progresso guardado'], 'ui.usar': ['interface', 'usar'], 'ui.pegar': ['interface', 'pegar'], 'ui.ler': ['interface', 'ler'], 'ui.falar': ['interface', 'falar'], 'ui.examinar': ['interface', 'examinar'], 'ui.abrir': ['interface', 'abrir'], 'ui.soltar': ['interface', 'soltar'],
-  'ui.digita': ['interface', 'Digite e confirme com Enter. Tab sai.'], 'ui.pista': ['interface', 'PISTA NA CADERNETA'], 'ui.item': ['interface', 'ENCONTRADO'], 'ui.cartao': ['interface', 'CARTÃO RASGADO'], 'ui.resolvido': ['interface', 'CASO RESOLVIDO'],
+  'ui.digita': ['interface', 'Digite e confirme com Enter. Tab sai.'], 'ui.digita.falta': ['interface', 'Ainda falta preencher: #. Tab sai.'], 'ui.semvolta.p': ['interface', 'Daqui não dá para voltar. Casos abertos: #. Perguntas sem resposta: @. Continuar?'], 'ui.pista': ['interface', 'PISTA NA CADERNETA'], 'ui.item': ['interface', 'ENCONTRADO'], 'ui.cartao': ['interface', 'CARTÃO RASGADO'], 'ui.resolvido': ['interface', 'CASO RESOLVIDO'],
   'ui.quadro.sai': ['interface', 'Voltar depois'], 'ui.quadro.abre': ['interface', 'Olhar o Quadro'], 'ui.quadro.como': ['interface', 'Ligue as 3 pistas que respondem à pergunta.'], 'ui.quadro.tres': ['interface', 'Só cabem 3 linhas. Solte uma antes.'], 'ui.quadro.dica': ['interface', 'A pista com a etiqueta DICA faz parte da resposta:'], 'ui.quadro.confere': ['interface', 'Conferir'], 'ui.rebate': ['interface', 'Qual pista rebate isso?'],
   'ui.pulou': ['interface', 'VOCÊ PULOU:'],
   'ui.ant.0': ['interface', '{nome} tem 14 anos, um caderno de casos e um sonho: entrar na agência LA.'],
