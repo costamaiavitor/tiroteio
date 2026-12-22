@@ -6,7 +6,12 @@ export function derivaMapa(api, def, M0) {
   return { ...M0, ...(def.ceu || {}), lanterna: !!def.lanterna, theme: { ...M0.theme, ...(def.tema || {}) },
     boxes: () => { const L = M0.boxes(); return [...(def.tira ? L.filter(b => !def.tira(b)) : L), ...(def.extras?.(kit) || [])]; },
     trees: def.semArvores ? undefined : M0.trees,
-    build: M => { M0.build?.(M); if (def.decora) { const d = enfeites(api); def.decora(d); api.world.add(d.g); api.mergeParts(d.g); d.g.traverse(o => { if (o.isMesh) o.userData.own = true; }); } /* own: o disposeGroup do jogo solta o material (e a textura tmp) na troca de mapa */ } };
+    build: M => { M0.build?.(M); if (def.decora) { const d = enfeites(api); def.decora(d); api.world.add(d.g); d.g.traverse(o => { if (o.isMesh) o.userData.own = true; }); juntaBrilho(api, d.g); api.mergeParts(d.g); } /* own: o disposeGroup do jogo solta o material (e a textura tmp) na troca de mapa */ } };
+}
+// peças com brilho do mesmo material viram uma malha só (o mergeParts do jogo só junta as lisas): a cobertura da DOZE cai de 84 para 7 chamadas de desenho
+function juntaBrilho(api, g) {
+  const G = new Map(); for (const m of g.children) if (m.isMesh && !m.material.map && m.material.emissive?.getHex()) { const k = m.material.id + '|' + m.castShadow + m.receiveShadow; (G.get(k) || G.set(k, []).get(k)).push(m); }
+  for (const L of G.values()) { if (L.length < 2) continue; for (const m of L) m.updateMatrix(); const n = new api.THREE.Mesh(api.mergeMeshes(L, L.map(m => m.matrix), false, true), L[0].material); n.castShadow = L[0].castShadow; n.receiveShadow = L[0].receiveShadow; n.userData.own = true; for (const m of L) { g.remove(m); m.geometry.dispose(); } g.add(n); }
 }
 // enfeites: peças simples de caixa e cilindro, juntadas por material (poucas chamadas de desenho)
 export function enfeites(api) {

@@ -2,7 +2,7 @@
 export default {
   'ui.salvo': ['interface', 'Progresso guardado'], 'ui.usar': ['interface', 'usar'], 'ui.pegar': ['interface', 'pegar'], 'ui.ler': ['interface', 'ler'], 'ui.falar': ['interface', 'falar'], 'ui.examinar': ['interface', 'examinar'], 'ui.abrir': ['interface', 'abrir'], 'ui.soltar': ['interface', 'soltar'],
   'ui.digita': ['interface', 'Digite e confirme com Enter. Tab sai.'], 'ui.pista': ['interface', 'PISTA NA CADERNETA'], 'ui.item': ['interface', 'ENCONTRADO'], 'ui.cartao': ['interface', 'CARTÃO RASGADO'], 'ui.resolvido': ['interface', 'CASO RESOLVIDO'],
-  'ui.quadro.como': ['interface', 'Ligue as 3 pistas que respondem à pergunta.'], 'ui.quadro.tres': ['interface', 'Só cabem 3 linhas. Solte uma antes.'], 'ui.quadro.dica': ['interface', 'A pista com a etiqueta DICA faz parte da resposta:'], 'ui.quadro.confere': ['interface', 'Conferir'], 'ui.rebate': ['interface', 'Qual pista rebate isso?'],
+  'ui.quadro.sai': ['interface', 'Voltar depois'], 'ui.quadro.abre': ['interface', 'Olhar o Quadro'], 'ui.quadro.como': ['interface', 'Ligue as 3 pistas que respondem à pergunta.'], 'ui.quadro.tres': ['interface', 'Só cabem 3 linhas. Solte uma antes.'], 'ui.quadro.dica': ['interface', 'A pista com a etiqueta DICA faz parte da resposta:'], 'ui.quadro.confere': ['interface', 'Conferir'], 'ui.rebate': ['interface', 'Qual pista rebate isso?'],
   'ui.pulou': ['interface', 'VOCÊ PULOU:'],
   'ui.ant.0': ['interface', '{nome} tem 14 anos, um caderno de casos e um sonho: entrar na agência LA.'],
   'ui.ant.1': ['interface', 'A LA abriu a porta depois de 48 dias. {nome} fez o teste e recebeu um envelope preto: São Lázaro do Vale.'],
@@ -22,5 +22,5 @@ export default {
   'ui.carga.0': ['interface', '{tecla:caderneta} abre a caderneta: pistas, falas, casos e "Pra onde eu ia?".'], 'ui.carga.1': ['interface', 'O progresso se guarda sozinho. Dá para sair e continuar depois do mesmo lugar.'], 'ui.carga.2': ['interface', 'Casos do lado são opcionais, mas alguns deixam pistas para as próximas partes.'],
   'ui.carga.3': ['interface', 'Olhe duas vezes com a lanterna ({tecla:flashlight}): há coisas que só aparecem na luz.'], 'ui.carga.4': ['interface', 'Difícil demais ou fácil demais? A dificuldade muda na caderneta, sem perder nada.'], 'ui.carga.5': ['interface', 'Legendas, tremor, flashes e tempo das escolhas ficam em Conforto, na caderneta.'],
   'ui.dia': ['interface', 'Diante do prédio preto'],
-  'ui.morte': ['interface', 'O CASO NÃO ACABOU'], 'ui.morte.volta': ['interface', 'Voltar ao checkpoint'], 'ui.morte.ato': ['interface', 'Voltar ao início do ato'], 'ui.visto': ['interface', 'SAIA DA LUZ'], 'ui.ar': ['interface', 'FÔLEGO'], 'ui.pula': ['interface', 'Espaço: pular'], 'ui.pulaSegura': ['interface', 'Segure Espaço para pular'],
+  'ui.morte': ['interface', 'O CASO NÃO ACABOU'], 'ui.morte.volta': ['interface', 'Voltar ao ponto salvo'], 'ui.morte.ato': ['interface', 'Voltar ao início do ato'], 'ui.visto': ['interface', 'SAIA DA LUZ'], 'ui.ar': ['interface', 'FÔLEGO'], 'ui.pula': ['interface', 'Espaço: pular'], 'ui.pulaSegura': ['interface', 'Segure Espaço para pular'],
 };

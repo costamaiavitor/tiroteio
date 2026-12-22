@@ -43,7 +43,7 @@ export function criaAtores(api, M) { // M: o motor (dific, danoJog, jogador morr
         essencial: !!o.essencial, modo: o.modo || 'parado', arma: o.arma || null, alvo: null, rota: null, rotaT: 0, preso: 0, ult: pos.clone(), spd: 0, anim: Math.random() * 6, ve: 0, vendo: false, sabe: null, esc: o.escala || 1, voo: !!o.voo, pose: o.pose || '', o, rp: null, g: null };
       if (o.olha) a.yaw = yawPara(pos, { x: o.olha[0], z: o.olha[1] }); a.yaw0 = a.yaw; a.base = pos.clone(); modelo(a); L.push(a); porId.set(id, a); desenha(a, 1); return a;
     },
-    tira(a) { if (!a) return; const i = L.indexOf(a); if (i >= 0) L.splice(i, 1); porId.delete(a.id); if (a.rp) api.soltaBoneco(a.rp); if (a.g) { api.scene.remove(a.g); if (a.tipo === 'gato' || a.tipo === 'zumbi') api.disposeGroup(a.g); } },
+    tira(a) { if (!a) return; const i = L.indexOf(a); if (i >= 0) L.splice(i, 1); porId.delete(a.id); if (a.rp) api.soltaBoneco(a.rp); if (a.g) { api.scene.remove(a.g); if (a.tipo === 'gato') api.disposeGroup(a.g); else if (a.tipo === 'zumbi') { a.g.userData.skel?.dispose(); a.g.traverse(o => { if (!o.geometry?.userData.keep) o.geometry?.dispose(); }); } /* a malha do zumbi é um molde de todos: só o esqueleto é dele */ } },
     limpa() { for (const a of [...L]) A.tira(a); regiao = null; tiros.length = 0; }, acha: id => porId.get('hs:' + id),
     vai(a, p, corre) { a.modo = 'vai'; a.dest = { x: p[0], z: p[p.length - 1] }; a.corre = !!corre; a.rota = null; a.chegou = false; },
     segue(a, quem = null) { a.modo = 'segue'; a.lider = quem; a.rota = null; },

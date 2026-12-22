@@ -5,13 +5,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { abrirHist, poeParte, entra, noJogo } from './_historia.mjs';
 const LIM = { voltas: 5, geo: 4, tex: 2, prog: 0, medio: 1.5, pior: 16.7 }; // sobra aceita nas 5 voltas juntas; ms do tick (pior: um quadro inteiro a 60 FPS)
-let j, page; const M_ = {}; before(async () => { j = await abrirHist(); page = j.page; await page.setViewportSize({ width: 320, height: 180 }); await page.evaluate(() => { const T = window.__T; T.CFG.gfx = 'baixo'; T.applyQuality?.(); }); });
+let j, page; const M_ = {}; before(async () => { j = await abrirHist(); page = j.page; await page.setViewportSize({ width: 320, height: 180 }); await page.evaluate(() => { const T = window.__T; T.CFG.gfx = 'baixo'; T.applyQuality?.();
+  /* o jogo de base deixa 32 texturas de ossos de 8x8 e 12x12 por buildMap em qualquer modo (0,02 MB; medido em 22/12 sem a história): não contam aqui */ const P = T.THREE.EventDispatcher.prototype, ad = P.addEventListener, rm = P.removeEventListener, O = window.__ossos = new Set(), osso = (t, e) => e === 'dispose' && t.isDataTexture && t.image.width <= 20; P.addEventListener = function (e, f) { if (osso(this, e)) O.add(this); return ad.call(this, e, f); }; P.removeEventListener = function (e, f) { if (osso(this, e)) O.delete(this); return rm.call(this, e, f); }; }); });
 after(async () => { if (process.env.HIST_MEDIDAS) fs.writeFileSync(process.env.HIST_MEDIDAS, JSON.stringify(M_, null, 1)); await j?.fechar(); });
 const parte = () => {
   const decora = nome => D => { for (let i = 0; i < 6; i++) D.placa(-18 + i * 7, 2, -18, 3, .8, nome + ' ' + i, { brilho: i % 2 ? .5 : 0 }); for (let i = 0; i < 12; i++) D.caixa(-18 + i * 3, 4, 18, 1, 1, .2, 0xffd58a, { brilho: .5 }); };
   const cena = function* (h) { // uma de cada coisa que as partes criam em toda etapa
     h.npc('Lia', [-2, -6], { placa: 1 }); h.gato([-1, -5]); h.capanga([2, -6], { id: 'c1', modo: 'parado' }); h.zumbi([1, -5], { id: 'z1', modo: 'parado' }); h.zumbi([0, -6], { id: 'z2', modo: 'parado' }); h.alvo({ x: 0, y: 1, z: -7, w: 1, h: 1 }); h.porta({ x: 3, z: -7, w: 2, d: .2, h: 2 });
-    for (let i = 0; i < 10; i++) h.adereco(g => { const m = h.malha(.5, .5, .5, 0x808080 + i, i % 2 ? .5 : 0); m.position.set(-3 + i * .6, .3, -5); g.add(m); }); h.adereco((g, T) => { const c = document.createElement('canvas'); c.width = c.height = 64; g.add(new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshLambertMaterial({ map: new T.CanvasTexture(c) }))); g.position.set(0, 2, -6); }); /* placa dentro de adereço, como o painel dos nomes da Parte ONZE */ yield h.ate(() => false);
+    for (let i = 0; i < 10; i++) h.adereco(g => { const m = h.malha(.5, .5, .5, 0x808080 + i, i % 2 ? .5 : 0); m.position.set(-3 + i * .6, .3, -5); g.add(m); }); h.adereco((g, T) => { const c = document.createElement('canvas'); c.width = c.height = 64; g.add(new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshLambertMaterial({ map: new T.CanvasTexture(c) }))); g.position.set(0, 2, -6); }); /* placa dentro de adereço, como a da Parte SETE, p07.js:162 */ yield h.ate(() => false);
   };
   const luta = function* (h) { // 12 atores: 6 amigos contra 6 capangas, todos com caminho e visão. Ninguém morre
     h.invencivel(true); for (let i = 0; i < 6; i++) { h.npc('Amigo', [-18 + i * 2, -18], { id: 'a' + i, faccao: 'amigo', modo: 'luta', arma: 'mp5', alerta: 1 }); h.capanga([-18 + i * 6, 18], { id: 'k' + i, vida: 1e6, alerta: 1 }); } yield h.ate(() => false);
@@ -22,7 +23,7 @@ const parte = () => {
 const vai = async id => { // troca de etapa como no jogo e espera o aquecimento do mapa novo
   await noJogo(page, (T, id) => { T.M.vaiPara(id); T.sim(.05); }, id); await page.waitForFunction(id => { const T = window.__T; if (T.M.etapa?.id !== id || T.histApi().WARM) return false; T.sim(.05); return T.M.pronto; }, id, { timeout: 180000, polling: 100 }); await noJogo(page, T => { T.sim(.3); const { scene, camera } = T.histApi(), fora = []; scene.traverse(o => { if (o.isMesh || o.isSprite) { fora.push([o, o.frustumCulled]); o.frustumCulled = false; } }); T.renderer.render(scene, camera); for (const [o, f] of fora) o.frustumCulled = f; }); // o T.sim não desenha: sem este quadro nada do que a etapa cria subiria para a placa
 };
-const mede = () => noJogo(page, T => { const I = T.renderer.info; return { geo: I.memory.geometries, tex: I.memory.textures, prog: I.programs.length, saida: (T.M.saida || []).length, cena: T.histApi().scene.children.length }; });
+const mede = () => noJogo(page, T => { const I = T.renderer.info; return { geo: I.memory.geometries, tex: I.memory.textures - window.__ossos.size, prog: I.programs.length, saida: (T.M.saida || []).length, cena: T.histApi().scene.children.length }; });
 test('trocar de etapa no mesmo mapa e trocar de mapa não acumulam nada', { timeout: 500000 }, async () => {
   await poeParte(page, parte); await entra(page, 1, { etapa: 'a' }); const etapa = async () => { await vai('a'); await vai('b'); }, mapa = async () => { await vai('c'); await vai('a'); }, falta = [];
   for (const [nome, volta] of [['etapa', etapa], ['mapa', mapa]]) {

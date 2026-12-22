@@ -15,6 +15,12 @@ Memória entre sessões (máximo 150 linhas). O histórico vai para `docs/histor
 - **Partes DOIS a DOZE no git só por segurança, fora de `PRONTAS`**: não passaram pelo portão. Os autores fecham a segunda passada e o jogador sem robô de cada uma.
 - `historia-robo` ganhou `HIST_MORRE=1` (morre em cada checkpoint) e `HIST_SAI=1` (fecha e continua em cada etapa), para a Fase 13.
 
+**Pedido novo do Caio (22/12, repassado por outra sessão com as palavras dele):** "deixar o jogo leve, jogabilidade confortável e nada de delay ou peso, e o modo história ter a versão multiplayer ou individual; se for multiplayer o KD soma, loot compartilhado e afins; muito cuidado com regressão e sempre usar as skills". Como entra no plano:
+- **Leveza e conforto: valem já, em cada parte.** Medir antes de mexer (quadro médio e piores, engasgo, memória por troca de mapa, carga, atraso da tecla). Metas da regra 13 mantidas. Números antes e depois no relatório.
+- **Fase 13B, história com amigos: só depois do individual pronto e provado**, em commits próprios, antes da Fase 14. Desenho curto em `docs/historia/planos/13b-amigos.md` antes do código. Atrás da chave `HIST.amigos` (desligada até estar provada com 2 ou mais navegadores, com queda e reconexão).
+- **Ordem confirmada pelo Caio (22/12):** "foque primeiro no single player e quando estiver perfeito o single player, foque na multiplayer no modo história". Nada de multiplayer (nem código, nem agente) até o individual fechar: 12 partes provadas sem robô onde ele pula, duas ondas de revisão, zero achado crítico ou alto, desempenho na meta e suíte sem falha nova. Aí, um commit marca o individual fechado, e o multiplayer parte dele, rodando os testes do individual a cada bloco.
+- **Muda a regra "nunca abre sala"**: vale só para o individual, onde os testes seguem exigindo zero `Peer`.
+
 1. Fechar as partes pelo portão abaixo, poucas por vez, na ordem do roteiro.
 2. Fechar a Fase 0 e a Parte UM (lista em "Problemas abertos").
 3. Receber cada parte pelo portão abaixo. As doze estão escritas; a onda 1 começou em 21/12 pelas Partes OITO, DEZ, ONZE e DOZE (`docs/historia/revisoes/`).

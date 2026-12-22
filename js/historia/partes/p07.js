@@ -1,7 +1,7 @@
 // Parte SETE, "O Leilão": a fila do serviço, o garçom no salão, a placa L.A., a corrida armada no mercado, os bastidores, o palco só com a faca e a Madame Vidro.
 const PI = Math.PI, L_ = -PI / 2, O_ = PI / 2, N_ = 0, S_ = PI, hip = Math.hypot; // olhar: leste, oeste, norte, sul
 const via = h => h.decidiu('escolha') || 'B', fone = (h, a, r) => via(h) === 'A' ? a : r; // no fone: a Célia no caminho A, a Rocha nos outros
-const CASOS = ['p7.lotes', 'p7.prato', 'p7.lance'], feito = (h, c) => h.hist.resolvidos.includes(c) || !!h.vars['c.' + c], quantos = h => CASOS.filter(c => feito(h, c)).length;
+const CASOS = ['p7.lotes', 'p7.prato', 'p7.lance'], feito = (h, c) => h.resolvidos.includes(c) || !!h.vars['c.' + c], quantos = h => CASOS.filter(c => feito(h, c)).length;
 const fecha = function* (h, c, t) { h.vars['c.' + c] = 1; yield h.resolvido(c, t); h.guarda(); };
 // ---------- o salão, a cozinha, a sala dos lotes e os bastidores (mapa novo) ----------
 const muro = (k, x0, x1, z0, z1, h = 6, y = 0, c = 0x6e3f36) => k.B((x0 + x1) / 2, (z0 + z1) / 2, Math.max(.3, x1 - x0), Math.max(.3, z1 - z0), h, 'wall', y, c), verga = (k, x0, x1, z0, z1) => muro(k, x0, x1, z0, z1, 3.5, 2.5);
@@ -293,7 +293,7 @@ function* barraco(h) {
   const lia = h.npc('Lia', [-1.6, -.8], { olha: [2, 2] }), mj = h.npc('Mãe Joana', [2.8, -1.6], { olha: [0, 1] }); h.olha(lia); h.olha(mj); conv(lia, [['p7.ba.l1', 'p7.ba.l2', 'p7.ba.l3'], 'p7.ba.l4']); conv(mj, [['p7.ba.m1', 'p7.ba.m2'], 'p7.ba.m3']); h.ponto([1.2, -.4], { txt: 'ui.examinar', alt: 1.05, raio: 2.3, cone: .8 }, function* () { yield h.fala('p7.ba.dose'); });
   if (V === 'A') { const c = h.npc('Célia', [-2.8, .6], { olha: [0, 0] }); h.olha(c); conv(c, [['p7.ba.a1', 'p7.ba.a2', 'p7.ba.a3', 'p7.ba.a4'], 'p7.ba.a5']); } else h.ponto([3.7, -2.4], { txt: 'p7.u.radio', alt: 1.1, raio: 2.4, cone: .7 }, function* () { h.toca('hsRadio'); yield h.fala(V === 'B' ? ['p7.ba.b1', 'p7.ba.b2'] : ['p7.ba.c1', 'p7.ba.c2']); });
   if (v.nilo || feito(h, 'p7.prato')) { const n = h.npc('Nilo', [.2, 2.4], { olha: [0, 0] }); h.olha(n); conv(n, [['p7.ba.n1', 'p7.ba.n2']]); } if (h.hist.casos.graca) { const g = h.npc('Dona Graça', [-.4, -2.6], { olha: [0, 1] }); h.olha(g); conv(g, ['p7.ba.g1']); }
-  if (h.hist.resolvidos.includes('p6.cao')) { const c = fuba(h, [1.5, 2.6]); h.ponto(c, { txt: 'ui.examinar', alt: .4, raio: 2.4 }, function* () { yield h.fala('p7.ba.cao'); }); }
+  if (h.resolvidos.includes('p6.cao')) { const c = fuba(h, [1.5, 2.6]); h.ponto(c, { txt: 'ui.examinar', alt: .4, raio: 2.4 }, function* () { yield h.fala('p7.ba.cao'); }); }
   yield h.usar([-4, 1.6], { txt: 'p7.u.quadro', alt: 1.6, raio: 3 }); const lo = feito(h, 'p7.lotes'); if (lo) yield h.fala('p7.q.extra'); const r = yield h.quadro({ pergunta: 'p7.q.perg', certas: ['p7.q.c1', 'p7.q.c2', 'p7.q.c3'], outras: [['p7.q.o1', 'p7.q.e1'], ['p7.q.o2', 'p7.q.e2'], ['p7.q.o3', 'p7.q.e3'], ...(lo ? [] : [['p7.q.o4', 'p7.q.e4'], ['p7.q.o5', 'p7.q.e5']])], acerto: 'p7.q.ok' }); if (r.deducao) yield h.fala('p7.q.fala');
   h.objetivo('p7.o.casa', 'p7.l.barraco'); yield h.usar([3, 3.1], { txt: 'p7.u.sair', alt: 1.2, raio: 2.6 }); yield h.fala(['p7.fim.1', 'p7.fim.2', 'p7.fim.3']); yield h.preto(1, .6); return 'fim';
 }

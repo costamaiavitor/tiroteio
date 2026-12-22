@@ -9,7 +9,7 @@ const ajudas = (J, M) => {
     resta: w => G.ammo[w] ? (G.ammo[w].mag | 0) + (G.ammo[w].res | 0) : 0,
     faca(dt, a, alt = 1.15) { J.solta(); if (G.cur !== 'knife') J.toque('slot3', 1); if (A.d(a.pos) > (a.esc > 1 ? 1.9 : 1.4)) J.anda(a.pos.x, a.pos.z, dt, { raio: 1 }); else { J.para(); if (J.mira(a.pos.x, a.pos.y + alt, a.pos.z, dt, .25)) J.toque('fire', .46); } },
     luta(dt, L, alt) { // a luta geral, com munição: caixa, pistola e, sem nada, a faca
-      J.tecla('use', false); const cx = A.acha(/pegar munição/), m = A.resta('m4'), u = A.resta('usp'); if (m < 12 && cx) return A.usa(cx, dt); if (!m && !u) return A.faca(dt, [...L].sort((a, b) => A.d(a.pos) - A.d(b.pos))[0], alt); if (G.cur === 'm4' && !m) J.toque('slot2', 1); else if (G.cur === 'usp' && m) J.toque('slot1', 1); return J.luta(dt, L, alt); },
+      J.tecla('use', false); const cx = A.acha(/pegar munição/), m = A.resta('m4'), S2 = G.inv?.secondary || 'usp', u = A.resta(S2); if (m < 12 && cx) return A.usa(cx, dt); if (!m && !u) return A.faca(dt, [...L].sort((a, b) => A.d(a.pos) - A.d(b.pos))[0], alt); if (G.cur === 'm4' && !m) J.toque('slot2', 1); else if (G.cur === S2 && m) J.toque('slot1', 1); return J.luta(dt, L, alt); },
     danca(dt, a, alt = 1.2) { // de lado, olhando para o alvo: sai da frente do que vem em linha reta
       J.solta(); J.para(); J.mira(a.pos.x, a.pos.y + alt, a.pos.z, dt); const lado = s => [me.pos.x + Math.cos(me.yaw) * s, me.pos.z - Math.sin(me.yaw) * s], bom = s => { const [x, z] = lado(s * 1.2); return Math.abs(x) < 19 && z < 16.5 && z > -11 && api.footFree(x, z, .4); }; J.ds ||= 1; if (!bom(J.ds)) J.ds = -J.ds; J.tecla(J.ds > 0 ? 'right' : 'left', true); },
     parado(a) { const v = hip(a.vel.x, a.vel.z); if (v > .3) J.mv12 = J.t; return J.t - (J.mv12 ?? -9) > .15; },
@@ -53,7 +53,7 @@ export default {
     if (M.objetivo === 'p12.o.foge') { // três fachos no chão: espera antes de cada linha e atravessa quando o facho se afasta
       const me = M.api.me, F = M.api.scene.children.filter(g => g.isGroup && g.children.length === 2 && g.children.every(c => c.geometry?.type === 'CylinderGeometry') && Math.abs(g.position.x) <= 12.1 && [-4, 0, 6.4].includes(g.position.z)).sort((a, b) => a.position.z - b.position.z), X = J.fx12 || {}; J.fx12 = Object.fromEntries(F.map(g => [g.position.z, g.position.x]));
       const f = F.find(g => g.position.z + 1.9 > me.pos.z), k = f?.position.z, d = f ? Math.abs(f.position.x - me.pos.x) : 99, sai = f && d > Math.abs((X[k] ?? f.position.x) - me.pos.x), antes = f && me.pos.z < k - 1.8; if (antes && !(Math.abs(me.pos.x - 2) < .5 && me.pos.z > k - 2.6 && d > 3.5 && sai)) { if (J.anda(2, k - 2.1, dt, { raio: .3 })) J.para(); return true; }
-      J.anda(2, 8.6, dt, { raio: .4 }); return true; }
+      J.anda(1, 8.4, dt, { raio: .4 }); return true; }
     const on = M.vars.luz, P = [[-9, 5.5], [0, 4.6], [9, 6.6]], i = on.findIndex(x => !x); if (i >= 0) return A.usa(J.usaveis().find(o => /casinha/.test(o.txt) && Math.hypot(o.p.x - P[i][0], o.p.z - P[i][1]) < .2), dt);
     const k = Math.max(0, ['cracha', 'balde', 'cavalinho'].indexOf(M.hist.casos.trofeu)); return A.usa(J.usaveis().find(o => /vitrine/.test(o.txt) && Math.abs(o.p.x - [-8, 0, 8][k]) < .5), dt); }), // a peça vem do cenário (casos.trofeu)
     escolhe: M => { const x = window.__J.ultU.x; return document.getElementById('hsEsc')?.textContent.includes('Qual peça') ? (x < -5 ? 0 : x < 3 ? 1 : 2) : 0; } },

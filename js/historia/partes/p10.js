@@ -15,7 +15,7 @@ const K10 = {
 const CASOS = ['p10.foto', 'p10.pratos', 'p10.cartas'], NOME = { 'p10.foto': 'p10.c.foto', 'p10.pratos': 'p10.c.pratos', 'p10.cartas': 'p10.c.cartas' };
 const calma = h => h.hist.conforto.semPressa ? h.M.HIST.semPressa : 1; // "sem pressa": estica janela e reflexo sem mexer na dificuldade
 const via = h => h.decidiu('escolha') || 'B', por = (h, a, b, c) => ({ A: a, B: b, C: c })[via(h)], eu = h => h.M.api.S.players.get('h');
-const feito = (h, c) => h.hist.resolvidos.includes(c) || !!h.vars['c.' + c], fecha = (h, c) => { h.vars['c.' + c] = 1; return h.resolvido(c, NOME[c]); }, quantos = h => CASOS.filter(c => feito(h, c)).length;
+const feito = (h, c) => h.resolvidos.includes(c) || !!h.vars['c.' + c], fecha = (h, c) => { h.vars['c.' + c] = 1; return h.resolvido(c, NOME[c]); }, quantos = h => CASOS.filter(c => feito(h, c)).length;
 const reac = h => h.M.HIST.dific[h.dif].reacao * calma(h), naSaida = (h, f) => (h.M.saida ||= []).push(f), dAng = (a, b) => { let d = (b - a) % (2 * PI); if (d > PI) d -= 2 * PI; if (d < -PI) d += 2 * PI; return d; };
 
 // ---------- o vilarejo, com a casa da infância e os esconderijos (os mesmos em 1990 e hoje) ----------

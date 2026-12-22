@@ -27001,8 +27001,8 @@ function srvBuy(p, item) {
   if (!it || !(it.price || it.equip)) return;
   if (!p.alive) return err('Você está morto');
   if (dmv() === 2) return err('Na corrida armada a arma vem de cada abate');
-  const free = S.st.mode === 'dm' || S.phase === 'warmup';
-  if (!(free || S.phase === 'freeze' || (S.phase === 'live' && now < S.liveStart + RC.buy))) return err('Tempo de compra acabou');
+  const pago = HS.on && HS.m.lojaPaga(), free = !pago && (S.st.mode === 'dm' || S.phase === 'warmup'); /* a aula de compra da história cobra de verdade */
+  if (!(free || pago || S.phase === 'freeze' || (S.phase === 'live' && now < S.liveStart + RC.buy))) return err('Tempo de compra acabou');
   if (isR() && TEAMW[item] && TEAMW[item] !== p.team) return err(it.slot === 'nade' ? 'Essa granada é do outro time' : 'Essa arma é do outro time');
   if (isR() && !free && !(SPAWNS[p.team === 'ct' ? 'b' : 'a'] || []).some(sp => Math.hypot(sp[0] - p.pos[0], sp[2] - p.pos[2]) < 16)) return err('Fora da zona de compra: volte para a base do seu time');
   let cost = free ? 0 : it.price;
@@ -36285,7 +36285,7 @@ function renderBuy() {
   const el = $('#buy');
   el.classList.toggle('hidden', !C.buyOpen);
   if (!C.buyOpen) { hudCache.buy = null; return; }
-  const free = C.st?.mode === 'dm' || C.phase === 'warmup', money = me.money;
+  const free = !(HS.on && HS.m.lojaPaga()) && (C.st?.mode === 'dm' || C.phase === 'warmup'), money = me.money;
   const card = (id, gear) => {
     const w = W[id], up = id === 'helmet' && me.armor >= 100 && !me.helmet, pr = free ? 0 : up ? 350 : id === 'helmet' && me.helmet && me.armor < 100 ? W.kevlar.price : w.price, own = G.inv.primary === id || G.inv.secondary === id || (id === 'kevlar' && me.armor >= 100) || (id === 'helmet' && me.helmet && me.armor >= 100) || (w.slot === 'nade' && G.inv[id] >= (id === 'flash' ? 2 : 1));
     const skin = PROF.data?.equipped?.[id] || '', url = gear ? null : thumbURL(id, skin), cls = own ? ' own' : pr > money ? ' no' : '';
@@ -36395,7 +36395,7 @@ addEventListener('keydown', e => {
     return;
   }
   if (e.code === 'Tab') e.preventDefault(); /* o Tab nunca troca o foco no jogo */
-  if (bindIs(code, 'board')) { e.preventDefault(); C.showBoard = true; return; }
+  if (bindIs(code, 'board')) { e.preventDefault(); if (!(HS.on && HS.m.semPlacar())) C.showBoard = true; return; }
   if (C.buyOpen && (bindIs(code, 'buy') || e.code === 'Escape')) { e.preventDefault(); closeBuy(); return; }
   if (CAMPO.painel && (bindIs(code, 'pick') || e.code === 'Escape')) { e.preventDefault(); ctPainel(false); return; } /* campo de tiro: estação de armas */
   if (!locked()) return;
@@ -38399,7 +38399,7 @@ $('#btnTeam').onclick = () => { switchTeam(); setTimeout(teamBtn, 400); };
 $('#btnGG').onclick = () => sendToHost({ t: 'vote', k: 'gg' });
 $('#btnTout').onclick = () => sendToHost({ t: 'vote', k: 'pause' });
 $('#click').onclick = () => requestLock();
-$('#btnLeave').onclick = () => uiConfirm('Sair da partida?', HS.on ? 'Você volta ao menu. O progresso fica no último checkpoint.' : NET.isHost ? 'Você é o host: a sala fecha e todos voltam para o menu.' : 'Você volta para o menu. Com o mesmo nome, dá para voltar pelo código em até 10 minutos.', 'Sair', leaveGame);
+$('#btnLeave').onclick = () => uiConfirm('Sair da partida?', HS.on ? HS.m.avisoSair() : NET.isHost ? 'Você é o host: a sala fecha e todos voltam para o menu.' : 'Você volta para o menu. Com o mesmo nome, dá para voltar pelo código em até 10 minutos.', 'Sair', leaveGame);
 async function telaCheia() {
   try { if (!(await lockKeyboard())) await document.documentElement.requestFullscreen(); toast(NET.kbLock ? 'Tela cheia (Ctrl liberado para agachar)' : 'Tela cheia', 3); } catch (e) { toast('Tela cheia não disponível', 2); }
 }
@@ -39467,7 +39467,7 @@ function histTele(x, y, z, yaw) { // põe o jogador noutro lugar sem o host recu
 function histApi() {
   return { get now() { return now; }, get COL() { return COL; }, get world() { return world; }, get curMap() { return curMap; }, get curMapId() { return curMapId; }, get inGame() { return inGame; }, get ZD() { return ZD; }, get WARM() { return WARM; }, get MAP_ANIM() { return MAP_ANIM; },
     HS, THREE, me, C, S, G, W, R, NET, CFG, MAPS, ZC, Z, BIND, DS, AVT, PROF, FF, LB, scene, camera, vmScene, renderer, sun, hemi, keys, smokes, nades,
-    buildMap, B, casa, border, floor, stairs, mir, worldMat, mc, mcE, canvasTex, disposeGroup, mergeParts, moveBody, blockedAt, trace, losClear, footFree, footFreeH, segClear, segClearH, colQuery,
+    buildMap, B, casa, border, floor, stairs, mir, worldMat, mc, mcE, canvasTex, disposeGroup, mergeParts, mergeMeshes, moveBody, blockedAt, trace, losClear, footFree, footFreeH, segClear, segClearH, colQuery,
     playerModel, pmJunta, zombieModel, zAnimInit, zAnimHuman, zAnimDead, zBoxes, zFlinch, zSize, gunModel, nameSprite, tpPose, tpArm, tpInfo, tpMorto, tpMuzzle, setRemoteGun, avtRemoto, avtEnt, avtFinos, avtDespir, avtMod, avtLimpa, cloneShared,
     puff, tracer, impact, muzzleFlash, bloodSplat, showHitmarker, play, SND, tn, nz, vox, audioInit, updateListener, addFx, boomFx, clearFx,
     srvStartMatch, srvAddPlayer, srvSpawn, srvState, srvInvSync, srvDamage, srvStartRound, srvEndRound, setTeam, sendToHost, equip, wMag, broadcast, pickSpawn, enterGame, leaveGame, skEnvio, zHurt, zSpawnOne, zClearDynamic, zAbrePorta, zBuildWalk, zRoomAt, zKill, campEnergia, histTele, saneSt, mapOk: id => Object.hasOwn(MAPS, id),

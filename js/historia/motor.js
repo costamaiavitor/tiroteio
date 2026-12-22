@@ -1,7 +1,7 @@
 // Motor da história: HS.m. Entra, troca de mapa, roda a etapa atual, congela o mundo, cuida da morte e do checkpoint, e responde aos ganchos do index.html.
 // Fora da história nada disto é baixado. O jogo chega pela API injetada (histApi).
 import { HIST } from '../../historia_config.js';
-import { novaHistoria, junta, histNovo, histLimpa, checkpoint, cpRestaura, venceParte, recomeca, paga } from './estado.js';
+import { novaHistoria, junta, histNovo, histLimpa, checkpoint, cpRestaura, venceParte, recomeca, zeraParte, paga } from './estado.js';
 import { monta, entrada, EXTENSO } from './texto.js';
 import { tarefa, agenda } from './roteiro.js';
 import { ponte } from './corpo.js';
@@ -73,7 +73,7 @@ export function cria(base) {
     guarda() { // checkpoint: só com o jogador vivo e no chão
       const p = S.players.get('h'); if (!p?.alive || !me.alive) return false; const armas = ['primary', 'secondary', 'third'].map(k => p.inv[k]).filter(Boolean).map(id => ({ id, mag: G.ammo[id]?.mag | 0, res: G.ammo[id]?.res | 0 })), gr = {}; for (const k of GRAN) if (p.inv[k]) gr[k] = p.inv[k];
       const cp = checkpoint({ parte: M.n, etapa: M.etapa.id, pos: [me.pos.x, me.pos.y, me.pos.z], yaw: me.yaw, vida: p.hp, colete: p.armor || 0, capacete: !!p.helmet, armas, cur: G.cur, granadas: gr, pontos: p.money | 0, itens: [...M.itens], prazo: M.prazo ? M.prazo.resta : null, vars: { ...M.vars }, treino: M.treino });
-      M.cp = cp; if (M.real - (M.tVolta ?? -9) > 1) M.mortes = 0; M.erros = 0; /* a etapa que guarda logo ao voltar do checkpoint não é progresso: a ajuda da 2.ª e da 3.ª morte continua valendo */ const atoDe = id => M.parte.etapas.find(x => x.id === id)?.ato; if (!M.cpAto || M.cpAto.parte !== M.n || atoDe(M.cpAto.etapa) !== M.etapa.ato) M.cpAto = structuredClone(cp); if (!M.treino) { M.hist.checkpoint = cp; M.hist.cpAto = M.cpAto; M.hist.mortesCp = M.mortes; M.grava(); } M.hud.cartao('salvo', 'CHECKPOINT', M.tx('ui.salvo'), 2.4); return true;
+      M.cp = cp; if (M.real - (M.tVolta ?? -9) > 1) M.mortes = 0; M.erros = 0; /* a etapa que guarda logo ao voltar do checkpoint não é progresso: a ajuda da 2.ª e da 3.ª morte continua valendo */ const atoDe = id => M.parte.etapas.find(x => x.id === id)?.ato; if (!M.cpAto || M.cpAto.parte !== M.n || atoDe(M.cpAto.etapa) !== M.etapa.ato) M.cpAto = structuredClone(cp); if (!M.treino) { M.hist.checkpoint = cp; M.hist.cpAto = M.cpAto; M.hist.mortesCp = M.mortes; M.grava(); } M.hud.cartao('salvo', 'PROGRESSO SALVO', M.tx('ui.salvo'), 2.4); return true;
     },
     carga() { const L = M.parte?.etapas || [], e = pend ? L.find(x => x.id === pend.id) : M.etapa || L[0], n = M.nCarga; return { sub: 'O CASO 413', tit: EXTENSO[n] ? 'PARTE ' + EXTENSO[n] : 'DESAFIO', lugar: e?.lugar && M.tab[e.lugar] ? M.tx(e.lugar) : '', dica: monta(GERAL['ui.carga.' + Math.floor(Math.random() * 6)][1], M.hist, base.kN) }; }, // tela de carregar
     volta(ato) { M.morto = null; M.tVolta = M.real; M.hud.meio(); const c = ato ? M.cpAto || M.cp : M.cp; if (ato && c) { M.mortes = 0; M.cp = c; if (!M.treino) { M.hist.checkpoint = c; M.hist.mortesCp = 0; M.grava(); } } if (!c) { M.vaiPara(M.etapa.id); return; } const r = cpRestaura(c, M.mortes, id => W[id] ? base.wMag(id) : 0); M.vaiPara(r.etapa, r); },
@@ -83,12 +83,12 @@ export function cria(base) {
       M.menu.fim({ n, nova, xp: pg ? HIST.pago.xp[n - 1] : 0 });
     },
     novaMais() { novaHistoria(M.hist); M.grava(); },
-    recomeca(n) { recomeca(M.hist, n); M.grava(); },
+    recomeca(n) { recomeca(M.hist, n); M.grava(); }, zeraParte(n) { zeraParte(M.hist, n); M.grava(); },
     // ---------- mundo parado / jogador travado ----------
     para(k) { paradas.add(k); HS.parado = true; }, solta(k) { paradas.delete(k); HS.parado = paradas.size > 0; }, prende(k) { travas.add(k); }, larga(k) { travas.delete(k); },
     cai(e) { // erro do módulo: nunca deixa o mundo parado; tenta o checkpoint uma vez e depois sai para o menu
       console.warn('história: erro na etapa ' + M.etapa?.id, e); M.registro.push('ERRO ' + M.etapa?.id + ': ' + (e?.stack || e)); if (M.robo) { M.robo.erro = String(e?.stack || e); M.principal = null; paradas.clear(); HS.parado = false; return; }
-      paradas.clear(); travas.clear(); HS.parado = false; M.dlg = M.esc = null; if (M.erros++) { M.saiuPorErro = true; base.leaveGame('A história encontrou um erro e voltou ao menu. Seu progresso está no último checkpoint.'); return; } base.toast('Algo deu errado: voltando ao último checkpoint', 4); M.mapaId = ''; M.volta();
+      paradas.clear(); travas.clear(); HS.parado = false; M.dlg = M.esc = null; if (M.erros++) { M.saiuPorErro = true; base.leaveGame('A história encontrou um erro e voltou ao menu. Seu progresso está no último ponto salvo.'); return; } base.toast('Algo deu errado: voltando ao último ponto salvo', 4); M.mapaId = ''; M.volta();
     },
     anda(dt) { // roteiro: dt = tempo de jogo que passou (0 com o mundo parado)
       if (pend) { if (!M.trocaT) M.trocaT = setTimeout(() => { M.trocaT = 0; try { M.troca(); } catch (e) { M.cai(e); } }, 0); return; }
@@ -125,7 +125,8 @@ export function cria(base) {
     morreu(v) { if (v.id !== 'h' || M.regime === 'rodadas') return false; if (!M.morto) M.morre(); return true; },
     abate: (v, a, hs) => M.partida.abate(v, a, hs), elenco: () => HS.on, botBuy: p => M.partida.botBuy(p), fim: m => M.partida.fim(m), depois: () => true, loja: () => !!M.regra.loja || (M.regime === 'rodadas' && M.partida.loja()), get lanternaK() { return ['ouro', 'max'].includes(M.hist.bonusTeste) ? HIST.lanternaLilas : 1; },
     zNasce(z, c) { if (M.pontoZ) c.splice(0, c.length, M.pontoZ(z, c)); },
-    temUso: () => !!M.uso, mouseSolto: () => M.menu.aberto || !!M.painel,
+    temUso: () => !!M.uso, mouseSolto: () => M.menu.aberto || !!M.painel || performance.now() - (M.soltou ?? -1e4) < 400, /* a trava que a própria caderneta soltou pode avisar depois de ela fechar: não é pedido de pausa */ prende() { M.soltou = performance.now(); base.requestLock(); setTimeout(() => { if (HS.on && base.inGame && !base.locked() && !window.__simLock && !M.menu.aberto && !M.painel && document.getElementById('pause').classList.contains('hidden')) document.getElementById('click').classList.remove('hidden'); }, 450); },
+    lojaPaga: () => !!M.regra.loja, semPlacar: () => M.regime === 'explora' && !M.regra.placar, avisoSair: () => M.treino ? 'Você volta ao menu. Esta partida é repetida e não fica guardada.' : M.hist.testeAberto ? 'Sair agora conta como reprovação no Teste: os recrutas ficam mais fracos e o ouro sai do alcance.' : 'Você volta ao menu. O progresso fica no último ponto salvo.',
     acao(a, code) { // ações do jogo; true = a história ficou com ela
       if (M.morto) { if (a === 'fire' || a === 'use' || a === 'jump') teclaMorte('Enter'); return true; } if (M.esc && (a === 'fire' || a === 'next' || a === 'prev')) { M.esc.mouse(a); return true; } if (M.dlg || M.esc || M.nota || M.digita) { if (a === 'fire' || a === 'use' || a === 'jump') { if (M.dlg) M.dlg.avanca(); else if (M.nota) M.nota.fecha(); } return true; } if (HS.parado || M.cam) return true;
       if (M.hist.conforto.alternar && (a === 'crouch' || a === 'sprint' || a === 'use')) { M.liga[a] = M.liga[a] > base.now ? 0 : base.now + (a === 'use' ? 12 : 1e9); if (a !== 'use' && M.liga[a]) M.liga[a === 'crouch' ? 'sprint' : 'crouch'] = 0; }
@@ -176,7 +177,7 @@ export function cria(base) {
     if (!L.length || L.some(id => G.ammo[id].mag > 0 || G.ammo[id].res > 0)) return; for (const id of L) G.ammo[id].res = base.wMag(id); base.play('uiTick');
   }
   function telaMorte() { const m = M.morto, b = [M.tx('ui.morte.volta'), ...(m.ato ? [M.tx('ui.morte.ato')] : [])]; M.hud.meio('morte', `<div class="fl"></div><div class="fl"></div><h1>${M.tx('ui.morte')}</h1>${m.motivo ? `<p>${M.tx(m.motivo)}</p>` : ''}${m.ato ? b.map((t, i) => `<p><span class="hsk">${i + 1}</span>${i === m.sel ? '<u>' + t + '</u>' : t}</p>`).join('') : ''}`, '#fff3d8'); }
-  function teclaMorte(c) { const m = M.morto; if (m.t < .35) return true; if (m.ato && (c === 'ArrowDown' || c === 'ArrowUp')) { m.sel = 1 - m.sel; telaMorte(); return true; } if (c === 'Digit2' && m.ato) { M.volta(true); return true; } if (c === 'Digit1' || c === 'Enter' || c === 'Space') { M.volta(m.sel === 1); return true; } return false; }
+  function teclaMorte(c) { const m = M.morto; if (m.t < .35) return true; if (m.ato && (c === 'ArrowDown' || c === 'ArrowUp')) { m.sel = 1 - m.sel; telaMorte(); return true; } if (/^(Digit|Numpad)2$/.test(c) && m.ato) { M.volta(true); return true; } if (/^(Digit|Numpad)1$/.test(c) || c === 'Enter' || c === 'NumpadEnter' || c === 'Space') { M.volta(m.sel === 1); return true; } return false; }
   const _d = new V3(), _p = new V3(), _o = new V3();
   function escolheUso(dt) { // o ponto de usar mais no centro da mira, dentro do alcance e à vista
     const K = HIST.usar; let m = null, mc = -1; if (me.alive && !HS.parado && !M.cam && !M.morto) { { const c = Math.cos(me.pitch); _d.set(-Math.sin(me.yaw) * c, Math.sin(me.pitch), -Math.cos(me.yaw) * c); _o.copy(me.pos); _o.y += me.crouch ? 1.05 : 1.6; } for (const u of M.usaveis) { if (u.se && !u.se()) continue; const q = u.p(); if (!q) continue; _p.set(q.x, q.y, q.z).sub(_o); const l = _p.length(), r = u.raio || K.alcance; if (l > r) continue; const c = l < .9 ? 1 : _p.dot(_d) / l; if (c < (u.cone ?? K.cone) || c < mc) continue; if (l > 1) { const t = base.trace(_o, _p.multiplyScalar(1 / l), l, null); if (t.t < l - .7) continue; } m = u; mc = c; } }

@@ -6,7 +6,7 @@ import p01 from './p01.js';
 const PI = Math.PI, L_ = -PI / 2, O_ = PI / 2, N_ = 0, S_ = PI, LILAS = 0xc9a7ff, OURO = 0xffc23c, hip = Math.hypot; // olhar: leste, oeste, norte, sul
 const via = h => h.decidiu('escolha') || 'B', tri = (h, a, b, c) => ({ A: a, B: b, C: c })[via(h)] ?? b, mao = h => h.decidiu('maoAbenhata') === true;
 const caso = (h, k) => h.vars['k_' + k] ?? h.hist.casos[k], poeCaso = (h, k, v) => { h.vars['k_' + k] = v; h.caso(k, v); }; // no treino vale só nesta partida
-const feito = (h, c) => !!h.vars['c_' + c] || h.hist.resolvidos.some(r => r === 'p12.' + c), ja = (h, re) => h.hist.resolvidos.some(r => re.test(r)), oito = h => [...'ABCDEFGH'].every(x => h.hist.cartoes.includes(x));
+const feito = (h, c) => !!h.vars['c_' + c] || h.resolvidos.some(r => r === 'p12.' + c), ja = (h, re) => h.resolvidos.some(r => re.test(r)), oito = h => [...'ABCDEFGH'].every(x => h.hist.cartoes.includes(x));
 // números desta parte
 const K = {
   porta: { gasta: .022, volta: .4 }, // por zumbi encostado, por s; o que o Galdino conserta entre dois grupos
@@ -261,9 +261,9 @@ function* trofeus(h) {
 function* foge(h, i) {
   const v = h.vars, T = PT.trofeus, V = [T.v1, T.v2, T.v3][i], F = [[-4, .75, 0], [0, .6, 2], [6.4, .7, 4]]; v.tf |= 0; h.guarda(); h.tele(V, S_); h.luz(.3); h.objetivo('p12.o.foge', 'p12.l.acervo'); h.pensar('p12.d.foge'); h.som('p12.s.facho', null, 'beep'); yield h.fala(v.tf ? 'p12.tr.a1b' : ['p12.tr.a1', 'p12.tr.a2']);
   const G = F.map(([z]) => h.adereco((g, N) => { const c = new N.Mesh(new N.CylinderGeometry(.3, K.facho, 4, 18, 1, true), new N.MeshBasicMaterial({ color: 0xfff0c0, transparent: true, opacity: .14, side: N.DoubleSide, depthWrite: false })), d = new N.Mesh(new N.CylinderGeometry(K.facho, K.facho, .03, 22), new N.MeshBasicMaterial({ color: 0xfff0c0, transparent: true, opacity: .4 })); c.position.y = 2; d.position.y = .04; g.add(c, d); g.position.z = z; })); let t = 0, visto = 0;
-  while (v.tf < 5) { const [r] = yield h.qualquer([h.chegar([0, 8.8], 1.5), () => { t += h.dt / calma(h) * (v.tf >= 3 ? .55 : 1); let na = false; F.forEach(([z, w, f], k) => { const x = Math.sin(t * w + f) * 12; G[k].position.x = x; if (hip(h.pos.x - x, h.pos.z - z) < K.facho) na = true; }); visto = Math.max(0, visto + (na ? h.dt : -2 * h.dt)); h.barra('facho', 'ui.visto', visto > 0 ? 1 - visto / (K.pego * calma(h)) : null, '', '#ff5a4d'); return visto > K.pego * calma(h) ? { v: 1 } : undefined; }]); h.barra('facho', '', null); if (!r) { h.luz(1); return; }
+  while (v.tf < 5) { const [r] = yield h.qualquer([h.chegar([0, 8.8], 2.4), () => { t += h.dt / calma(h) * (v.tf >= 3 ? .55 : 1); let na = false; F.forEach(([z, w, f], k) => { const x = Math.sin(t * w + f) * 12; G[k].position.x = x; if (hip(h.pos.x - x, h.pos.z - z) < K.facho) na = true; }); visto = Math.max(0, visto + (na ? h.dt : -2 * h.dt)); h.barra('facho', 'ui.visto', visto > 0 ? 1 - visto / (K.pego * calma(h)) : null, '', '#ff5a4d'); return visto > K.pego * calma(h) ? { v: 1 } : undefined; }]); h.barra('facho', '', null); if (!r) { h.luz(1); return; }
     v.tf++; visto = 0; h.errou(); h.toca('hsErro'); yield h.preto(1, .25); h.tele(V, S_); h.guarda(); yield h.preto(0, .25); h.diz(v.tf >= 3 ? 'p12.tr.a4' : 'p12.tr.a3'); }
-  G.forEach(g => g.userData.tira()); h.luz(1); yield h.fala('p12.tr.a5'); yield h.chegar([0, 8.8], 1.5); // cinco vezes pego: os fachos apagam
+  G.forEach(g => g.userData.tira()); h.luz(1); yield h.fala('p12.tr.a5'); yield h.chegar([0, 8.8], 2.4); // cinco vezes pego: os fachos apagam
 }
 // a defesa da escadaria, com todo mundo ao mesmo tempo: a frente, o escuro e tudo junto
 function* defende(h) {

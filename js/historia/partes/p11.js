@@ -2,6 +2,7 @@
 // batidas, a fonte que respira, o cano até a Torre d'água, a Hora do Sino no Sanatório e a roda dos expostos do convento.
 // Conta de atores: até 6 vivos na Vila e no Sanatório (contando a Lia e a Célia); até 12 nos mapas da mina, que são novos e pequenos.
 import { enfeites } from '../mapa.js';
+import { codificar } from '../../avatar/avatar.js';
 const PI = Math.PI, L_ = -PI / 2, O_ = PI / 2, N_ = 0, S_ = PI, hip = Math.hypot, cl = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
 // números desta parte (lista de três = Fácil, Normal, Difícil)
 const K = {
@@ -13,13 +14,13 @@ const K = {
 const CASOS = ['p11.fitas', 'p11.nomes', 'p11.capela'], NOME = { 'p11.fitas': 'p11.c.fitas', 'p11.nomes': 'p11.c.nomes', 'p11.capela': 'p11.c.capela' };
 const calma = h => h.hist.conforto.semPressa ? h.M.HIST.semPressa : 1; // "sem pressa": estica janela e reflexo sem mexer na dificuldade
 const via = h => h.decidiu('escolha') || 'B', por = (h, a, b, c) => ({ A: a, B: b, C: c })[via(h)], mao = h => h.decidiu('maoAbenhata') === true;
-const feito = (h, c) => h.hist.resolvidos.includes(c) || !!h.vars['c.' + c], quantos = h => CASOS.filter(c => feito(h, c)).length;
+const feito = (h, c) => h.resolvidos.includes(c) || !!h.vars['c.' + c], quantos = h => CASOS.filter(c => feito(h, c)).length;
 const fecha = function* (h, c) { h.vars['c.' + c] = 1; yield h.resolvido(c, NOME[c]); h.guarda(); };
 const uma = function* (h, k, g) { if (h.vars[k]) return; yield* g(); h.vars[k] = 1; h.guarda(); }; // conversa que não se repete depois de morrer
 const fita = (h, id) => { if (!h.M.treino && !h.hist.fitas.includes(id)) { h.hist.fitas.push(id); h.M.grava(); } };
 const lia = (h, p, op = {}) => { const a = h.npc('Lia', p, op); if (!op.modo) h.segue(a); return a; };
 const celia = (h, p, op = {}) => { if (via(h) !== 'A') return null; const a = h.npc('Célia', p, op); if (!op.modo) h.segue(a); return a; };
-function armado(h) { const i = h.M.api.S.players.get('h').inv; if (!i.primary) h.arma('mp5', { res: 120 }); if (!i.secondary) h.arma(h.hist.resolvidos.some(x => /casas|pratos/.test(x)) ? 'python' : 'usp', { res: 60, equipa: false }); if (!h.vars.col) { h.vars.col = 1; h.colete(60, true); } if (h.hist.deducao.includes('p10') && !h.vars.bonus) { h.vars.bonus = 1; h.colete(100, true); h.cartao('p11.x.vant', 'p11.x.vant1', 6); } }
+function armado(h) { const i = h.M.api.S.players.get('h').inv; if (!i.primary) h.arma('mp5', { res: 120 }); if (!i.secondary) h.arma(h.resolvidos.some(x => /casas|pratos/.test(x)) ? 'python' : 'usp', { res: 60, equipa: false }); if (!h.vars.col) { h.vars.col = 1; h.colete(60, true); } if (h.hist.deducao.includes('p10') && !h.vars.bonus) { h.vars.bonus = 1; h.colete(100, true); h.cartao('p11.x.vant', 'p11.x.vant1', 6); } }
 function caixa(h, p, txt = 'p11.u.municao') { h.adereco(g => { const m = h.malha(.8, .45, .5, 0x4a4632), f = h.malha(.82, .08, .52, 0xc8a050, .4); m.position.set(p[0], .23, p[1]); f.position.set(p[0], .32, p[1]); g.add(m, f); }); h.ponto(p, { txt, alt: .4, repete: 1 }, function* () { const i = h.M.api.S.players.get('h').inv; for (const k of ['primary', 'secondary', 'third']) if (i[k]) h.municao(i[k]); }); }
 const novos = (h, n) => h.M.atores.vivos().length + n <= 6, dentro = (p, [a, b, c, d], m = 0) => p.x > a - m && p.x < b + m && p.z > c - m && p.z < d + m;
 const quieto = h => !h.M.dlg && !h.M.nota && !h.M.esc && !h.M.digita && !h.M.cam && h.vivo;
@@ -138,7 +139,11 @@ function* desce(h, l, n) { // o poço sobe em volta da gaiola; cada Afogado agar
     if (t > K.elevador.cada * h.prazoK && viv.length < 3 && p < .86) { t = 0; const q = GARRA[(Z.length * 2 + n + (Math.random() * 2 | 0)) % 6]; if (!viv.some(a => hip(a.pos.x - q[0], a.pos.z - q[1]) < .8)) { const a = h.zumbi([q[0], -1.3, q[1]], { voo: true, vida: 70 }); let g = 1.4; a.cerebro = (b, dt, H) => { b.pos.y = Math.min(.35, b.pos.y + dt * 1.3); b.preso_ = b.pos.y > .3; H.vira(b, H.yawPara(b.pos, { x: 0, z: 0 }), 1, 1); if (b.preso_ && h.dist(b) < 1.25 && (g -= dt) <= 0) { g = 1.6; h.M.danoJog(10 * h.M.HIST.dific[h.dif].dano, b.pos, b); h.toca('snarl', b); } }; Z.push(a); h.som('p11.s.garra', a, 'groan'); if (Z.length === 1 && n === 0) h.diz('p11.li.garra'); } }
     h.barra('ele', 'p11.b.desce', p, peso ? h.t('p11.b.peso') + ' ' + peso : '', peso ? '#ff5a4d' : '#ffb020'); yield; }
   h.barra('ele', '', null); for (const a of Z) h.tira(a); faixa.userData.tira(); fecha_(); h.toca('hsTranca', [0, -2]); h.treme(.3); void l; }
-const gente = (h, nome, L) => L.map(([x, z, ox, oz, pose, esc], i) => h.npc(nome, [x, z], { id: nome + i, olha: [ox, oz], pose: pose || '', escala: esc || 1 })); // parados no tempo
+const V58 = (tronco, cor, calca, corCalca, op = {}) => codificar({ pele: 'morena', cabelo: 'curto', corCabelo: 'preto', barba: 'nenhuma', chapeu: 'nenhum', colete: 'nenhum', luvas: 'nenhuma', mochila: 'nenhuma', olho: 'castanho', calcado: 'sapato_social', ...op, tronco, calca, cores: { tronco: cor, calca: corCalca, ...op.cores } });
+// roupa dos parados no tempo: sem isto o sorteio põe um soldado de 1958 de bermuda. No baile, os pares alternam as duas
+const ROUPA = { 'Mineiro': [V58('flanela', '#6a6258', 'jeans', '#3a3630', { calcado: 'bota_trabalho', barba: 'por_fazer' })], 'Aluno': [V58('polo', '#d8d4c8', 'social', '#2f3a4a', { pele: 'media' })], 'Professora': [V58('camiseta_longa', '#8a7a86', 'social', '#4a4048', { pele: 'clara', cabelo: 'coque', corCabelo: 'castanho', formato: 'fino' })], 'Soldado': [V58('farda', '#6a7058', 'cargo', '#5a6048', { cabelo: 'militar', calcado: 'coturno', chapeu: 'quepe', cores: { chapeu: '#56603c' } })], 'Homem de jaleco': [V58('jaqueta_campo', '#d0d2cc', 'social', '#3a3c40', { pele: 'clara', corCabelo: 'grisalho', cabelo: 'lateral' })],
+  'Par': [V58('polo', '#d8d0bc', 'social', '#3a3436', { cabelo: 'lateral' }), V58('camiseta_longa', '#a8506a', 'social', '#5a2a3a', { pele: 'media', cabelo: 'longo_solto', corCabelo: 'castanho_escuro', formato: 'fino' })] };
+const gente = (h, nome, L) => L.map(([x, z, ox, oz, pose, esc], i) => h.npc(nome, [x, z], { id: nome + i, av: ROUPA[nome][i % ROUPA[nome].length], olha: [ox, oz], pose: pose || '', escala: esc || 1 })); // parados no tempo
 const mesas = (h, L, cor = 0x5a4632) => { for (const [x, z, w, H, d] of L) { ponto(h, x, H / 2, z, w, H, d, cor); h.colisor({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, minY: 0, maxY: H }); } };
 function manivela(h, l, s, op = {}) { let p = 0; return () => { if (h.robo) return { v: 1 }; const perto = h.M.atores.vivos('zumbi').some(a => hip(a.pos.x - l.pos.x, a.pos.z - l.pos.z) < 2.6), ok = !perto && (!op.se || op.se()); p = cl(p + (ok ? h.dt / s : perto ? -h.dt / 30 : 0)); h.barra('ele', op.rot || 'p11.b.cabo', p, perto ? h.t('p11.b.larga') : '', perto ? '#ff5a4d' : '#ffb020'); if (p >= 1) { h.barra('ele', '', null); return { v: 1 }; } }; }
 const paraLia = (h, l, a) => { a.cerebro = (b, dt, H) => { if (h.dist(b) < 2 || b.vida < b.vidaMax) { b.cerebro = null; return; } H.anda(b, l.pos, 2, dt, 1.1); }; return a; }; // vai na manivela, não no Dan

@@ -54,7 +54,7 @@ function chuva(h) { // riscos em volta do jogador
 const TETOS = [[-27, -17, -23, -15], [-14.5, -6.5, -23, -17], [-4, 4, -23, -13], [10, 18, -23, -15], [21, 29, -23, -13], [-24, -16, -9, -3], [-9, -3, -9, -3], [11, 21, -10, -4]].flatMap(([a, b, c, d]) => [[a, b, c, d], [-b, -a, -d, -c]]); // dentro de casa não chove
 const VENTO = (h, s) => h.paralelo((function* () { for (;;) { h.toca('hsVento'); yield h.espera(s); } })());
 function* encerra(h, id, txt) { h.vars['f' + id.slice(3)] = 1; yield h.resolvido(id, txt); h.guarda(); }
-const feito = (h, id) => !h.M.treino && h.hist.resolvidos.includes(id) || !!h.vars['f' + id.slice(3)], quantos = h => CASOS5.filter(c => feito(h, c)).length;
+const feito = (h, id) => !h.M.treino && h.resolvidos.includes(id) || !!h.vars['f' + id.slice(3)], quantos = h => CASOS5.filter(c => feito(h, c)).length;
 // ---------- ATO UM: a subida ----------
 function* subida(h) {
   const me = h.M.api.me, lia = h.npc('Lia', [13.4, 12.2], { voo: true }); lia.cerebro = () => { }; let piso = null, ocupado = false; const gente = {};
@@ -144,7 +144,7 @@ function* antena(h, pi) { // a tempestade empurra a antena; o jogador segura e c
     h.barra('sin', '', null); h.barra('ok', '', null); yield h.diz(FAL[r]); }
   ven.cancela(); h.amb.temp = .8; h.pista('p5.pt.la'); yield h.fala('p5.an.7'); h.lista(); yield* encerra(h, 'p5.antena', 'p5.c.antena'); }
 function* dia(h) {
-  const v = h.vars; if (!h.M.treino && h.hist.resolvidos.includes('p5.pipas')) Object.assign(v, { pa: 1, pb: 1, pc: 1, pd: 1, pipas: 4 }); h.amb = { farm: 1, temp: 1 }; let k = 1; h.paralelo((function* () { for (;;) { const a = Math.min(h.amb.farm, h.amb.temp); if (Math.abs(a - k) > .003) { k += Math.sign(a - k) * Math.min(Math.abs(a - k), .04); h.luz(k); } yield; } })());
+  const v = h.vars; if (!h.M.treino && h.resolvidos.includes('p5.pipas')) Object.assign(v, { pa: 1, pb: 1, pc: 1, pd: 1, pipas: 4 }); h.amb = { farm: 1, temp: 1 }; let k = 1; h.paralelo((function* () { for (;;) { const a = Math.min(h.amb.farm, h.amb.temp); if (Math.abs(a - k) > .003) { k += Math.sign(a - k) * Math.min(Math.abs(a - k), .04); h.luz(k); } yield; } })());
   const mj = h.npc('Mãe Joana', [.4, -11.8], { olha: [0, -5] }), gr = h.npc('Dona Graça', [-9, -14.4], { olha: [-8, -10] }), pi = h.npc('Pipoca', [7.2, -12.2], { olha: [5, -9] }), tu = h.npc('Tunico', [3.4, 2.4], { olha: [3, -4] }), ra = h.npc('Rafa', [26.6, -11.4], { olha: [22, -11] }), lia = h.npc('Lia', [-3.8, -11.6], { olha: [-3, -6] }); [mj, gr, pi, lia].forEach(a => h.olha(a));
   const pronto = () => v.d1 != null && v.d2 != null && v.d3 != null; h.itens = () => pronto() ? [] : [['p5.o.i1', v.d1 != null], ['p5.o.i2', v.d2 != null], ['p5.o.i3', v.d3 != null]]; h.lista = () => h.objetivo(pronto() ? 'p5.o.pronto' : 'p5.o.prepara', 'p5.l.morro', h.itens()); h.lista();
   if (!v.falou) { yield h.fala(['p5.mj.4', 'p5.mj.5', 'p5.lia.3']); h.pista('p5.pt.pipas'); v.falou = 1; h.guarda(); }
@@ -216,7 +216,7 @@ function* homem(h) {
   h.luz(.6); const t = h.npc('Homem de terno', [26.4, -19.4], { olha: [23, -16] }); h.olha(t); let n = 0; for (const [p, f, y] of [[[22.4, -21.4], 'p5.te.1', .3], [[28.3, -18.4], 'p5.te.2', 1.6], [[24.5, -13.9], 'p5.te.3', 1.1]]) h.ponto(p, { txt: 'ui.examinar', alt: y, raio: 2.8, cone: .72 }, function* () { yield h.fala(f); n++; });
   yield h.chegar([22.6, -16.2], 1.8); yield h.fala('p5.te.a'); yield h.ate(() => n >= 3); h.objetivo('p5.o.terno2', 'p5.l.terno'); yield h.usar(t, { txt: 'ui.falar' });
   yield* h.contradiz({ fala: 'p5.te.m1', pistas: ['p5.te.p1', 'p5.te.p2', 'p5.te.p3'], certa: 0, erro: 'p5.te.e1', dica: 'p5.te.d1', acerto: 'p5.te.ok1' }); yield* h.contradiz({ fala: 'p5.te.m2', pistas: ['p5.te.p1', 'p5.te.p2', 'p5.te.p3'], certa: 1, erro: 'p5.te.e2', dica: 'p5.te.d2', acerto: 'p5.te.ok2' });
-  yield h.fala(['p5.te.b1', 'p5.te.b2', 'p5.te.b3']); h.pista('p5.pt.terno'); h.pista('p5.pt.lisa'); if (h.hist.resolvidos.includes('terno')) yield h.fala(['p5.te.f1', 'p5.te.f2', 'p5.te.cart']);
+  yield h.fala(['p5.te.b1', 'p5.te.b2', 'p5.te.b3']); h.pista('p5.pt.terno'); h.pista('p5.pt.lisa'); if (h.resolvidos.includes('terno')) yield h.fala(['p5.te.f1', 'p5.te.f2', 'p5.te.cart']);
   yield h.fala('p5.te.g0'); h.objetivo('p5.o.fotos', 'p5.l.terno'); for (;;) { yield h.usar([28.3, -18.4], { txt: 'p5.u.fotos', alt: 1.6, raio: 2.8, cone: .72 }); yield h.nota('p5.te.gn'); if ((yield h.escolher('p5.te.gp', ['p5.te.go1', 'p5.te.go2', 'p5.te.go3'], { robo: 2 })) === 2) break; h.errou(); yield h.fala('p5.te.ge'); } // o outro fotógrafo
   yield h.fala(['p5.te.g1', 'p5.te.g2']); h.pista('p5.pt.foto'); yield h.fala('p5.te.b4'); h.cartaoLA('C'); h.vars.terno = (yield h.escolher('p5.te.p', ['p5.te.o1', 'p5.te.o2'])) === 0 ? 1 : 0; yield h.fala(h.vars.terno ? 'p5.te.r1' : 'p5.te.r2'); }
 // ---------- a última leva e as lanternas ----------

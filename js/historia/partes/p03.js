@@ -25,10 +25,10 @@ function decora(D) {
 const FRENTE = { base: 'sanatorio', cor: 'z', tira, extras, decora, lanterna: true };
 // ---------- ajudas ----------
 const calma = h => h.hist.conforto.semPressa ? h.M.HIST.semPressa : 1; // "sem pressa": estica janela e reflexo sem mexer na dificuldade
-const caminho = h => h.hist.escolha || 'B', feito = (h, id) => h.hist.resolvidos.includes(id), abre = (h, ...L) => { for (const p of L) if (!h.M.api.Z.doors.has(p)) h.abrePorta(p); };
+const caminho = h => h.hist.escolha || 'B', feito = (h, id) => h.resolvidos.includes(id), abre = (h, ...L) => { for (const p of L) if (!h.M.api.Z.doors.has(p)) h.abrePorta(p); };
 const lia = (h, p, op = {}) => { const a = h.npc('Lia', p, { modo: 'segue', ...op }); if (op.modo !== 'parado') h.segue(a); return a; };
 const cap = (h, p, op = {}) => h.capanga(p, { arma: 'mp5', dano: 8, posto: p, ...op }), acorda = L => { for (const a of L) if (a.vivo) a.modo = 'luta'; };
-function armado(h) { const p = h.M.api.S.players.get('h'); if (!p.inv.secondary) { const py = h.hist.resolvidos.some(x => /casas/.test(x)); h.arma(py ? 'python' : 'usp', { res: py ? 36 : 72 }); } }
+function armado(h) { const p = h.M.api.S.players.get('h'); if (!p.inv.secondary) { const py = h.resolvidos.some(x => /casas/.test(x)); h.arma(py ? 'python' : 'usp', { res: py ? 36 : 72 }); } }
 function caixa(h, p) { // caixa de munição da gangue
   h.adereco(g => { const m = h.malha(.9, .5, .6, 0x5a4a22); m.position.set(p[0], .25, p[1]); const f = h.malha(.92, .1, .62, 0xffc860, .5); f.position.set(p[0], .34, p[1]); g.add(m, f); });
   h.ponto(p, { txt: 'p3.u.caixa', alt: .4, repete: 1 }, function* () { pentes(h); }); }
@@ -83,9 +83,9 @@ function* ferrugem(h) {
       h.barra('ord', ORDEM[ordem], (i + 1) / (FE.length - 1)); h.barra('sus', 'p3.b.susto', susto > .02 ? susto : null, '', '#ff5a4d');
       if (susto >= 1) { susto = 0; h.errou(); h.diz(ouve ? 'p3.fe.pegoO' : 'p3.fe.pegoV'); volta = n === 0 ? 0 : 3; i = volta; f.pos.set(FE[i][0], 0, FE[i][1]); ordem = 'para'; g.pos.set(-6, 0, 15.6); }
     } } finally { h.M.cam = null; h.vinheta('#000', 0); h.trava(false, 'mesa'); h.barra('ord', '', null); h.barra('sus', '', null); } }
-    seg.cancela(); luz.userData.tira(); h.tira(z); h.tira(g); if (sai) { h.tira(f); volta(h); continue; }
-    f.pos.set(3.4, 0, -4.4); f.pose = ''; f.modo = 'olha'; if (h.dist(f) > 6) f.pos.set(me.pos.x - 1.6, 0, me.pos.z + 1.4); yield h.fala('p3.fe.d'); const e = yield h.escolher('p3.fe.p', ['p3.fe.o1', 'p3.fe.o2'], { grave: true, trava: .8 }); h.caso('ferrugem', e ? 'trai' : 'ajuda'); yield h.fala(e ? 'p3.fe.r3' : 'p3.fe.r2'); yield h.resolvido('p3.ferrugem', 'p3.r.fe'); h.tira(f); volta(h); h.guarda(); return; } }
-const volta = h => (['p3.o.recepcao', 'p3.o.capela'].includes(h.vars.obj[0]) ? fichas(h, ...h.vars.obj) : h.objetivo(...h.vars.obj)); // devolve o objetivo com a lista das fichas
+    seg.cancela(); luz.userData.tira(); h.tira(z); h.tira(g); if (sai) { h.tira(f); repoe(h); continue; }
+    f.pos.set(3.4, 0, -4.4); f.pose = ''; f.modo = 'olha'; if (h.dist(f) > 6) f.pos.set(me.pos.x - 1.6, 0, me.pos.z + 1.4); yield h.fala('p3.fe.d'); const e = yield h.escolher('p3.fe.p', ['p3.fe.o1', 'p3.fe.o2'], { grave: true, trava: .8 }); h.caso('ferrugem', e ? 'trai' : 'ajuda'); yield h.fala(e ? 'p3.fe.r3' : 'p3.fe.r2'); yield h.resolvido('p3.ferrugem', 'p3.r.fe'); h.tira(f); repoe(h); h.guarda(); return; } }
+const repoe = h => (['p3.o.recepcao', 'p3.o.capela'].includes(h.vars.obj[0]) ? fichas(h, ...h.vars.obj) : h.objetivo(...h.vars.obj)); // devolve o objetivo com a lista das fichas
 const fichas = (h, a, b) => h.objetivo(a, b, [['p3.o.f1', !!h.vars.f1], ['p3.o.f2', !!h.vars.f2], ['p3.o.f3', !!h.vars.f3]]); // as três fichas, com as que faltam
 const obj = (h, a, b) => { h.vars.obj = [a, b]; h.objetivo(a, b); };
 // ---------- caso "O baralho": as cartas da mesa no espelho, sopradas pelo rádio ----------
@@ -162,7 +162,7 @@ export default {
       v.fita ??= 0; yield h.fala(v.fita ? 'p3.li.necro' : ['p3.dan.necro', 'p3.li.necro']); const T = [['p3.no.1'], ['p3.no.2'], ['p3.no.3', 'p3.no.4']], G = [[[-23.6, 41]], [[-23.6, 38.6], [-11, 26]], []];
       while (v.fita < 3) { yield h.usar([-18, 29.5], { txt: 'p3.u.gravador', segura: 3, alt: 1.15, raio: 2.8 }); h.toca('hsRadio'); const d = h.diz(T[v.fita]), Z = []; if (!h.robo) for (const g of G[v.fita]) { yield h.espera(1.2); h.som('p3.s.gav', g, 'door'); h.fumaca(g, 0xdfe8ee, .8, 1); Z.push(h.zumbi(g, { vel: 2.1 })); } yield d; if (Z.length) yield h.derrubar(Z); v.fita++; h.guarda(); }
       yield h.espera(.8); h.som('p3.s.tres', [-24.4, 40]); h.toca('hsToc', [-24.4, 40]); yield h.espera(.9); h.toca('hsToc', [-24.4, 40]); yield h.espera(.28); h.toca('hsToc', [-24.4, 40]); for (const p of ['p3.pi.base', 'p3.pi.prende', 'p3.pi.sangue', 'p3.pi.tres']) h.pista(p); if (!h.M.treino && !h.hist.fitas.includes('necroterio')) h.hist.fitas.push('necroterio'); yield h.espera(1.6);
-      h.olha(l); if (h.dist(l) > 4) l.pos.set(h.pos.x + 1.3, 0, h.pos.z + 1); yield h.fala(['p3.li.c1', h.hist.resolvidos.some(x => /esconde/.test(x)) ? 'p3.li.c2e' : 'p3.li.c2', 'p3.dan.c3', 'p3.li.c4', 'p3.dan.c5']); h.pista('p3.pi.resist'); h.segue(l); abre(h, 'DI'); h.objetivo('p3.o.lab', 'p3.l.lab'); yield h.chegar([-18, 22.4], 1.8); } },
+      h.olha(l); if (h.dist(l) > 4) l.pos.set(h.pos.x + 1.3, 0, h.pos.z + 1); yield h.fala(['p3.li.c1', h.resolvidos.some(x => /esconde/.test(x)) ? 'p3.li.c2e' : 'p3.li.c2', 'p3.dan.c3', 'p3.li.c4', 'p3.dan.c5']); h.pista('p3.pi.resist'); h.segue(l); abre(h, 'DI'); h.objetivo('p3.o.lab', 'p3.l.lab'); yield h.chegar([-18, 22.4], 1.8); } },
     { id: 'laboratorio', ato: 2, mapa: 'sana', cp: 1, pos: [-18, 22, N_], objetivo: 'p3.o.lote', lugar: 'p3.l.lab', pensar: 'p3.d.destila', regiao: [-28, 9, -8, 24], *roda(h) {
       lia(h, [-17, 22.6]); armado(h); caixa(h, [-11, 22.4]); const vidro = h.adereco((g, T) => { for (const [x, r, H, c, b] of [[-18.8, .2, .5, 0x9fd0d8, .3], [-18, .28, .7, 0x6a4a36, 0], [-17.2, .16, .6, 0xc9a7ff, .6]]) { const m = new T.Mesh(new T.CylinderGeometry(r * .6, r, H, 10), new T.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: b })); m.position.set(x, .92 + H / 2, 13); g.add(m); } const f = h.malha(.3, .12, .3, 0xff7a30, 1.4); f.position.set(-18, .98, 13); g.add(f); }); void vidro;
       const v = h.vars; if (!v.dest) { if (!v.pr) { h.diz('p3.li.lote'); yield h.usar([-25.3, 21], { txt: 'p3.u.lote', alt: 1.3, raio: 2.8 }); h.pega('base', 'p3.i.base'); yield h.usar([-18, 13], { txt: 'p3.u.destila', alt: 1.1 }); } h.objetivo('p3.o.destila', 'p3.l.lab'); h.diz(['p3.cap.lab', 'p3.li.lab']); abre(h, 'FD', 'BD');

@@ -28,7 +28,8 @@ function valores(v, max, prof = 0) { // variáveis de etapa: número, texto curt
     else if (x && typeof x === 'object' && !prof) o[k] = valores(x, 40, 1);
   } return o;
 }
-export function nomeLimpo(s) { return String(typeof s === 'object' ? '' : s ?? '').replace(/[\u0000-\u001f<>{}]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16); }
+export function nomeLimpo(s) { return String(typeof s === 'object' ? '' : s ?? '').replace(/[\u0000-\u001f<>{}\u3164\u115f\u1160\uffa0]|(?!\u200d)\p{Cf}/gu, '').replace(/\s+/g, ' ').trim().match(LETRA)?.reduce((a, c) => a.length + c.length > 16 ? a : a + c, '').replace(/^\u200d+|\u200d+$/g, '').trim() || ''; } // sem letra invisível nem emoji cortado ao meio
+const LETRA = /\p{RI}\p{RI}|.[\p{M}\u{1f3fb}-\u{1f3ff}]*(?:\u200d.[\p{M}\u{1f3fb}-\u{1f3ff}]*)*/gu;
 
 // o que vem do localStorage (ou, um dia, da nuvem) nunca entra cru no jogo
 export function histLimpa(d) {
@@ -97,6 +98,11 @@ export function recomeca(h, n) { // "Recomeçar a partir da Parte N": apaga esco
   h.resolvidos = h.resolvidos.filter(x => !daqui(/^p\d+\./.test(x) ? x : 'p1.' + x)); /* os casos da Parte UM não têm prefixo */ h.pistas = h.pistas.filter(x => !daqui(x)); h.falas = h.falas.filter(x => !daqui(x)); h.deducao = h.deducao.filter(x => !daqui(x));
   if (n <= 1) { h.nivelTeste = 2; h.pisoTeste = false; h.tentativas = 0; h.desempenho = .5; }
   h.recorde = Math.max(h.recorde | 0, h.vencidas); h.vencidas = Math.min(h.vencidas, n - 1); h.parte = n; h.checkpoint = h.cpAto = null; h.mortesCp = 0; return h;
+}
+
+export function zeraParte(h, n) { // "Recomeçar esta parte": casos, pistas e escolhas dela voltam ao começo; o nível do Teste fica, para sair e voltar não render ouro
+  const z = histNovo(), dela = id => +(/^p(\d+)\./.exec(id)?.[1] ?? 1) === n; for (const [k, p] of Object.entries(NASCE)) if (p === n) h[k] = z[k]; for (const [k, p] of Object.entries(NASCE_CASO)) if (p === n) delete h.casos[k];
+  for (const k of ['resolvidos', 'pistas', 'falas', 'deducao']) h[k] = h[k].filter(x => !dela(k === 'deducao' ? x + '.' : x)); h.checkpoint = h.cpAto = null; h.mortesCp = 0; return h;
 }
 
 export function novaHistoria(h) { recomeca(h, 1); h.ngPlus = Math.min(9, (h.ngPlus | 0) + 1); return h; } // Nova História+ (§2.7): do começo, com os veteranos sempre no máximo; modos, recompensas e coleção ficam
