@@ -20,7 +20,7 @@ export async function poeJogador(page, op = {}) {
       para() { J.tecla('fwd', false); if (!(J.agacha > J.t)) J.tecla('crouch', false); }, solta() { J.tecla('fire', false); },
       anda(x, z, dt, op2 = {}) { // devolve true quando chegou (op2.raio)
         if (Math.hypot(x - me.pos.x, z - me.pos.z) < (op2.raio ?? .6)) { J.para(); return true; }
-        const C = api.curMap, w = Math.min(170, (C.w || 60)) / 2 + 2, d = Math.min(170, (C.d || 60)) / 2 + 2, rg = M.etapa.regiao || M.mapaDef?.regiao || [-w, w, -d, d], k = M.mapaId + api.COL.length + '|' + api.COL.reduce((s, c, i) => (s * 31 + (c.minX * 7 + c.maxX * 13 + c.minZ * 17 + c.maxZ * 19) * 100 + i) % 1e9, 0);
+        const C = api.curMap, w = Math.min(170, (C.w || 60)) / 2 + 2, d = Math.min(170, (C.d || 60)) / 2 + 2, rg = M.etapa.regiao || M.mapaDef?.regiao || [-w, w, -d, d], k = M.mapaId + rg.join() + '|' + api.COL.length + '|' + api.COL.reduce((s, c, i) => (s * 31 + (c.minX * 7 + c.maxX * 13 + c.minZ * 17 + c.maxZ * 19) * 100 + i) % 1e9, 0);
         if (k !== J.ch) { J.ch = k; J.R = criaRegiao(api, rg, (rg[1] - rg[0]) * (rg[3] - rg[2]) > 5000 ? 1 : .5); J.rota = null; }
         if (!J.rota || J.t > J.rt || J.alvoR !== x + '|' + z) { J.rt = J.t + .8; J.alvoR = x + '|' + z; J.rota = J.R.caminho(me.pos, { x, z }) || [[x, z]]; }
         let p = J.rota[0]; while (J.rota.length > 1 && Math.hypot(p[0] - me.pos.x, p[1] - me.pos.z) < .35) { J.rota.shift(); p = J.rota[0]; }
@@ -43,7 +43,7 @@ export async function poeJogador(page, op = {}) {
       },
       usaveis: () => [...M.usaveis].filter(u => !u.se || u.se()).map(u => ({ u, txt: u.txt, p: u.p() })).filter(o => o.p),
       escolhe: 0, // número da opção (0 a 3) ou função (M) => número
-      quadro(dt, passo) { J.t += dt; if (J.solta1) { T.keys[J.solta1] = false; T.inputUp(J.solta1); J.solta1 = null; } if (M.morto) { J.mortes++; J.solta(); J.para(); return; }
+      quadro(dt, passo) { J.t += dt; if (J.solta1) { T.keys[J.solta1] = false; T.inputUp(J.solta1); J.solta1 = null; } if (M.morto) { J.mortes++; J.solta(); J.para(); if (M.morto.ato && M.morto.t > 1) J.toque('use', .5); /* depois de 3 mortes o jogo pergunta de onde voltar */ return; }
         if (M.dlg) { M.dlg.avanca(); return; } if (M.nota) { M.nota.fecha(); return; } if (M.esc) { let n = typeof J.escolhe === 'function' ? J.escolhe(M) : J.escolhe; const E = document.getElementById('hsEsc'), k = E.textContent, q = E.querySelectorAll('button').length || 1; if (J.escDono !== M.esc) { J.escDono = M.esc; (J.vezes ||= {})[k] = (J.vezes[k] ?? -1) + 1; } if (n == null || n === 0 && typeof J.escolhe !== 'function') n = J.vezes[k] % q; /* a mesma pergunta de novo: tenta a opção seguinte */ M.esc.tecla({ code: 'Digit' + (n + 1) }); return; } if (M.cam) return; passo(J, M, dt); } };
   }, op);
 }
