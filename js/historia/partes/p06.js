@@ -1,16 +1,9 @@
 // Parte SEIS, "Frio de Arquivo": a nevasca às cegas, as estátuas do pátio, os fogareiros, o espelho, a gaveta sem nome e a avalanche no trenó.
+import { HIST } from '../../../historia_config.js';
 const PI = Math.PI, L_ = -PI / 2, O_ = PI / 2, N_ = 0, S_ = PI, hip = Math.hypot, lim = (v, a, b) => Math.max(a, Math.min(b, v)), rnd = i => { const s = Math.sin(i * 127.1 + 31.7) * 43758.5453; return s - Math.floor(s); }; // olhar: leste, oeste, norte, sul
 const CASOS = ['p6.cao', 'p6.guarda', 'p6.refeitorio'], feitos = h => CASOS.filter(c => h.resolvidos.includes(c)), via = h => ['A', 'C'].includes(h.decidiu('escolha')) ? h.decidiu('escolha') : 'B';
-// ---------- números da parte (vão para HIST.p06 no fechamento) ---------- listas de três: História, Normal, Difícil
-const N6 = {
-  armas: { usp: 72, nova: 24, awp: 40 }, colete: 50,
-  coruja: { luz: 5.5, balas: 2, volta: 20 }, rajada: { cada: 2.6, aviso: .8, dura: 2.6, x: 52, z: 14 }, gelo: { parado: -.3, anda: .46, corre: 1.5, seca: .4 },
-  estatua: { vida: 90, vel: [3.2, 4, 4.7], derrete: 2.3, dano: 22, alcance: 1.3, morde: 1.6, juntas: 3, volta: 3.4 },
-  luneta: { volta: 15, limpa: 4, vel: [1, 1.25, 1.5], ajuda: .6, encosta: 1.75 },
-  frio: { dura: 27, aquece: .3, agua: .45, alarme: .55 }, etiqueta: 3.2, batidas: 6, cracha: { cada: 1.1, passo: .6 }, fita: { s: 40, latas: 12, ouro: 11, prata: 8, bronze: 5 },
-  fuga: 58, escolha: 14,
-  treno: { vel: [19, 24, 26], calmo: 19, lado: 10.5, pulo: 7.6, peso: 19, dist: 46, volta: 1.3, voltaC: 2, bate: 13, bateDif: 1.5, bateC: 9, tonto: .55, dens: [.42, .58, .68] }, gaveta: { vel: 16, velC: 12, bate: 11, bateC: 7 }, galeria: { bate: 12, bateC: 7, tonto: 1.5 }, cabo: { largo: 2.2, largoC: 3.2 },
-};
+// ---------- números da parte (HIST.p6, no historia_config.js) ---------- listas de três: História, Normal, Difícil
+const N6 = HIST.p6;
 const inteiro = (n, a, b) => Math.max(a, Math.min(b, Math.floor(+n) || 0)), so = (L, n) => [...new Set((Array.isArray(L) ? L : []).filter(i => Number.isInteger(i) && i >= 0 && i < n))]; // vars que viram índice são conferidas ao entrar na etapa
 // ---------- mapas ----------
 const TEMPESTADE = { sky: 0x93a1b0, skyTop: 0x7b8998, cloudC: 0x93a1b0, fogC: 0x93a1b0, fog: [2, 10], hemi: 1.5, sunI: .5 }, ANOITECE = { sky: 0x2c3c52, skyTop: 0x131c2c, fogC: 0x2c3c52, fog: [12, 54], stars: true, hemi: 1.25, sunI: 1, sunC: 0xb4cdec, sun: [-24, 40, 26] }, GELADO = { sky: 0x101a24, skyTop: 0x0a1118, cloudC: 0x101a24, fogC: 0x142130, fog: [10, 40], hemi: 1.15, sunI: .55, sunC: 0xbcd8f0, sun: [14, 46, 20] }, ENCOSTA = { sky: 0xb9c9da, skyTop: 0x6f8db0, fogC: 0xb9c9da, fog: [34, 135], hemi: 1.35, sunI: 1.6, sun: [-30, 44, 24] };

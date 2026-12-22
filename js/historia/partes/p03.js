@@ -1,16 +1,8 @@
 // Parte TRÊS, "Dose Zero": o Sanatório Santa Inês, as três fichas, a fita da gaveta 214, o destilador, o porão alagado, o chá do Abenhata, os Gêmeos e a ambulância.
+import { HIST } from '../../../historia_config.js';
 // Conta de atores: até 6 vivos ao mesmo tempo, contando a Lia.
-// Números de balanceamento da parte (vão para HIST.p03 no fechamento).
-const N = {
-  capanga: 8, balaMin: 24, dedColete: 60, aldeiaColete: 60, // dano por tiro, bala mínima ao começar um trecho, coletes de prêmio
-  sinal: { ve: 14, acha: 3, perde: 7, perdeAnda: 5, vel: .75, anda: 6 }, // rádio do Dentinho, em metros e m/s
-  fe: { cego: 1.25, lanterna: 1.35, ouveVai: 4.4, ouveAgacha: 2.6, ve: 7.5, medo: 1.1, avisos: 6, janela: 4.6 }, // Ferrugem
-  lab: { meta: 90, escuro: 48, claro: 64, deriva: .03, gira: .3, bomDe: .25, bomAte: .75, zumbi: 6, capanga: 11, dano: 7 }, // destilador, em segundos bons
-  awp: { dano: 30, pausa: 3.4, reacao: 2.4, erro: .018, vida: 70 },
-  agua: { sobe: .0125, sobeCalma: .006, comeca: .15, baixa: .3, erra: .18, afoga: 1.65, zumbi: 7 }, // porão
-  nuvem: { raio: 4.6, raioEu: 3.4, dano: 18, raioFuga: 7, segura: 6 }, // caixas do Fixador
-  fuga: { dano: 5, erro: .1, pausa: 2.2, longe: 26 }, gem: { dano: 5, erro: .09, pausa: 2.3, colete: 300, dif: [.85, 1, 1.2], tonto: 5.5, esfria: 7, alcance: 12, largura: 4 },
-};
+// Números de balanceamento: HIST.p3, no historia_config.js.
+const N = HIST.p3;
 const PI = Math.PI, L_ = -PI / 2, O_ = PI / 2, N_ = 0, S_ = PI;
 const SENHA = '638542'; // Salles Oeste 63 (janeiro), Clarice Leste 85 (fevereiro), Pires Norte 42 (março)
 // ---------- o mapa: abre a frente do prédio (a parede do meio da Portaria e a da Recepção) e veste o caminho ----------

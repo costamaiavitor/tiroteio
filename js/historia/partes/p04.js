@@ -1,19 +1,8 @@
 // Parte QUATRO, "A Mesa Dourada": a cela, o Dentinho interrogado, a fuga por cima, a Lia, o guindaste, o manifesto, a Dose quente e a empilhadeira.
+import { HIST } from '../../../historia_config.js';
 const PI = Math.PI, L_ = -PI / 2, O_ = PI / 2, N_ = 0, S_ = PI, hip = Math.hypot; // olhar: leste, oeste, norte, sul
-// ---------- os números da parte, todos aqui (a sessão principal leva para HIST.p04) ----------
-const K4 = {
-  gente: 11, // teto de atores vivos quando chega reforço
-  ouvido: { minimo: 4, noAlto: 1.25, latas: 16, parafuso: 11, parafusoCada: 2.2, latido: 18, susto: 12, trai: 60 },
-  curioso: { anda: 2.1, corre: 4, olha: 2.8, desiste: 9 },
-  bolso: .7, bolsoRaio: 2.4, trinco: 2, chave: 1.2, // segundos segurando
-  caes: { pausa: 2.2, sorte: 1.6, aviso: .45, rosna: 1.7, passo: .5, barulho: 9, medo: 1.6, vel: 3.6, sozinhos: 90, postos: 150 },
-  carona: { tempo: 36, luz: [[.24, .34], [.48, .6], [.75, .86]], aviso: .08, reflexo: .5, chances: 1 },
-  grua: { vel: 6, desce: 7, pega: [1.9, 1.3], encaixa: [1.9, 1.6], devolve: 2.4 },
-  trai: 11, colete: 60,
-  dose: { parada: 13, perto: 8.5, pertoManso: 12, solta: 46, semNinguem: 4, total: 15, porDif: 3, juntos: 6, nasceCada: 2.2, vida: 80, vidaTenente: 190, noDan: .5, entreEles: 1.3, mordida: 34, mordeCada: 1.7, trava: .8 },
-  chefe: { vel: [6.2, 7.6, 8.6], velDif: [.85, 1, 1.12], bateria: 3.5, lento: .55, bate: 38, danoDif: [.6, 1, 1.4], caixa: 18, caixaCada: 5.5, caixaVoo: 1.25, cargaNoDan: 35, tonto: 3.4, acerta: 2.2, acertaFacil: 3, gravidade: 28, sobe: 1.5, freia: 1.1, balanco: 2.6, ajudante: 70 },
-  saida: { zumbis: 4 },
-};
+// ---------- os números da parte: HIST.p4, no historia_config.js ----------
+const K4 = HIST.p4;
 const num = (x, m) => Math.max(0, Math.min(m, Math.trunc(+x) || 0)), perm = L => Array.isArray(L) && L.length === 3 && [0, 1, 2].every(i => L.includes(i)); // o que vem do ponto salvo só vira índice depois de conferido
 const ordem = L => { let n = 0; while (Array.isArray(L) && L[n] === n && n < 3) n++; return [0, 1, 2].slice(0, n); };
 // ---------- o galpão (Armazém vestido) ----------

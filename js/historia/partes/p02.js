@@ -6,10 +6,7 @@ const PI = Math.PI, L_ = -PI / 2, O_ = PI / 2, N_ = 0, S_ = PI, LILAS = 0xc9a7ff
 const calma = h => h.hist.conforto.semPressa ? HIST.semPressa : 1; // "sem pressa" estica janela e reflexo sem mexer na dificuldade
 const hip = (x, z, X, Z) => Math.hypot(x - X, z - Z), ri = (a, b) => a + Math.random() * (b - a);
 // números desta parte (lista de três = Fácil, Normal, Difícil): sino e abraço, fôlego, prazos e a frente da nuvem
-const K = { sino: { dura: 26, vel: [1.7, 2.1, 2.5], solta: [7, 5, 4], max: 4 }, folego: [11, 8, 6.5], doze: 240, ica: 95, nuvem: [2, 2.5, 2.9], volta: 25, badaladas: 5,
-  colete: { cripta: 60, deducao: 40, corrida: 50 }, cofrinho: 1500, capanga: { vida: 90, dentinho: 150, cacador: 70 }, escuro: { n: 5, juntos: [2, 2, 3], ritmo: 2.2, reacao: 1.5 }, // prêmios dos casos e a luta do Porto
-  esteira: { garrafas: 6, virada: 3, passo: 2.5, cansa: 1.6 }, estatua: { conta: [3.4, 2.8, 2.3], varia: .5, alonga: .4, reflexo: .45, olha: 1.7, mexe: .7 }, notas: { ritmo: 1.3, lento: 1.9 }, // quebra-cabeças
-  persegue: { frasco: 1.7, raio: 3.3, dura: 9, vag: 8.5, dano: 18 }, ondas: { n: [6, 6, 9, 5, 8], juntos: [3, 3, 2, 3, 4] } }; // perseguição e as cinco badaladas
+const K = HIST.p2; // perseguição e as cinco badaladas
 
 // ---------- a vila: casas novas, placas e enfeites ----------
 const RUA2 = [8, -57], RUA5 = [17, -57], RUA8 = [36, -76], PADARIA = [43, 15], SERRA = [-106, -14], JANELA = [-14, 60];
