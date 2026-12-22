@@ -92,7 +92,7 @@ export function criaAtores(api, M) { // M: o motor (dific, danoJog, jogador morr
   function visao(a, dt) {
     const K = HIST.visao, me = api.me; let ve = false, f = 0;
     if (me.alive && !M.escondido) { const d = dist2(a.pos, me.pos), ang = Math.abs(dAng(a.yaw, yawPara(a.pos, me.pos))) * 57.3, longe = K.longe * (a.o.visao || 1) * (me.crouch ? K.agachado : 1) * (M.escuro && !api.lanterna() ? K.escuro : 1); if ((d < longe && ang < K.ang || d < K.perto) && Math.abs(me.pos.y - a.pos.y) < (a.o.visaoY || 4) && api.losClear(olho(a), olhoJog())) { ve = true; f = 1.6 - d / Math.max(longe, 1); } }
-    a.vendo = ve; a.ve = Math.max(0, Math.min(1, a.ve + (ve ? dt * f / (K.enche * dif().reacao) : -dt / K.esquece))); if (ve && a.ve >= 1) a.sabe = me.pos.clone(); return ve;
+    a.vendo = ve; a.ve = Math.max(0, Math.min(1, a.ve + (ve ? dt * f / (K.enche * dif().reacao * (M.hist.conforto.semPressa ? HIST.semPressa : 1)) : -dt / K.esquece))); if (ve && a.ve >= 1) a.sabe = me.pos.clone(); return ve;
   }
   function escolheAlvo(a) { // o inimigo visível mais perto (o jogador é um deles)
     let m = null, md = 1e9; const de = olho(a); const me = api.me; if (me.alive && !M.escondido && inimigos(a.faccao, 'jogador')) { const d = dist2(a.pos, me.pos); if ((a.tipo === 'zumbi' || a.ve >= 1 || a.o.alerta) && (a.tipo === 'zumbi' || api.losClear(de, olhoJog()))) { m = 'eu'; md = d; } }

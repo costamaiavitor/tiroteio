@@ -5,12 +5,23 @@ Memória entre sessões (máximo 150 linhas). O histórico vai para `docs/histor
 ## Onde estamos
 - **Fase 0 e Parte UM**: motor, ganchos e a Parte UM de ponta a ponta (primeira versão). Falta fechar a Fase 0 (lista abaixo).
 - **Partes 2 a 12**: escritas em paralelo por agentes, cada um só nos seus `partes/pNN.js` e `textos/pNN.js`, pelo `guia-partes.md`.
-- **Regra 12 mudada pelo Caio em 21/12/2026**: não esperar ele jogar no fim da 0.7 nem de cada parte; o robô e os revisores jogam. `HIST.duracao` só muda com tempo medido por gente. **Push e merge continuam só com a aprovação explícita dele.**
+- **Regra 12 mudada pelo Caio em 21/12/2026**: não esperar ele jogar no fim da 0.7 nem de cada parte; o robô e os revisores jogam. `HIST.duracao` só muda com tempo medido por gente. **Push e merge**: em 21/12/2026, depois de ler que os dois dependiam do ok dele, o Caio respondeu na própria sessão: "faça independente do meu ok, se não tiver bom eu testo no jogo e peço depiis para voce mudaar". Leitura: não parar para pedir ok, e juntar na `main` **só no fim da Fase 14**, com o portão inteiro cumprido, nenhum achado crítico ou alto aberto e nenhuma falha nova contra a main. Nada de `--force`. Se ele disser o contrário, vale o contrário. `firestore.rules` continua com o Vitor e dependência nova continua fora.
 
 ## Próxima ação exata
-1. Receber cada parte: ler o diff, pôr os retratos que faltarem, rodar `historia-textos` e o robô (três caminhos), olhar as fotos, pôr em `PRONTAS` (`js/historia/menu.js`) e fazer o commit.
-2. Fase 0, o que falta: percurso jogado de verdade (o robô pula o reflexo); desempenho das aberturas; teste de ritmo (`HIST.duracao`); prova de que os outros modos não mudaram (suíte inteira com os ganchos). Feitos e testados: diagnóstico, partida real com KD e abandono, nuvem, zero Peer, ficha completa, recapitulação, bloqueio (desligado até a Fase 13).
-3. Fase 13 (desbloqueios §2.7), 14 (polimento), suíte inteira contra a base, bench, banca final, `relatorio.md` e o pedido de merge.
+1. **Regressão primeiro**: a suíte inteira com os ganchos roda sozinha assim que a da base escrever `FIM`, num export limpo do último commit (`docs/historia/suites/ramo/`). Comparar com a base **antes de juntar qualquer outra parte**.
+2. Fechar a Fase 0 e a Parte UM (lista em "Problemas abertos").
+3. Receber cada parte pelo portão abaixo. As doze estão escritas; a onda 1 começou em 21/12 pelas Partes OITO, DEZ, ONZE e DOZE (`docs/historia/revisoes/`).
+4. Fase 13 (desbloqueios §2.7), 14 (polimento), suíte inteira de novo, bench, banca final, `relatorio.md` e o pedido de merge.
+
+## Portão de cada parte (só depois disto entra em `PRONTAS`, `js/historia/menu.js`)
+1. Ler o diff e conferir item por item com a lista da parte no §5 do prompt e no roteiro; o que faltar é escrito ou fica anotado aqui.
+2. `historia-textos` e o robô nos três caminhos (prova só etapas, textos e caminho a pé).
+3. **Cada `h.robo` da parte tem de ser provado sem robô**, um a um (lista: `grep -n "h.robo"`). Foi assim que apareceu uma trava real: a granada fora dos mapas de zumbi não avisava a história, e o Percurso não tinha como passar do trecho 5. **Prova à parte do que o robô pula**: cada luta e desafio jogado por jogador simulado com as teclas do jogo; cada partida real com bots; cada cena, abertura e momento-assinatura em sequência de fotos olhadas.
+4. **Onda 1** (§4.6): `qa-tester`, `ux-designer`, `accessibility-specialist`, `performance-analyst`, `narrative-director` (teste do chato) e `security-engineer` se mexer em perfil ou nuvem.
+5. **Onda 2**: `banca-revisao` sobre `git diff hist-<parte>-inicio..HEAD`, dividida por área. Achado confirmado no código, corrigido, e a área rodada de novo.
+6. Linhas da parte em `HIST.duracao`, relatório em `docs/historia/<parte>.md`, commit.
+
+O Caio dispensou jogar no fim das partes; a revisão continua obrigatória.
 
 ## Como testar
 - `node docs/historia/suites/t.mjs <arquivo…>`: fila de um navegador por vez (pausa a suíte da base enquanto roda).
@@ -31,6 +42,10 @@ Memória entre sessões (máximo 150 linhas). O histórico vai para `docs/histor
 | 0.0 | worktree, agentes, dependências e este arquivo | `c0f6fd2` |
 | 0.2 | ganchos no jogo e o motor | `6d70ba8` |
 | 0.3 a 0.7 | Parte UM do começo ao fim, primeira versão | `4659dce` |
+| 0.2 e guia | nascimento de cada mapa, regime de zumbi provado, guia das partes | `897382b` |
+| 0.4 e 0.5 | ficha completa, recapitulação, desbloqueio (desligado) e provas da Fase 0 | `ed2ff11` |
+
+Tags locais `hist-<id>-inicio`: 0.3 a 0.7 e 1 em `6d70ba8`, 2 a 7 em `897382b`, 8 a 12 em `ed2ff11`. Foram criadas depois do começo, no commit de onde cada trabalho partiu; as Partes 2 a 7 têm uma tag por parte, não por a/b/c, porque cada uma é escrita inteira.
 
 ## Falhas que já existem na main (não são da história)
 | Teste | Situação |
@@ -47,11 +62,23 @@ A suíte da base ainda está rodando. A suíte inteira ainda não rodou com os g
 - `PROTO` = 10. Os nomes `MN_MODOS`, `MX_MODES`, `ctComeca`, `startHost`, `saneSt`, `cleanProf`, `profSave`, `syncBots`, `teamPick`, `BOT_DIFF`, `bindCtxJunto`, `dsIntroStart`, `dsLoadEl`, `dsEndScreen` e `campCliOn` existem no `index.html`. O comportamento de cada um ainda não foi conferido.
 
 ## Problemas abertos
-- Nenhum da história.
+- **Jogador sem robô** (`tests/historia-joga.test.mjs`, mecânica própria de cada parte em `tests/joga/pNN.mjs`): o Percurso da Rocha já termina com mão boa e com mão ruim. No resto da Parte UM, o jogador ficou preso em `prologo`, `bairro` e `dia48`; em conferência se é erro dele ou do jogo.
+- **Regressão desconhecida**: a suíte inteira nunca rodou com os ganchos no `index.html`.
+- **Revisão**: a onda 1 da Fase 0 e da Parte UM deu 4 relatórios (segurança, acessibilidade, narrativa, testes), e os achados críticos e altos foram corrigidos no código; falta provar no navegador, o revisor de desempenho e a onda 2 (`banca-revisao`). A Parte UM já está em `PRONTAS` e só fica lá se passar.
+- **Parte UM a conferir contra o §5 do prompt**: Desafios do Faísca no Campo de Tiro, fachada da LA, rodadas-surpresa, desbloqueio animado.
+- Sem medição: desempenho das aberturas e bench contra a main. `HIST.duracao` só tem a Parte UM, e é estimativa: cerca de 42 min de história e 12 de casos, contra 2 h e 45 min do §9.5. A diferença vai para o relatório final.
+- Fotos só em 640x360: faltam 1280 e 1920, Baixo e Alto, reduzir movimento e daltonismo.
 
 ## Decisões
+- **Noite de 21/12/2026**: o Caio mandou seguir até o fim sem perguntar; toda dúvida é decidida pelo roteiro e registrada aqui.
+- **Nova História+** (Fase 13): botão na capa depois da DOZE; volta à Parte UM com os veteranos sempre no máximo (`ngPlus`), sem descer de nível, mas com a garantia de passar na segunda derrota. Modos, recompensas, cartões, fitas, trajes e medalhas ficam.
+- **Trajes** (Distintivo Dourado, Detetive de Gatos, Agência 413): mudam a cor da roupa do detetive, escolhidos na ficha; a roupa escolhida na ficha continua guardada.
+- **Cartão de desbloqueio**: aparece no fim da parte só com o bloqueio ligado, com conta e na primeira vitória; o da Parte UM explica as teclas das Rodadas.
+- `biblia_terror.md` (cerca de 450 KB): li até a linha 140. Na onda 1 das Partes DOIS e TRÊS, o `narrative-director` tem de ler a Vila (140 a 758) e o Sanatório (759 a 1976) inteiros e procurar contradições.
+- No Fácil, o que dá para usar ganha losango e distância na tela (§2.1); nas outras dificuldades, nada aparece.
+- O aquecimento do Teste ensina loja, plantar, desarmar e placar, cada passo com limite de tempo para nunca prender.
 - Branch criada com `--no-track`, para um `git push` distraído não mirar a `main`.
 - A falha do `lore` não foi corrigida: é da main e fora do escopo da história.
 
 ## Com o Caio
-- Aprovar o merge, no fim. A mudança do `firestore.rules` (0.4) quem publica é o Vitor, pelo console.
+- Testar no jogo e dizer o que mudar. A mudança do `firestore.rules` (0.4) quem publica é o Vitor, pelo console.

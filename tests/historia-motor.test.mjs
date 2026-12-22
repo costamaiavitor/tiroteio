@@ -6,6 +6,7 @@ let j, page;
 const PARTE = () => ({ textos: { 't.obj': ['interface', 'Vá até a caixa'], 't.oi': ['fala', 'Dona Zuleide', 'Você viu o meu gato?'], 't.oi2': ['fala', 'Dan', 'Ainda não.'], 't.r1': ['fala', 'Dan', 'Primeira'], 't.r2': ['fala', 'Dan', 'Segunda'], 't.perg': ['interface', 'O que dizer?'] },
   parte: { n: 1, mapas: { rua: { base: 'arena', extras: k => [k.B(-13, 4, 2, 2, 1, 'crate')] } }, etapas: [
     { id: 'a', ato: 1, mapa: 'rua', cp: 1, pos: [-8, 9, 0], objetivo: 't.obj', *roda(h) { h.vars.x = 1; yield h.fala(['t.oi', 't.oi2']); h.vars.esc = yield h.escolher('t.perg', ['t.r1', 't.r2']); yield h.usar([-8, 6], { txt: 'ui.pegar', raio: 4 }); return 'b'; } },
+    { id: 'g', ato: 1, mapa: 'rua', pos: [-8, 9, 0], *roda(h) { h.arma('he', { n: 1 }); h.vars.n = 0; h.regra({ tinta: true, explosao: () => h.vars.n++ }); h.M.L = [3, -1, -5].map(z => h.capanga([-8, z], { cerebro: () => { } })); yield h.espera(99); } },
     { id: 'u', ato: 1, mapa: 'rua', pos: [-8, 9, 0], *roda(h) { yield h.usar([-8, 6], { txt: 'ui.pegar', raio: 4 }); h.vars.ok = 1; yield h.espera(99); } },
     { id: 'b', ato: 1, mapa: 'rua', cp: 1, pos: [-8, 9, 0], objetivo: 't.obj', *roda(h) { h.arma('ak47'); const L = [h.capanga([-5, 2], { alerta: 1 }), h.capanga([-11, 2], { alerta: 1 })]; h.M.L = L; yield h.derrubar(L); return 'fim'; } }] } });
 before(async () => { j = await abrirHist(); page = j.page; await poeParte(page, PARTE); });
@@ -27,6 +28,13 @@ test('checkpoint, capangas atiram, morte e volta com vida e arma', async () => {
   await noJogo(page, T => { T.M.danoJog(500, T.me.pos); T.sim(.1); }); e = await estado(page); assert.equal(e.morto, true); assert.equal(e.vivo, false);
   await noJogo(page, T => T.sim(2)); await page.waitForTimeout(150); await noJogo(page, T => T.sim(.3)); e = await estado(page); assert.equal(e.morto, false); assert.equal(e.vivo, true); assert.equal(e.etapa, 'b'); assert.ok(e.hp >= 50); assert.deepEqual(e.erros, []);
 });
+test('tempos: cada parte tem a sua chave e "Copiar tempos" (só em DEBUG) mostra os minutos', async () => {
+  const r = await noJogo(page, T => { const M = T.M; M.hist.tempo = { 'p1.abre': 90, 'p2.abre': 30, 'p1.curto': .4 }; const n = M.n; M.menu.caderneta('caso'); const b = document.querySelector('#cpt'); b.click(); const t = M.menu.tempos; M.menu.fecha(); M.hist.tempo = {}; T.sim(1); return { t, n, id: M.etapa.id, ch: Object.keys(M.hist.tempo) }; });
+  assert.equal(r.t, 'p1.abre\t1.5 min\np2.abre\t0.5 min'); assert.deepEqual(r.ch, [`p${r.n}.${r.id}`]);
+});
+test('sem uma bala e com alvo de pé, volta um pente (antes prendia o jogador); sem alvo, não', async () => {
+  const r = await noJogo(page, T => { const M = T.M, G = M.api.G, p = T.S.players.get('h'), inv = { ...p.inv }, am = structuredClone(G.ammo); p.inv.secondary = 'usp'; p.inv.primary = null; const z = () => { G.ammo.usp = { mag: 0, res: 0 }; }; z(); T.sim(.1); const semAlvo = G.ammo.usp.res; M.alvos.set('hs:x', { vivo: true, g: { position: M.api.me.pos.clone() }, caixas: () => [] }); T.sim(.1); const comAlvo = G.ammo.usp.res; M.alvos.delete('hs:x'); p.inv = inv; G.ammo = am; return [semAlvo, comAlvo]; }); assert.equal(r[0], 0); assert.ok(r[1] > 0);
+});
 test('o tiro do jogador derruba o capanga e a parte termina', async () => {
   const r = await noJogo(page, T => { const M = T.M; M.invencivel = true; let tiros = 0; for (const a of M.L.length ? M.atores.vivos('gangue') : []) { for (let i = 0; i < 12 && a.vivo; i++) { const d = new Map([[a.id, { dmg: 34, zone: 'body', id: a.id }]]); M.tiro(d, T.W.ak47); tiros++; } } T.sim(.3); return { tiros, vivos: M.atores?.vivos('gangue').length }; });
   assert.ok(r.tiros >= 2); assert.equal(r.vivos, 0); await page.waitForTimeout(150); const e = await estado(page); assert.equal(e.fim, true, JSON.stringify(e)); assert.deepEqual(e.erros, []); assert.deepEqual(j.erros, []);
@@ -34,6 +42,9 @@ test('o tiro do jogador derruba o capanga e a parte termina', async () => {
 });
 test('com o mouse preso, a tecla de usar passa pelo caminho de verdade', async () => {
   await entra(page, 1, { treino: true }); await noJogo(page, T => { T.M.vaiPara('u'); T.sim(.1); }); await page.waitForTimeout(150); await page.evaluate(() => { const cv = document.querySelector('canvas'); Object.defineProperty(document, 'pointerLockElement', { get: () => cv, configurable: true }); }); await noJogo(page, T => { T.me.yaw = 0; T.me.pitch = 0; T.sim(.3); }); assert.equal((await estado(page)).uso, 'pegar'); await page.keyboard.press('KeyF'); await noJogo(page, T => T.sim(.2)); assert.equal((await estado(page)).vars.ok, 1);
+});
+test('granada fora dos zumbis avisa a parte, fere capanga e, com tinta, poupa o jogador (o Percurso travava sem isso)', async () => {
+  await entra(page, 1, { etapa: 'g' }); const r = await noJogo(page, T => { const M = T.M, me = T.me; T.sim(1); M.danoJog = () => { }; /* aqui só conta a granada: o tiro de revide do capanga passa por danoJog */ const p = T.S.players.get('h'), hp0 = p.hp; me.yaw = 0; me.pitch = 0; T.inputDown('Mouse0'); T.keys.Mouse0 = true; T.sim(.8); T.inputUp('Mouse0'); T.keys.Mouse0 = false; T.sim(4); return { n: M.vars.n, hp0, hp: p.hp, ferido: M.L.some(a => a.vida < a.vidaMax), erros: M.registro }; }); console.log('# mão ' + JSON.stringify(r)); assert.equal(r.n, 1); assert.equal(r.hp, r.hp0); assert.equal(r.ferido, true); assert.deepEqual(r.erros, []);
 });
 test('depois de sair, a partida comum funciona igual e a história fica desligada', async () => {
   await Promise.all([page.waitForEvent('load'), page.evaluate(() => { window.__T.M.api.leaveGame(); })]); await page.waitForFunction(() => window.__T, null, { timeout: 60000 }); assert.equal(await page.evaluate(() => window.__T.HS.on), false);

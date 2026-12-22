@@ -23,7 +23,7 @@ export const HIST = {
   morte: { dura: 1.8 }, // tela "O CASO NÃO ACABOU" (menos de 2 s; um toque pula)
   npc: { preso: 4, passo: 1.6, corre: 4.6, folga: 1.6, longe: 14 }, // s parado querendo andar até ser reposicionado; m/s; distância da escolta; m para correr atrás
   texto: { max: 160, cps: 42, rapido: 110, minimo: 1.4, porLetra: .045 }, // letras por segundo; legenda solta fica minimo + porLetra × letras (s)
-  escolha: { relogio: 12 },
+  escolha: { relogio: 12 }, semPressa: 1.7, // com "Sem pressa": prazos, reflexos e olhos dos inimigos ficam esta quantidade de vezes mais lentos
   pular: { segura: .8 }, // s segurando a tecla para pular cena nunca vista
   cena: { max: 60 },
   usar: { alcance: 2.4, cone: .82 }, // m; cosseno do ângulo com a mira
@@ -39,7 +39,19 @@ export const HIST = {
   // Quadro do Caso: ligar 3; no 3.º erro o Dan aponta uma certa; até 2 tentativas vale a DEDUÇÃO
   quadro: { ligar: 3, dica: 3, deducao: 2 },
   // recompensa de cada parte, uma vez só
-  pago: { xp: [400, 700, 600, 600, 600, 600, 600, 600, 700, 700, 800, 1500] },
+  lanternaLilas: 1.35, // força da lanterna para quem passou com distinção
+  pago: { distincao: 200, xp: [400, 700, 600, 600, 600, 600, 600, 600, 700, 700, 800, 1500] },
+  // Desafios do Faísca: medalhas = limites [ouro, prata, bronze]; tempo: vezes o tempo de referência; precisao: tiros errados; furtivo: vezes visto
+  desafios: {
+    medalhas: { tempo: [1, 1.35, 1.9], precisao: [0, 2, 5], furtivo: [0, 1, 3] }, xp: [40, 60, 100], quantos: { tempo: 10, precisao: 8, furtivo: 8 }, alcance: 26, radar: 30, passo: 4.4, porAlvo: 1.6, // m; m; m/s; s por alvo
+    lista: [
+      { id: 'arena', parte: 1, mapa: 'arena', tipo: 'precisao', nome: 'Tinta não volta', semente: 11 }, { id: 'vila', parte: 2, mapa: 'vila', tipo: 'tempo', nome: 'Sino das nove', semente: 23 },
+      { id: 'sanatorio', parte: 3, mapa: 'sanatorio', tipo: 'furtivo', nome: 'Hora da visita', semente: 37 }, { id: 'armazem', parte: 4, mapa: 'armazem', tipo: 'furtivo', nome: 'Carga sem nota', semente: 41 },
+      { id: 'favela', parte: 5, mapa: 'favela', tipo: 'tempo', nome: 'Sobe e desce', semente: 53 }, { id: 'neve', parte: 6, mapa: 'neve', tipo: 'precisao', nome: 'Dedo gelado', semente: 67 },
+      { id: 'dust', parte: 7, mapa: 'dust', tipo: 'tempo', nome: 'Sol na nuca', semente: 71 }, { id: 'miragem', parte: 9, mapa: 'miragem', tipo: 'tempo', nome: 'Treino de sexta', semente: 83 },
+      { id: 'duna', parte: 9, mapa: 'duna', tipo: 'precisao', nome: 'Agulha na areia', semente: 97 }, { id: 'vilarejo', parte: 10, mapa: 'vilarejo', tipo: 'furtivo', nome: 'Sem acordar ninguém', semente: 101 },
+    ],
+  },
   // Rodadas da história: dificuldade por bot (mesmos campos do BOT_DIFF do jogo); o índice é o nível do teste da Parte UM + 2
   botDiff: { '-2': { react: 1.2, turn: 3, err: .13, headP: 0, strafe: 0 }, '-1': { react: .9, turn: 3.6, err: .1, headP: 0, strafe: .2 } },
   botJogo: [{ react: .6, turn: 5, err: .06, headP: .1, strafe: 0 }, { react: .35, turn: 8, err: .032, headP: .25, strafe: 1 }, { react: .2, turn: 14, err: .016, headP: .45, strafe: 1 }], // cópia do BOT_DIFF (teste confere que é igual)
@@ -47,5 +59,8 @@ export const HIST = {
   ritmo: { atividade: 15, novidade: 20, historiaMin: 28, totalMin: 37 },
   // minutos esperados de cada etapa no Normal, primeira vez: [parte, id, minutos, atividade, traz novidade?, caso?]
   // São estimativas. Só mudam com tempo medido por gente jogando (§9.7).
-  duracao: [],
+  duracao: [
+    [1, 'prologo', 6, 'andar', 1], [1, 'dias', 1, 'cena', 1], [1, 'bairro', 2, 'andar', 1], [1, 'bicicleta', 4, 'rastro', 1, 1], [1, 'muro', 4, 'conversa', 1, 1], [1, 'terno', 4, 'furtivo', 1, 1], [1, 'dia48', 4, 'rastro', 1], [1, 'saguao', 3, 'examinar', 1],
+    [1, 'percurso', 10, 'tiro', 1], [1, 'aquece', 3, 'treino', 1], [1, 'teste', 8, 'partida', 1], [1, 'resultado', .7, 'cena', 1], [1, 'envelope', .3, 'cena', 0], [1, 'quarto', 4, 'dedução', 1],
+  ],
 };

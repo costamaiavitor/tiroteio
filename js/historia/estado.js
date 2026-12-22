@@ -8,9 +8,9 @@ const NASCE = { bonusTeste: 1, escolha: 2, aldeoes: 2, corujaViva: 6, marretaLiv
 const NASCE_CASO = { segredoBia: 1, ferrugem: 3, dentinhoHesita: 3, caes: 4, pipas: 5, graca: 5, recrutasExtra: 9, cartasMae: 10, andarSecreto: 12, galdinoSalvo: 12, trofeu: 12 };
 
 export function histNovo() {
-  return { v: 1, criado: false, nome: 'Dan', sexo: 'm', av: '', cores: null, dificuldade: 1, parte: 1, vencidas: 0, checkpoint: null, cpAto: null, mortesCp: 0, escolha: '', aldeoes: 0, maoAbenhata: null,
+  return { v: 1, criado: false, nome: 'Dan', sexo: 'm', av: '', cores: null, dificuldade: 1, parte: 1, vencidas: 0, recorde: 0, checkpoint: null, cpAto: null, mortesCp: 0, escolha: '', aldeoes: 0, maoAbenhata: null,
     corujaViva: false, marretaLivre: false, vespaLivre: false, casos: {}, resolvidos: [], cartoes: '', fitas: [], pistas: [], falas: [], vistas: [], medalhas: {}, pago: {}, deducao: [],
-    tentativas: 0, kdTeste: 0, testeAberto: false, nivelTeste: 2, pisoTeste: false, bonusTeste: '', desempenho: .5, trajes: [], ngPlus: 0, tempo: {}, visto: 0, livre: false, conforto: confortoPadrao() };
+    tentativas: 0, kdTeste: 0, testeAberto: false, nivelTeste: 2, pisoTeste: false, bonusTeste: '', desempenho: .5, trajes: [], traje: '', ngPlus: 0, tempo: {}, visto: 0, livre: false, conforto: confortoPadrao() };
 }
 export const confortoPadrao = () => ({ texto: 'letra', legenda: 1, reduzir: false, tremor: 1, flashes: false, semPressa: false, alternar: false, daltonico: false, sons: true, aberturas: 'completas', avisoFoto: false });
 
@@ -36,7 +36,7 @@ export function histLimpa(d) {
   h.criado = d.criado === true; h.nome = nomeLimpo(d.nome) || 'Dan'; h.sexo = d.sexo === 'f' ? 'f' : 'm';
   h.av = typeof d.av === 'string' && d.av.length <= 240 && /^[a-z0-9.+]*$/.test(d.av) ? d.av : '';
   const k = obj(d.cores); if (['pele', 'cab', 'olho', 'roupa'].every(x => /^#[0-9a-f]{6}$/.test(k[x]))) { h.cores = { pele: k.pele, cab: k.cab, olho: k.olho, roupa: k.roupa }; for (const x of ['calca', 'tenis', 'bone']) if (/^#[0-9a-f]{6}$/.test(k[x])) h.cores[x] = k[x]; }
-  h.dificuldade = int(d.dificuldade, 0, 2, 1); h.vencidas = int(d.vencidas, 0, HIST.partes, 0); h.parte = Math.min(int(d.parte, 1, HIST.partes, 1), h.vencidas + 1);
+  h.dificuldade = int(d.dificuldade, 0, 2, 1); h.vencidas = int(d.vencidas, 0, HIST.partes, 0); h.recorde = Math.max(h.vencidas, int(d.recorde, 0, HIST.partes, 0)); /* recomeçar baixa `vencidas`; o recorde nunca cai e é ele que abre os modos */ h.parte = Math.min(int(d.parte, 1, HIST.partes, 1), h.vencidas + 1);
   h.escolha = ['A', 'B', 'C'].includes(d.escolha) ? d.escolha : ''; h.aldeoes = int(d.aldeoes, 0, 12, 0); h.maoAbenhata = typeof d.maoAbenhata === 'boolean' ? d.maoAbenhata : null;
   for (const k of FLAGS) h[k] = d[k] === true;
   const c = valores(d.casos, 40); for (const k of CASOS) if (k in c) h.casos[k] = c[k];
@@ -46,7 +46,7 @@ export function histLimpa(d) {
   for (const [k, v] of Object.entries(obj(d.pago)).slice(0, 80)) if (ID.test(k) && v) h.pago[k] = 1;
   for (const [k, v] of Object.entries(obj(d.tempo)).slice(0, 400)) if (ID.test(k)) h.tempo[k] = num(v, 0, 1e6, 0);
   h.kdTeste = int(d.kdTeste, -99, 99, 0); h.testeAberto = d.testeAberto === true; h.tentativas = int(d.tentativas, 0, 999, 0); h.nivelTeste = int(d.nivelTeste, -2, 2, 2); h.bonusTeste = ['ouro', 'max', 'normal'].includes(d.bonusTeste) ? d.bonusTeste : '';
-  h.pisoTeste = d.pisoTeste === true; h.desempenho = num(d.desempenho, 0, 1, .5); h.ngPlus = int(d.ngPlus, 0, 9, 0); h.visto = num(d.visto, 0, 1e14, 0); h.livre = d.livre === true; // conta com todos os modos abertos
+  h.pisoTeste = d.pisoTeste === true; h.desempenho = num(d.desempenho, 0, 1, .5); h.ngPlus = int(d.ngPlus, 0, 9, 0); h.traje = h.trajes.includes(d.traje) ? d.traje : ''; h.visto = num(d.visto, 0, 1e14, 0); h.livre = d.livre === true; // conta com todos os modos abertos
   const f = obj(d.conforto), p = h.conforto;
   for (const k of ['reduzir', 'flashes', 'semPressa', 'alternar', 'daltonico', 'avisoFoto']) p[k] = f[k] === true;
   p.sons = f.sons !== false; p.texto = ['letra', 'rapido', 'inteiro'].includes(f.texto) ? f.texto : 'letra'; p.aberturas = ['completas', 'curtas', 'desligadas'].includes(f.aberturas) ? f.aberturas : 'completas';
@@ -79,24 +79,27 @@ export function cpRestaura(cp, mortes, pente = () => 0) {
 export function paga(h, id, treino) { if (treino || h.pago[id]) return false; h.pago[id] = 1; return true; }
 
 export function venceParte(h, n) { // vitória na parte n (a primeira vez abre a seguinte)
-  const nova = n > h.vencidas; h.vencidas = Math.max(h.vencidas, n); h.checkpoint = h.cpAto = null; h.mortesCp = 0; h.parte = Math.min(HIST.partes, Math.max(h.parte, n + 1)); return nova;
+  const nova = n > h.vencidas; h.vencidas = Math.max(h.vencidas, n); h.recorde = Math.max(h.recorde | 0, h.vencidas); h.checkpoint = h.cpAto = null; h.mortesCp = 0; h.parte = Math.min(HIST.partes, Math.max(h.parte, n + 1)); return nova;
 }
 export function recomeca(h, n) { // "Recomeçar a partir da Parte N": apaga escolhas e destinos da N em diante; recompensas, cartões, fitas, trajes e medalhas ficam
   const z = histNovo();
   for (const [k, p] of Object.entries(NASCE)) if (p >= n) h[k] = z[k];
   for (const [k, p] of Object.entries(NASCE_CASO)) if (p >= n) delete h.casos[k];
   const daqui = id => (+(/^p(\d+)\./.exec(id)?.[1] ?? 0)) >= n;
-  h.resolvidos = h.resolvidos.filter(x => !daqui(x)); h.pistas = h.pistas.filter(x => !daqui(x)); h.falas = h.falas.filter(x => !daqui(x)); h.deducao = h.deducao.filter(x => !daqui(x));
+  h.resolvidos = h.resolvidos.filter(x => !daqui(/^p\d+\./.test(x) ? x : 'p1.' + x)); /* os casos da Parte UM não têm prefixo */ h.pistas = h.pistas.filter(x => !daqui(x)); h.falas = h.falas.filter(x => !daqui(x)); h.deducao = h.deducao.filter(x => !daqui(x));
   if (n <= 1) { h.nivelTeste = 2; h.pisoTeste = false; h.tentativas = 0; h.desempenho = .5; }
-  h.vencidas = Math.min(h.vencidas, n - 1); h.parte = n; h.checkpoint = h.cpAto = null; h.mortesCp = 0; return h;
+  h.recorde = Math.max(h.recorde | 0, h.vencidas); h.vencidas = Math.min(h.vencidas, n - 1); h.parte = n; h.checkpoint = h.cpAto = null; h.mortesCp = 0; return h;
 }
+
+export function novaHistoria(h) { recomeca(h, 1); h.ngPlus = Math.min(9, (h.ngPlus | 0) + 1); return h; } // Nova História+ (§2.7): do começo, com os veteranos sempre no máximo; modos, recompensas e coleção ficam
+export const pisoVeterano = h => h.ngPlus ? 2 : -2;
 
 // §1.4: resultado do teste da Parte UM
 export function resultadoTeste(h, kd) {
   const n = h.nivelTeste, primeira = h.tentativas <= 1;
   if (kd >= 1) return { passou: true, tipo: n === 2 && primeira ? 'ouro' : 'max' };
   if (kd === 0) return { passou: true, tipo: 'normal' };
-  if (n <= -2) return h.pisoTeste ? { passou: true, tipo: 'normal', insistiu: true } : { passou: false, nivel: -2, piso: true };
+  const piso = pisoVeterano(h); if (n <= piso) return h.pisoTeste ? { passou: true, tipo: 'normal', insistiu: true } : { passou: false, nivel: piso, piso: true };
   return { passou: false, nivel: n - 1 };
 }
 export const kdHistoria = p => (p.inimigos | 0) - (p.mortes | 0) - (p.aliados | 0); // sem piso; suicídio e bomba já vêm em mortes

@@ -14692,7 +14692,7 @@ function visApply() { // brilho (configuração) e luzes extras; roda ao montar 
 }
 function visTick() { // lanterna: segue o estado (L) só com o jogador vivo e na própria câmera
   if (VIS.sh.r) visShadowTick(); // 3A-7: sombra do luar acompanha o jogador
-  VIS.lant.intensity = CFG.lant && (ZC.on || (HS.on && curMap?.lanterna)) && me.alive && !C.spec ? VIS.k.lant * (CFG.gfx === 'alto' ? 1.1 : 1) : 0;
+  VIS.lant.intensity = CFG.lant && (ZC.on || (HS.on && curMap?.lanterna)) && me.alive && !C.spec ? VIS.k.lant * (CFG.gfx === 'alto' ? 1.1 : 1) * (HS.on ? HS.m.lanternaK : 1) : 0;
 }
 let world = a30Fixa(new THREE.Group()); scene.add(world); // O1-A30
 let fxGroup = new THREE.Group(); scene.add(fxGroup);
@@ -18874,6 +18874,7 @@ function vozLivre(pri) {
   return true;
 }
 function play(name, pos, vol = 1) {
+  if (HS.on && pos) HS.m.ouve(name, pos, vol); /* história: legenda de sons */
   if (!AC || !SND[name]) return;
   const t = (AC.currentTime + SOFF0) * 1000, r = SNDN.get(name);
   if (r && t - r.t < 40) { if (++r.n > 3) return; } else if (r) { r.t = t; r.n = 1; } else SNDN.set(name, { t, n: 1 });
@@ -25868,7 +25869,7 @@ function updateNades(dt) {
   }
 }
 function boomFx(p) {
-  play('boom', p); flashLight.position.copy(p); flashLight.intensity = 120;
+  play('boom', p); flashLight.position.copy(p); flashLight.intensity = HS.on && HS.m.semFlash ? 12 : 120;
   const s = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: .9 }));
   s.position.copy(p); addFx(s, .35, (k, o) => { o.scale.setScalar(1 + k * 4); o.material.opacity = .9 * (1 - k); });
   for (let i = 0; i < 10; i++) puff(p.clone().add(new V3(rand(-1.5, 1.5), rand(0, 1.5), rand(-1.5, 1.5))), 0x555555, 2.5, 1.4, 1.2);
@@ -26222,6 +26223,7 @@ function hostOpenPeer(len) { // abre a sala no servidor de pareamento (len: 5 le
     const peer = new Peer(PEER_PREFIX + code, peerOpt());
     let rc = 0; // tentativas de voltar ao servidor de pareamento
     peer.on('open', () => {
+      if (HS.on) return peer.destroy(); /* sala cancelada que abriu depois: na história não existe sala */
       const back = NET.online && NET.peer === peer, trocou = NET.online && NET.peer !== peer; rc = 0; NET.peer = peer; NET.code = code; NET.online = true; LB.erro = ''; updateRoomInfo(); if (S.lobby) lobbySync();
       if (trocou) broadcast({ t: 'room', code, hk: NET.hostKey }); // código novo (o antigo foi tomado): quem já está na sala atualiza o HUD e o link
       toast(back ? 'Sala de volta no servidor de pareamento' : trocou ? 'Sala com código novo: ' + code : 'Sala criada! Código: ' + code, back ? 3 : 5);
@@ -26712,7 +26714,7 @@ function srvHandle(pid, m) {
 function srvDamage(vid, aid, raw, zone, w) {
   if (CAMPO.on && vid === C.myId) return; /* campo de tiro: o jogador não toma dano (granada, C4, queda) */
   const v = S.players.get(vid); if (!v || !v.alive) return;
-  if (HS.on) { if (HS.m.imune(v)) return; raw = HS.m.dano(v, raw, aid); }
+  if (HS.on) { if (HS.m.imune(v)) return; raw = HS.m.dano(v, raw, aid); if (!raw) return; }
   const a0 = S.players.get(aid), ff = teamMode() && a0 && a0 !== v && a0.team === v.team;
   if (ff && (!S.st.ff || isTDM())) return; // fogo amigo desligado (no Mata-mata em times, sempre)
   if (S.st.mode === 'dm' && v.prot > now && a0 !== v) return; // acabou de nascer: protegido até atirar ou passar 2 s
@@ -26845,7 +26847,7 @@ function srvStartRound() {
   S.bSite = S.st.wing ? S.wSite : Math.random() < .5 ? 'A' : 'B'; // bomb escolhido pelos bots do ataque (Wingman: o bomb da vez)
   for (const p of S.players.values()) if (p.isBot) botBuy(p);
   broadcast({ t: 'msg', txt, sub, dur: 3.5, snd: 'round' });
-  if (c) sendTo(c.id, { t: 'info', txt: 'Você está com a bomba: plante no bomb A ou B segurando E' });
+  if (c) sendTo(c.id, { t: 'info', txt: HS.on ? `Você está com a bomba: plante no A ou no B segurando a tecla ${kN('use')}` : 'Você está com a bomba: plante no bomb A ou B segurando E' });
 }
 function srvEndRound(win, why) {
   S.phase = 'end'; S.phaseEnd = now + RC.end;
@@ -27035,6 +27037,7 @@ function botBuy(p) {
 function srvHE(pos, ownerId, type) {
   if (CAMPO.on) { ctExplosao(pos, type); return; } /* campo de tiro */
   if (S.st.mode === 'zombies') { if (Z.on) type === 'semtex' ? zExplode(pos, ownerId, 5.5, 500, 'semtex', false) : zExplode(pos, ownerId, 6.5, 350, 'he', false); return; }
+  if (HS.on) HS.m.explosao(pos, 'he', ownerId, 7); /* história: alvos, capangas e barris sentem a granada */
   const owner = S.players.get(ownerId);
   for (const p of S.players.values()) {
     if (!p.alive) continue;
@@ -36330,7 +36333,7 @@ const BIND_A = Object.fromEntries(BIND_DEF.flatMap(([, L]) => L.map(([id, txt, c
 const BIND_PAR = [['use', 'inspect']]; /* podem dividir a tecla de propósito: F usa o que está perto e, sem nada perto, inspeciona */
 const BIND_FIXA = ['Escape']; /* Esc: pausa (não se troca) */
 const BIND = { cur: {}, by: new Map(), lay: null };
-const bindCtxJunto = (a, b) => a === 'g' || b === 'g' || a === b || (a === 'cs' && (b === 'r' || b === 'campo')) || (b === 'cs' && (a === 'r' || a === 'campo')) || (a === 'z' && b === 'hist') || (a === 'hist' && b === 'z');
+const bindCtxJunto = (a, b) => a === 'g' || b === 'g' || a === b || (a === 'cs' && (b === 'r' || b === 'campo')) || (b === 'cs' && (a === 'r' || a === 'campo')) || (a === 'hist' && b !== 'campo') || (b === 'hist' && a !== 'campo'); /* a história usa as teclas do Zumbi e as das Rodadas */
 const bindPar = (a, b) => BIND_PAR.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
 function bindNorm(code) { return { ControlRight: 'ControlLeft', ShiftRight: 'ShiftLeft', AltRight: 'AltLeft', MetaRight: 'MetaLeft' }[code] || code; } /* as duas teclas de Ctrl/Shift valem igual (como antes) */
 function bindLoad() {
@@ -36342,7 +36345,7 @@ function bindIdx() { BIND.by.clear(); for (const [id, L] of Object.entries(BIND.
 function bindSave() { const o = {}; for (const a of Object.values(BIND_A)) { const L = BIND.cur[a.id]; if (L[0] !== (a.d[0] || null) || L[1] !== (a.d[1] || null)) o[a.id] = L; } save('binds', o); bindIdx(); }
 const bindActs = code => BIND.by.get(code) || [];
 const bindIs = (code, a) => !!code && BIND.cur[a]?.includes(code);
-const bHeld = a => { const L = BIND.cur[a]; return !!L && !!((L[0] && keys[L[0]]) || (L[1] && keys[L[1]])); }; /* ação "segurada" (andar, agachar, segurar F...) */
+const bHeld = a => { if (HS.on && HS.m.liga[a] > now) return true; /* história: "segurar vira alternar" */ const L = BIND.cur[a]; return !!L && !!((L[0] && keys[L[0]]) || (L[1] && keys[L[1]])); }; /* ação "segurada" (andar, agachar, segurar F...) */
 function bindConflito(id, code) { const a = BIND_A[id]; return Object.values(BIND_A).filter(b => b.id !== id && BIND.cur[b.id].includes(code) && bindCtxJunto(a.ctx, b.ctx) && !bindPar(id, b.id)).map(b => b.id); }
 function bindPoe(id, slot, code, modo) { // modo: 'troca' (quem tinha a tecla fica com a antiga desta) ou 'limpa' (quem tinha perde a tecla)
   const antiga = BIND.cur[id][slot];
@@ -36441,7 +36444,7 @@ function actDown(a, code) {
 }
 function actUp(a) {
   if (a === 'board') C.showBoard = false;
-  else if (a === (HS.on ? 'use' : 'pick') && C.st?.mode === 'rounds') sendToHost({ t: 'bomb', on: 0 });
+  else if (a === (HS.on ? 'use' : 'pick') && C.st?.mode === 'rounds') { if (!(HS.on && HS.m.liga.use > now)) sendToHost({ t: 'bomb', on: 0 }); }
   else if (a === 'fire') btnUp(0);
   else if (a === 'aim') btnUp(2);
 }
@@ -36566,7 +36569,7 @@ function drawPlanta(cv, id) { // planta do mapa vista de cima, na hora de montar
 function histParteDe(modo, mapa, extra = {}) { // a parte que abre; 0 = nunca fecha
   const A = HIST.abre[modo]; if (!A) return 0; return Math.max(A.modo | 0, A.mapas?.[mapa] | 0, modo === 'dm' && extra.dmv != null ? A.dmv[extra.dmv] | 0 : 0, modo === 'rounds' && extra.wing ? A.wing : 0, modo === 'zombies' && extra.zdiff != null ? A.zdiff[extra.zdiff] | 0 : 0);
 }
-function liberado(modo, mapa, extra) { if (!HIST.bloqueio || !PROF.uid) return true; const h = PROF.data?.hist; return !!h?.livre || (h?.vencidas | 0) >= histParteDe(modo, mapa, extra); }
+function liberado(modo, mapa, extra) { if (!HIST.bloqueio || !PROF.uid) return true; const h = PROF.data?.hist; return !!h?.livre || Math.max(h?.vencidas | 0, h?.recorde | 0) >= histParteDe(modo, mapa, extra); }
 function histFechado(st) { if (liberado(st.mode, st.map, st)) return false; toast('Esse modo desbloqueia na PARTE ' + HIST_EXT[histParteDe(st.mode, st.map, st)] + ' da História', 4); return true; } // quem cria a partida; entrar na sala de outra pessoa nunca é barrado
 const HIST_EXT = ['', 'UM', 'DOIS', 'TRÊS', 'QUATRO', 'CINCO', 'SEIS', 'SETE', 'OITO', 'NOVE', 'DEZ', 'ONZE', 'DOZE'], histCadeado = (modo, mapa, extra) => liberado(modo, mapa, extra) ? '' : ` disabled data-cad="1" aria-label="Fechado. Desbloqueia na PARTE ${HIST_EXT[histParteDe(modo, mapa, extra)]}" title="Desbloqueia na PARTE ${HIST_EXT[histParteDe(modo, mapa, extra)]}"`;
 const mxHex = c => '#' + (c >>> 0).toString(16).padStart(6, '0');
@@ -36810,12 +36813,12 @@ function cleanProf(d) {
   return p;
 }
 function histLivre(p) { // conta que já jogava antes da história (ou de outro aparelho) continua com tudo aberto; com os modos fechados, conta nova não tem partidas antes de vencer a Parte UM
-  if (PROF.uid && !p.hist?.livre && !(p.hist?.vencidas > 0) && ((p.st?.m | 0) > 0 || (p.st?.zr | 0) > 0)) { p.hist = { ...(p.hist || {}), livre: true }; save('hist.' + PROF.uid, p.hist); }
+  if (PROF.uid && !p.hist?.livre && !(p.hist?.vencidas > 0 || p.hist?.recorde > 0) && ((p.st?.m | 0) > 0 || (p.st?.zr | 0) > 0)) { p.hist = { ...(p.hist || {}), livre: true }; save('hist.' + PROF.uid, p.hist); }
 }
 const profKey = () => 'prof.' + (PROF.uid || 'guest');
 function profLoadLocal() { const d = load(profKey(), null); PROF.data = d ? cleanProf(d) : newProfile(); if (d && SKM.n) save(profKey(), PROF.data); } // sk1: perfil com skin tirada: grava já trocado
 const TXP_NUVEM = false; // o XP total (nível) só vai para a nuvem depois de publicar o firestore.rules com o campo txp; até lá fica no localStorage e as estatísticas (que já sobem) dão o piso
-const AV_NUVEM = false; const HIST_NUVEM = false; /* o hist (história) idem */ // o avatar só vai para a nuvem depois de publicar o firestore.rules com o campo av (senão a gravação inteira é recusada)
+const AV_NUVEM = false; const HIST_NUVEM = HIST.nuvem; /* o hist (história) idem */ // o avatar só vai para a nuvem depois de publicar o firestore.rules com o campo av (senão a gravação inteira é recusada)
 function profSave(now_) {
   if (!PROF.data) return;
   save(profKey(), PROF.data);
@@ -36847,8 +36850,8 @@ async function fbInit() {
 }
 async function profOnUser(u) {
   PROF.authVisto = true; // testes: a 1.ª resposta do login já chegou (antes dela o profLoadLocal pode trocar o PROF.data)
-  if (!u) { PROF.uid = null; PROF.user = null; frStop(); nameSync(); PROF.cloud = false; PROF.email = ''; profLoadLocal(); skinsUI(); skinsChanged(); return; }
-  PROF.uid = u.uid; PROF.email = u.email || ''; PROF.name = u.displayName || (u.email || 'Jogador').split('@')[0];
+  if (!u) { PROF.uid = null; PROF.user = null; frStop(); nameSync(); PROF.cloud = false; PROF.email = ''; profLoadLocal(); skinsUI(); skinsChanged(); PROF.contaOk = true; HS.m?.trocouConta(); return; }
+  PROF.uid = u.uid; PROF.contaOk = false; PROF.email = u.email || ''; PROF.name = u.displayName || (u.email || 'Jogador').split('@')[0];
   PROF.status = 'Carregando sua conta...'; skinsUI();
   const ref = FB.F.doc(FB.db, 'players', u.uid);
   try {
@@ -36857,10 +36860,10 @@ async function profOnUser(u) {
     let mig = 0; if (snap.exists()) { PROF.txpNuvem = Math.max(0, +snap.data().txp || 0); PROF.data = cleanProf(snap.data()); mig = SKM.n; const loc = load(profKey(), null); PROF.data.txp = Math.max(PROF.data.txp, Math.min(1e9, +loc?.txp || 0)); } /* o nível guardado neste navegador não regride */
     else { // conta nova: leva junto o que foi ganho como convidado neste navegador
       const guest = load('prof.guest', null);
-      const hg = load('hist.guest', null); if (hg && !load('hist.' + u.uid, null)) { save('hist.' + u.uid, hg); save('hist.guest', null); } // o progresso da história do convidado vai junto
+      const hg = load('hist.guest', null); if (hg && !load('hist.' + u.uid, null)) { save('hist.' + u.uid, hg); } // o progresso da história do convidado vai junto
       PROF.data = guest ? cleanProf(guest) : newProfile();
       const { txp, hist, ...ini } = PROF.data; await FB.F.setDoc(ref, { ...ini, ...(HIST_NUVEM && hist ? { hist } : {}), ...(TXP_NUVEM ? { txp: (PROF.txpNuvem = Math.min(txp || 0, 5000)) } : {}), name: PROF.name, created: FB.F.serverTimestamp() }, { merge: true });
-      if (guest) save('prof.guest', newProfile(0));
+      if (guest) save('prof.guest', newProfile(0)); if (hg) save('hist.guest', null); /* só depois de a conta existir */
     }
     PROF.cloud = true; PROF.status = ''; save(profKey(), PROF.data); nameSync(); frStart(); if (mig) profSave(true); // sk1: a nuvem também fica sem as skins tiradas
     if (OWNERS.includes((u.email || '').toLowerCase())) grantAllSkins(); // conta do dono: todas as skins
@@ -36868,7 +36871,7 @@ async function profOnUser(u) {
     console.warn('ler conta', e); profLoadLocal();
     PROF.status = 'Não consegui ler sua conta (' + (e.code || e.message) + '). Confira as regras do Firestore.';
   }
-  skinsUI(); skinsChanged();
+  skinsUI(); skinsChanged(); PROF.contaOk = true; HS.m?.trocouConta();
 }
 const AUTH_ERR = { 'auth/invalid-email': 'E-mail inválido', 'auth/missing-password': 'Digite a senha', 'auth/weak-password': 'Senha fraca (mínimo 6 caracteres)', 'auth/email-already-in-use': 'Esse e-mail já tem conta — clique em Entrar',
   'auth/invalid-credential': 'E-mail ou senha errados', 'auth/wrong-password': 'E-mail ou senha errados', 'auth/user-not-found': 'Conta não encontrada', 'auth/popup-closed-by-user': 'Janela do Google fechada',
@@ -38310,7 +38313,8 @@ $('#lbGo').onclick = () => { if (histFechado(LB.getForm())) return; mfClose(); l
 $('#lbOut').onclick = () => lbSair();
 $('#btnCampo').onclick = () => { if (!liberado('campo')) return toast('O Campo de Tiro desbloqueia na PARTE ' + HIST_EXT[histParteDe('campo')] + ' da História', 4); audioInit(); window.abrirCampoTiro?.(); };
 $('#btnHist').onclick = () => { audioInit(); histAbre(); };
-function histAbre() { if (inGame || LB.on || HS.indo) return; HS.indo = true; import('./js/historia/motor.js').then(m => { HS.m ||= m.cria(histApi()); HS.m.abre(); }).catch(e => { console.warn('história', e); toast('Não consegui abrir a História', 3); }).finally(() => { HS.indo = false; }); } /* Campo de Tiro: módulo à parte (abrirCampoTiro) */
+async function histConta() { for (let i = 0; i < 80 && FIREBASE_CONFIG && !PROF.contaOk && !PROF.fbErr; i++) { if (i === 5) toast('Carregando sua conta...', 3); await new Promise(r => setTimeout(r, 100)); } } /* o progresso é por conta: espera o login responder (até 8 s) */
+function histAbre() { if (inGame || LB.on || HS.indo) return; if (NET.joining) return toast('Espere a entrada na sala terminar', 3); HS.indo = true; Promise.all([import('./js/historia/motor.js'), histConta()]).then(([m]) => { if (inGame || LB.on || NET.joining) return; HS.m ||= m.cria(histApi()); HS.m.abre(); }).catch(e => { console.warn('história', e); toast('Não consegui abrir a História', 3); }).finally(() => { HS.indo = false; }); } /* Campo de Tiro: módulo à parte (abrirCampoTiro) */
 $('#btnSairCampo').onclick = () => { if (typeof window.sairCampoTiro === 'function') window.sairCampoTiro(); else leaveGame(); };
 $('#lbReady').onclick = () => { if (!LB.on || NET.isHost) return; LB.ready = !LB.ready; sendToHost({ t: 'ready', r: LB.ready ? 1 : 0 }); lobbyUI(); };
 $('#lbRoom').onclick = e => { const b = e.target.closest('[data-cp]'); if (b) lbCopiar(b, b.dataset.cp === 'link' ? salaURL() : NET.code); };
@@ -38664,7 +38668,7 @@ function tick(dt) {
   fov = Math.round(fov * 10) / 10;
   if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
   me.shake = Math.max(0, me.shake - dt * 1.5);
-  const sh = me.shake * .05;
+  const sh = me.shake * .05 * (HS.on ? HS.m.tremor : 1);
   if (me.alive) {
     camera.position.set(me.pos.x, me.pos.y + me.eye + me.stepOff, me.pos.z);
     camera.rotation.set(me.pitch + G.punchP + rand(-sh, sh), me.yaw + G.punchY + rand(-sh, sh), 0);
@@ -39458,7 +39462,7 @@ function histApi() {
     playerModel, pmJunta, zombieModel, zAnimInit, zAnimHuman, zAnimDead, zBoxes, zFlinch, zSize, gunModel, nameSprite, tpPose, tpArm, tpInfo, tpMorto, tpMuzzle, setRemoteGun, avtRemoto, avtFinos, avtDespir, avtMod, avtLimpa, cloneShared,
     puff, tracer, impact, muzzleFlash, bloodSplat, showHitmarker, play, SND, tn, nz, vox, audioInit, updateListener, addFx, boomFx, clearFx,
     srvStartMatch, srvAddPlayer, srvSpawn, srvState, srvInvSync, srvDamage, srvStartRound, srvEndRound, setTeam, sendToHost, equip, wMag, broadcast, pickSpawn, enterGame, leaveGame, skEnvio, zHurt, zSpawnOne, zClearDynamic, zAbrePorta, zBuildWalk, zRoomAt, zKill, campEnergia, histTele, saneSt, mapOk: id => Object.hasOwn(MAPS, id),
-    toast, centerMsg, setHTML, esc, kN, bHeld, bindIs, requestLock, releaseInput, locked, uiConfirm, warmMsg, visMap, visApply, buildSky, load, save, profSave, grantXP, skinsUI };
+    fechaLoja: closeBuy, toast, centerMsg, setHTML, esc, kN, bHeld, bindIs, requestLock, releaseInput, locked, uiConfirm, warmMsg, visMap, visApply, buildSky, load, save, profSave, grantXP, skinsUI };
 }
 if (DEBUG) window.__T = { get NOW() { return now; }, FPA, attOn, vxExport, vxbExport, VXB, VX, VXZ, vxzArma, vxzAlvos, vxzNucleo, vxzHash, VMC, THREE, FPW, fpw, akAnim, akPassada, showPause, attPartsProc, skinSwatch, MARKS, startFire, startSmoke, startDecoy, nades, losClear, srvHE, V3, srvEndRound, srvStartRound, srvKill, setTeam, srvTarget, botBuy, addMark, sendMark, srvState, decoys, openBuy, flashBang, spawnNade, srvDamage, srvHandle, fires, smokes, startHost, S, C, me, G, R, NET, W, MAPS, COL: () => COL, get NAV() { return NAV; }, nearestNode, segClear, footFree, onMsg, srvOnData, srvDrop, LB, PROF, sendToHost, buildMap, navPath, trace, camera, shoot, equip, knifeAttack, throwNade, srvBuy, srvStartMatch, broadcast,
   CFG, drawPlanta, remNormal, applyQuality, renderer, Z, ZC, get ZD() { return ZD; }, FF, startReload, vmCam, vmRoot, thQ, THC, thPump, grantAllSkins, PROF, openBuy, closeBuy, KG, HAND3D, KANIM, ARMS, GRIP, FRAME, FPK, FPW, FPC, FPM, FPV, FPKNIFE, gunModel, get vmGun() { return vmGun; }, srvZUse, srvZHold, zHit, zStartRound, zSpawnOne, zCount, zHp, zHurt, zCands, keys, zUse, zInteract, spawnNade, zKill, zDrop, zEndRound,

@@ -6,7 +6,7 @@ test('perfil estragado vira um estado válido, e um válido sobrevive à ida e v
   for (const x of [null, 5, 'a', [], { parte: 99, vencidas: -3, checkpoint: { etapa: '<b>' }, casos: { __proto__: 1, pipas: 3, x: 1 }, nome: '<img src=x>', dificuldade: 'a', falas: [1, {}, 'ok'] }]) {
     const h = E.histLimpa(x); assert.ok(h.parte >= 1 && h.parte <= h.vencidas + 1); assert.ok(!/[<>]/.test(h.nome)); assert.equal(h.dificuldade, 1);
   }
-  const h = E.histNovo(); Object.assign(h, { criado: true, nome: 'Daniela', sexo: 'f', vencidas: 4, parte: 5, escolha: 'C', aldeoes: 8, cartoes: 'AB', casos: { segredoBia: 'guardou', pipas: 3 }, checkpoint: E.checkpoint({ parte: 5, etapa: 'p5.sobe', pos: [1, 0, 2], vida: 40, armas: [{ id: 'ak47', mag: 3, res: 60 }], prazo: 12, vars: { q: [1, 2], a: { b: 1 } } }) });
+  const h = E.histNovo(); Object.assign(h, { criado: true, nome: 'Daniela', sexo: 'f', vencidas: 4, recorde: 4, parte: 5, escolha: 'C', aldeoes: 8, cartoes: 'AB', casos: { segredoBia: 'guardou', pipas: 3 }, checkpoint: E.checkpoint({ parte: 5, etapa: 'p5.sobe', pos: [1, 0, 2], vida: 40, armas: [{ id: 'ak47', mag: 3, res: 60 }], prazo: 12, vars: { q: [1, 2], a: { b: 1 } } }) });
   assert.deepEqual(E.histLimpa(JSON.parse(JSON.stringify(h))), h);
 });
 test('checkpoint: 1.ª morte devolve o guardado, 2.ª seguida dá o piso, 3.ª oferece o ato', () => {
@@ -49,4 +49,18 @@ test('todas as tabelas de texto cumprem o cânone', async () => {
 });
 test('ritmo: nenhuma atividade passa do limite e a novidade chega a tempo', () => {
   const R = HIST.ritmo; for (let p = 1; p <= HIST.partes; p++) { let ativ = '', soma = 0, seco = 0; for (const [parte, id, min, tipo, novo, caso] of HIST.duracao) { if (parte !== p || caso) continue; soma = tipo === ativ ? soma + min : min; ativ = tipo; seco = novo ? min : seco + min; assert.ok(soma <= R.atividade, `${id}: ${soma} min seguidos de ${tipo}`); assert.ok(seco <= R.novidade, `${id}: ${seco} min sem novidade`); } }
+});
+test('recomeçar: os casos da parte voltam a existir e o recorde (que abre os modos) não cai', () => {
+  const h = E.histNovo(); for (const n of [1, 2, 3, 4]) E.venceParte(h, n); h.resolvidos = ['bicicleta', 'terno', 'p4.livro']; assert.equal(h.recorde, 4);
+  E.recomeca(h, 3); assert.deepEqual([h.vencidas, h.recorde, h.resolvidos], [2, 4, ['bicicleta', 'terno']]); E.recomeca(h, 1); assert.deepEqual([h.vencidas, h.recorde, h.resolvidos], [0, 4, []]); assert.equal(E.histLimpa(JSON.parse(JSON.stringify(h))).recorde, 4); assert.equal(E.histLimpa({ vencidas: 5 }).recorde, 5);
+});
+test('Nova História+: volta ao começo com os veteranos no máximo e nada do que foi ganho some', async () => {
+  const { histNovo, histLimpa, novaHistoria, resultadoTeste, venceParte } = await import('../js/historia/estado.js'), h = histNovo(); for (let n = 1; n <= 12; n++) venceParte(h, n); Object.assign(h, { escolha: 'B', trajes: ['agencia-413'], traje: 'agencia-413', cartoes: 'ABCDEFGH', nivelTeste: -1 }); novaHistoria(h);
+  assert.deepEqual([h.vencidas, h.recorde, h.ngPlus, h.escolha, h.nivelTeste, h.cartoes, h.traje], [0, 12, 1, '', 2, 'ABCDEFGH', 'agencia-413']); const R = resultadoTeste(h, -3); assert.deepEqual(R, { passou: false, nivel: 2, piso: true }); h.pisoTeste = true; assert.equal(resultadoTeste(h, -3).passou, true); // nunca prende
+  assert.equal(histLimpa(JSON.parse(JSON.stringify(h))).traje, 'agencia-413'); assert.equal(histLimpa({ ...h, traje: 'inventado' }).traje, '');
+});
+test('a lista de desbloqueios em palavras cobre as doze partes e bate com HIST.abre', async () => {
+  const src = (await import('node:fs')).readFileSync(new URL('../js/historia/menu.js', import.meta.url), 'utf8'), A = new Function('return ' + /export const ABRE = (\{.*?\});/.exec(src)[1])(); assert.deepEqual(Object.keys(A).map(Number), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  const { HIST } = await import('../historia_config.js'), N = { miragem: 'Miragem', duna: 'Duna', vilarejo: 'Vilarejo', arena: 'Arena', armazem: 'Armazém', favela: 'Favela', neve: 'Posto de Neve', dust: 'Deserto', vila: 'Vila', sanatorio: 'Sanatório' }; for (const m of Object.values(HIST.abre)) for (const [k, p] of Object.entries(m.mapas || {})) assert.ok(A[p].join(' ').includes(N[k]), `${k} abre na parte ${p}`);
+  ['Todos contra todos', 'Times', 'Corrida armada', 'Só cabeça', 'Treino'].forEach((t, i) => assert.ok(A[HIST.abre.dm.dmv[i]].join(' ').includes(t), t)); assert.ok(A[HIST.abre.rounds.wing].join(' ').includes('Wingman')); ['Fácil', 'Normal', 'Difícil', 'Pesadelo'].forEach((t, i) => assert.ok(A[HIST.abre.zombies.zdiff[i]].join(' ').includes(t), t));
 });

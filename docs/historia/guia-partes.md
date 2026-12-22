@@ -33,6 +33,18 @@ export default { n: 4, elenco: { 'Nome': { cor: '#…', tipo, escala } },
 - **No fim da parte** há a visita ao Esconderijo (no máximo 5 minutos, pulável, com conversas novas) e o **Quadro do Caso** com a pergunta do §9.4: `yield h.quadro({ pergunta, certas: [3 ids], outras: [[id, idPorqueNão], …3 a 5], acerto })`. As 3 certas sempre saem da história principal.
 - Se um caso secundário puder ser feito depois, ele fica disponível enquanto o jogador estiver no mapa; nunca trava a história.
 
+## Regras que a revisão da Parte UM ensinou
+- **Lanterna**: só acende em mapa com `lanterna: true` no def. Ponha em todo mapa escuro.
+- **Casos e lugares**: o `export default` aceita `casos: ['id', …]` (contagem "2 de 3" e aviso de ponto sem volta) e `onde: { 'id.do.lugar': 'id.do.texto' }` (uma linha dizendo onde fica, para o botão "Pra onde eu ia?"). Ao abrir um caso: `h.aberto('id-do-caso', 'id.do.nome')`. Antes de um ponto sem volta: `do … while (!(yield* h.semVolta()))`.
+- **Trecho longo**: `h.guarda()` no começo de cada passo, com o passo atual em `h.vars`, para morrer ou sair nunca custar mais de 5 minutos.
+- **Gênero**: Dan pode ser Daniela. Toda palavra que trata o Dan no masculino vira `{masc/fem}`: `{Bem-vindo/Bem-vinda}`, `{o/a}`, `{pronto/pronta}`.
+- **Teclas**: só ações do `BIND_DEF` (mirar é `aim`, placar é `board`, loja é `buy`). O teste de textos recusa as outras.
+- **Treino ("Jogar de novo")** não escreve em `h.hist`: `h.decide` e `h.caso` já cuidam disso; não grave por fora.
+- **Tinta**: `h.regra({ tinta: true })` faz a granada do próprio jogador não machucar. `h.loja(true)` abre a loja fora das Rodadas.
+- **Alvo escondido e recriado**: chame `a.tira()` e crie outro; nunca ligue `visible` de novo à mão.
+- **`h.robo` esconde trava**: cada atalho do robô precisa de uma prova com jogador simulado, sem robô, pelas teclas do jogo (modelo: `tests/historia-percurso.test.mjs`).
+- Peça os casos do roteiro com o tamanho dele: caso que se resolve em 2 minutos quando o roteiro pede 15 é caso incompleto.
+
 ## Textos
 `js/historia/textos/pNN.js`: `export default { 'p4.fa.1': ['fala', 'Quem', 'Texto'], 'p4.o.sai': ['interface', '…'], … }`, tipos `fala`, `nota`, `escrito`, `interface`. Prefixo `pN.` em todo id. Pode escrever num `.txt` (`id|Quem|texto`, `|=|` interface, `|~|` nota, `|"|` escrito) e gerar com `python -X utf8 tools/historia/textos.py entrada.txt saida.js "cabeçalho"`. Todo id citado no código aparece **inteiro entre aspas** no arquivo da parte (nada de montar id com `+`, a não ser terminando em `.n`). Quem fala precisa de retrato em `retratos.js`: se faltar, liste no relatório com pele, cabelo e roupa.
 
