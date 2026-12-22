@@ -1,6 +1,6 @@
 // Provas curtas, sem navegador, do que a banca de revisão achou nas Partes DOIS e TRÊS: caso que se perdia,
 // destilador que terminava sozinho e corrida que travava para quem corta caminho.
-import test from 'node:test'; import assert from 'node:assert/strict'; import { jogo } from './_ilhas.mjs';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { jogo } from './_ilhas.mjs'; import { checkpoint as limpaCp } from '../js/historia/estado.js';
 const T = await jogo(), M = T.HS.m, me = T.me; console.warn = () => { };
 const respira = () => new Promise(r => setImmediate(r)), anda = s => { for (let i = 0; i < s * 30; i++) T.sim(1 / 30, 1 / 30); };
 async function entra(parte, etapa, vars = {}, hist = {}) {
@@ -27,3 +27,30 @@ test('Cartão da Fábrica: continua lá depois do ponto salvo', async () => {
 
 test('Salvamento estragado não derruba a vila', async () => {
   await entra(2, 'vila'); for (const [k, v] of Object.entries({ ab: 5, casas: {}, guia: 'x', doc: 7, morse: null, salvo: {} })) M.vars[k] = v; const { default: p } = await import('../js/historia/partes/p02.js'); p.valida({ vars: M.vars }); assert.ok(Array.isArray(M.vars.ab) && Array.isArray(M.vars.casas) && M.vars.doc.length === 4 && M.vars.salvo.length === 12); });
+
+async function continua(parte, etapa, vars, hist = {}) { // volta de um ponto salvo, como quem fechou o jogo
+  Object.assign(M.hist, { vencidas: parte - 1, dificuldade: 1, resolvidos: [], pistas: [], casos: {}, cpAto: null, mortesCp: 0, escolha: 'B', ...hist }); M.hist.conforto.semPressa = false; M.hist.checkpoint = limpaCp({ parte, etapa, vars, hp: 100, armas: [], granadas: {} });
+  M.etapa = null; await M.comeca(parte, { cp: true }); for (let i = 0; i < 4000 && !(M.etapa?.id === etapa && M.pronto !== false && M.principal); i++) { await respira(); if (i > 20) T.sim(1 / 30, 1 / 30); } assert.equal(M.etapa?.id, etapa); }
+
+test('Cofre do espelho: quem abriu, saiu e voltou só precisa entrar', async () => {
+  await continua(6, 'espelho', { es1: 1, esp: 1, pc: [0, 1, 2], cofre: 1, f: 5 }); assert.equal(M.vars.cofre, 1); anda(1); for (let t = 0; t < 20 && M.etapa.id === 'espelho'; t += .2) { vai(-18, -16); T.S.players.get('h').hp = me.hp = 100; anda(.2); pula(); await respira(); } assert.notEqual(M.etapa.id, 'espelho', 'ficou preso no cofre já aberto'); });
+
+test('Madame Vidro: a faca só fere depois do lance', async () => {
+  await continua(7, 'vidro', { vd: 1, vi: 1 }); anda(1); const a = M.atores.vivos().find(x => x.id === 'hs:vidro' || x.nome === 'Madame Vidro'); assert.ok(a); const v = a.vida; M.faca({ id: 'hs:vidro', zone: 'body' }, true); assert.equal(a.vida, v); });
+
+const vida = () => { T.S.players.get('h').hp = me.hp = 100; };
+test('Fita do Faísca: sair da raia encerra o desafio', async () => {
+  await entra(6, 'patio'); M.vars.viuE = 1; anda(1); pula(); const fita = () => [...M.usaveis].find(u => u.txt === M.tx('p6.u.fita') && (!u.se || u.se())); assert.ok(fita(), 'sem a fita'); fita().fn(); for (let t = 0; t < 8; t += .2) { vida(); anda(.2); pula(); }
+  assert.ok(!fita(), 'o desafio não começou'); vai(6, 8); for (let t = 0; t < 8 && !fita(); t += .2) { vida(); vai(6, 8); anda(.2); pula(); } assert.ok(fita(), 'o desafio continuou longe da raia'); });
+
+test('Lago: correr no gelo fino mata, e a parte volta ao ponto salvo', async () => {
+  await continua(6, 'travessia', { m: 4 }); let morreu = false; for (let q = 0; q < 1500 && !morreu; q++) { if (M.dlg) pula(); vida(); vai(-30, 15 + Math.sin(q / 20) * 2); me.vel.x = 6.5; T.sim(1 / 30, 1 / 30); morreu = !!M.morto; } assert.ok(morreu, 'não quebrou'); });
+
+test('Gaveta: puxar a alça errada e se afastar deixa seguir', async () => {
+  await entra(6, 'gaveta'); let puxou = 0; for (let t = 0; t < 60 && !M.vars.gv1; t += .2) { vida(); pula(); if (M.esc) { M.esc.tecla({ code: 'Digit1' }); } const u = [...M.usaveis].find(u => u.txt === M.tx('p6.u.alca')); if (u && !puxou) { u.fn(); puxou = 1; } if (puxou) vai(-12, -16); anda(.2); } assert.ok(puxou, 'sem alça'); assert.equal(M.vars.gv1, 1); });
+
+for (const ajuda of [true, false]) test('Suspeita cheia: ' + (ajuda ? 'derrubar a bebida acalma o comprador' : 'sem fazer nada, o detetive é visto'), async () => {
+  await entra(7, 'garcom'); const u = () => [...M.usaveis].find(u => u.txt === M.tx('p7.u.derruba') && (!u.se || u.se())); let viu = 0, calmo = 0;
+  for (let t = 0; t < 90 && !M.morto && !calmo; t += .1) { vida(); pula(); if (M.esc) M.esc.tecla({ code: 'Digit1' }); const a = M.atores.vivos().find(a => a.id === 'hs:com0'); assert.ok(a, 'sem comprador'); if (u()) { viu++; if (ajuda) { u().fn(); anda(.2); calmo = !u(); continue; } }
+    const y = a.yaw, x = a.pos.x - Math.sin(y) * 1.9, z = a.pos.z - Math.cos(y) * 1.9; vai(x, z); me.yaw = Math.atan2(-(a.pos.x - x), -(a.pos.z - z)); me.pitch = Math.atan2(a.pos.y + (a.pose === 'sentado' ? 1.2 : 1.62) - me.pos.y - 1.62, 1.9); anda(.1); }
+  assert.ok(viu, 'ninguém desconfiou'); if (ajuda) { assert.ok(calmo); assert.equal(M.vars.copos, 2); } else assert.ok(M.morto, 'ninguém viu o detetive'); });

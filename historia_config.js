@@ -98,7 +98,7 @@ export const HIST = {
     coruja: { luz: 5.5, balas: 2, volta: 20 }, rajada: { cada: 2.6, aviso: .8, dura: 2.6, x: 52, z: 14 }, gelo: { parado: -.3, anda: .46, corre: 1.5, seca: .4 },
     estatua: { vida: 90, vel: [3.2, 4, 4.7], derrete: 2.3, dano: 22, alcance: 1.3, morde: 1.6, juntas: 3, volta: 3.4 },
     luneta: { volta: 15, limpa: 4, vel: [1, 1.25, 1.5], ajuda: .6, encosta: 1.75 },
-    frio: { dura: 27, aquece: .3, agua: .45, alarme: .55 }, etiqueta: 3.2, batidas: 6, cracha: { cada: 1.1, passo: .6 }, fita: { s: 40, latas: 12, ouro: 11, prata: 8, bronze: 5 },
+    frio: { dura: 27, aquece: .3, agua: .45, alarme: .55 }, etiqueta: 3.2, batidas: 6, cracha: { cada: 1.1, passo: .6 }, fita: { s: 40, raia: 5, latas: 12, ouro: 11, prata: 8, bronze: 5 },
     fuga: 58, escolha: 14,
     treno: { vel: [19, 24, 26], calmo: 19, lado: 10.5, pulo: 7.6, peso: 19, dist: 46, volta: 1.3, voltaC: 2, bate: 13, bateDif: 1.5, bateC: 9, tonto: .55, dens: [.42, .58, .68] }, gaveta: { vel: 16, velC: 12, bate: 11, bateC: 7 }, galeria: { bate: 12, bateC: 7, tonto: 1.5 }, cabo: { largo: 2.2, largoC: 3.2 },
   },

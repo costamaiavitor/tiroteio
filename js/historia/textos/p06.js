@@ -189,6 +189,7 @@ export default {
   'p6.fr.11': ['fala', 'Dan', 'Não tem galão aqui. Tem uma estátua com um galão na cabeça. Claro que tem.'],
   'p6.fr.12': ['fala', 'Dan', 'Ela só anda se eu não olhar. Então o fogareiro vai ter que esperar ela chegar.'],
   'p6.fr.longe': ['fala', 'Dan', 'Longe demais do fogareiro. Queimou neve. Lá vem outra, com outro galão.'],
+  'p6.fr.quebra': ['fala', 'Dan', 'Derrubei a estátua, e o galão rachou junto. Lá vem outra, com outro galão.'],
   'p6.fr.13': ['fala', 'Dan', '{Obrigado/Obrigada} pela entrega. Fogo aceso.'],
   'p6.fr.treno': ['fala', 'Dan', 'Um trenó a motor, com a chave no contato. Alguém pretendia sair com pressa.'],
   'p6.no.c2': ['nota', 'O fogo abre as portas. Eu contei cinco quando passei por aí, faz muito tempo. — C.'],

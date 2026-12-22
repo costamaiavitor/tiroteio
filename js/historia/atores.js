@@ -52,7 +52,7 @@ export function criaAtores(api, M) { // M: o motor (dific, danoJog, jogador morr
     fere(a, d, zona, de) {
       if (!a?.vivo || !(d > 0)) return null; const quem = de || 'jogador';
       if (a.essencial || a.faccao === 'neutro' || a.faccao === 'amigo' && quem === 'jogador') { /* amigo que não é essencial cai na mão do inimigo, nunca na do jogador */ if (quem === 'jogador') M.atirouEm(a, zona); return null; }
-      if (a.tipo === 'zumbi' && quem === 'jogador') api.zFlinch(a.zc, zona, Math.min(1, .3 + d / 200), api.me.pos);
+      if (a.intocavel?.()) return null; if (a.tipo === 'zumbi' && quem === 'jogador') api.zFlinch(a.zc, zona, Math.min(1, .3 + d / 200), api.me.pos);
       if (a.faccao === 'amigo') d *= HIST.amigo.casca; a.vida -= d; a.tranco = .18; if (quem === 'jogador') { a.sabe = api.me.pos.clone(); a.ve = 1; }
       if (quem === 'jogador') A.acertou = api.now;
       if (a.vida > 0) return { morte: false, d }; derruba(a, zona, quem); return { morte: true, d };
