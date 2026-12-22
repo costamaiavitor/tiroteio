@@ -26,6 +26,20 @@ Memória entre sessões (máximo 150 linhas). O histórico vai para `docs/histor
 3. Receber cada parte pelo portão abaixo. As doze estão escritas; a onda 1 começou em 21/12 pelas Partes OITO, DEZ, ONZE e DOZE (`docs/historia/revisoes/`).
 4. Fase 13 (desbloqueios §2.7), 14 (polimento), suíte inteira de novo, bench, banca final, `relatorio.md` e o pedido de merge.
 
+## Pausa de 22/12 (pedida pelo Caio, até 12:52)
+Tudo parado às 10:48. Teste interrompido não é falha nem aprovação: roda de novo do começo. Nada foi apagado.
+- **Agentes parados** (retomar com SendMessage). Todos: provas na fila perdidas, reler as regras 1 a 11 no fim de `suites/contrato.txt`, pôr as provas num comando só e entregar relatório com as linhas de `HIST.duracao`.
+  - DOIS `a0fb02409cc411d09`: 3 lugares sem saída na Vila, 13 personagens na etapa `doze`, provas.
+  - TRÊS `a459ffe49bc4d513c`, QUATRO `aa24cad685ebcc362`: provas e relatório.
+  - CINCO `a902ea98001c08fea` (entregue): falta mandar a lista da banca do sênior `a180cb08d2129deff` (4 altos: mais de 12 personagens em `dia` e `ultima`; ônibus teleporta de longe; jogador simulado trapaceia; números soltos; mais 6 médios e 5 baixos) junto com a do usuário confuso.
+  - Banca CINCO, usuário confuso `a4a40e35bab78da3e`: interrompido no meio, sem relatório.
+  - SEIS `a93318ee80658f4a4`: provas; `p6.ba.pip` sem conferir `p5.antena`; linha da Mãe Joana sobre o barraco de baixo.
+  - SETE `a45633d7cce5b09b9`, NOVE `a17137f7f4fea1ce1`, DEZ `ad1b245761b844461`, ONZE `a676e697a65891147`, DOZE `af87b1741ffb61db6`: provas e relatório.
+  - OITO `ae1d39d897933c968`: correções da banca escritas (a escola já passa nas ilhas); faltam provas, fotos e relatório.
+- **Testes meus interrompidos**: `historia-motor`, `historia-partida` e `historia-robo` da UM com o limite de 12 personagens (`atores.js` e `historia_config.js`, sem commit até passar); robô da CINCO com `HIST_MORRE=1` e `HIST_SAI=1`; fotos da UM em 1920 no Alto (`HIST_FOTOS`, `HIST_TELA=1920x1080`, `HIST_GFX=alto`).
+- **Sem commit na árvore**: `atores.js`, `historia_config.js` e o que os autores mexeram em partes, textos e `tests/joga`.
+- **Próxima ação**: tirar de `suites/ESPERA` só as senhas de processos mortos, rodar os testes do limite de 12, retomar a banca da CINCO e os autores.
+
 ## Portão de cada parte (só depois disto entra em `PRONTAS`, `js/historia/menu.js`)
 1. Ler o diff e conferir item por item com a lista da parte no §5 do prompt e no roteiro; o que faltar é escrito ou fica anotado aqui.
 2. `historia-textos` e o robô nos três caminhos (prova só etapas, textos e caminho a pé).
