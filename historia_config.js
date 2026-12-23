@@ -44,7 +44,7 @@ export const HIST = {
   // Quadro do Caso: ligar 3; no 3.º erro o Dan aponta uma certa; até 2 tentativas vale a DEDUÇÃO
   quadro: { ligar: 3, dica: 3, deducao: 2 },
   // recompensa de cada parte, uma vez só
-  lanterna: { perto: 8, min: .07, dia: .3, sol: 1.5, cone: .86, ve: .12 }, // de perto o facho enfraquece para não estourar a imagem; `dia` vale onde o sol passa de `sol`
+  lanterna: { perto: 8, min: .07, minDia: .03, dia: .15, sol: 1.5, claro: 2.9, cone: .86, ve: .12 }, // de perto o facho enfraquece para não estourar a imagem; `dia` vale onde o sol passa de `sol` ou sol mais ambiente passam de `claro` (em cena de dia ele apaga)
   lanternaLilas: 1.35, // força da lanterna para quem passou com distinção
   pago: { distincao: 200, xp: [400, 700, 600, 600, 600, 600, 600, 600, 700, 700, 800, 1500] },
   // Desafios do Faísca: medalhas = limites [ouro, prata, bronze]; tempo: vezes o tempo de referência; precisao: tiros errados; furtivo: vezes visto
