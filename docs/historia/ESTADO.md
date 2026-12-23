@@ -101,6 +101,7 @@ A suíte da base terminou com só estas falhas (81 arquivos).
 - **Duração (21/12/2026)**: todas as partes ficam abaixo do orçamento do §9.5. Entra só conteúdo com jogo de verdade; nada de encher. A diferença vai para o relatório final.
 - **Conta de antes do lançamento** (`HIST.lancamento`, 22/12/2026): fica com todos os modos abertos quando o bloqueio for ligado. Vale a data da conta na nuvem, não o número de partidas. Se o merge sair noutro dia, mudar a data.
 - **Trocar de conta no meio de uma parte**: o prêmio nunca vai para a conta errada nem sai duas vezes; quem troca exatamente no fim da parte fica sem aquele XP. Limite aceito.
+- **Trancos no começo da Parte UM (perfil do processador, 23/12, `suites/tranco.mjs`)**: nenhum vem da história. São da base, uma vez por abertura da página: armas em voxel (`vx*`), mãos (`maoBuild`, 240 ms), sons (`sampGrave`) e a pré-carga (`thPump`/`arVox`, 250 ms). Mudar mexe nos outros modos: vira sugestão no relatório. Falta olhar os das outras partes (TRÊS `refeitorio` 265 ms, `fuga` 168 ms).
 - **Medir velocidade só na tomada e com o PC livre** (`folga`): na bateria a placa é segurada e o número sai falso. O PC caiu sozinho em 22/12 17:07, 23/12 02:30 e 14:10; a bateria de medidas retoma de onde parou.
 - **Prêmio da história em dois aparelhos**: o recibo mora no navegador até o `firestore.rules` novo ser publicado, então um segundo aparelho pode receber de novo. Limite aceito.
 - **Noite de 21/12/2026**: o Caio mandou seguir até o fim sem perguntar; toda dúvida é decidida pelo roteiro e registrada aqui.
