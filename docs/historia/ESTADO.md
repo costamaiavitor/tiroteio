@@ -96,8 +96,11 @@ A suíte da base terminou com só estas falhas (81 arquivos).
 - Fotos: `HIST_FOTOS=<pasta>` (`HIST_TELA`, `HIST_GFX`, `HIST_CONFORTO`). Parte UM vista inteira no Alto e com reduzir movimento e daltonismo.
 
 ## Decisões
+- **Publicar o individual antes do modo com amigos (23/12/2026)**: ofereci ao Caio "publicar o individual quando ele fechar e deixar o modo com amigos para depois" e ele respondeu "pois faça". Leitura, dita a ele: push e merge do individual quando o portão inteiro passar (suíte sem falha nova contra a main, bench, banca final sem crítico ou alto, `relatorio.md`), nunca `--force`; mudar `HIST.lancamento` para a data do merge. A 13B vem depois, em outra entrega.
 - **Duração (21/12/2026)**: todas as partes ficam abaixo do orçamento do §9.5. Entra só conteúdo com jogo de verdade; nada de encher. A diferença vai para o relatório final.
 - **Conta de antes do lançamento** (`HIST.lancamento`, 22/12/2026): fica com todos os modos abertos quando o bloqueio for ligado. Vale a data da conta na nuvem, não o número de partidas. Se o merge sair noutro dia, mudar a data.
+- **Trocar de conta no meio de uma parte**: o prêmio nunca vai para a conta errada nem sai duas vezes; quem troca exatamente no fim da parte fica sem aquele XP. Limite aceito.
+- **Medir velocidade só na tomada e com o PC livre** (`folga`): na bateria a placa é segurada e o número sai falso. O PC caiu sozinho em 22/12 17:07, 23/12 02:30 e 14:10; a bateria de medidas retoma de onde parou.
 - **Prêmio da história em dois aparelhos**: o recibo mora no navegador até o `firestore.rules` novo ser publicado, então um segundo aparelho pode receber de novo. Limite aceito.
 - **Noite de 21/12/2026**: o Caio mandou seguir até o fim sem perguntar; toda dúvida é decidida pelo roteiro e registrada aqui.
 - **Nova História+** (Fase 13): botão na capa depois da DOZE; volta à Parte UM com os veteranos sempre no máximo (`ngPlus`), sem descer de nível, mas com a garantia de passar na segunda derrota. Modos, recompensas, cartões, fitas, trajes e medalhas ficam.
