@@ -7,7 +7,7 @@ import { minhaCara, retrato, CARAS } from './retratos.js';
 import { esc } from './hud.js';
 import { gira } from './boneco.js';
 export const TITULOS = ['', 'O Recruta 413', 'São Lázaro do Vale', 'Dose Zero', 'A Mesa Dourada', 'Morro do Recado', 'Frio de Arquivo', 'O Leilão', 'Volta pra casa', 'Cidade-Simulação', 'O menino que não pisca', 'O cano-mestre', 'O Caso 413'];
-export const PRONTAS = [1, 2, 3, 4, 5, 6, 7, 8]; // partes já jogáveis (cresce a cada fase)
+export const PRONTAS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]; // partes já jogáveis
 const CSS = `
 #hsM{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(5,6,8,.86);font-family:var(--ds-f-ui);color:#2b2117}
 #hsM .cad{position:relative;width:min(980px,calc(100vw - 32px));height:min(660px,calc(100vh - 32px));display:flex;background:#e9dcbf;box-shadow:0 0 0 14px #4a2f1c,0 0 0 17px #2c1a0e,var(--ds-sh-2)}

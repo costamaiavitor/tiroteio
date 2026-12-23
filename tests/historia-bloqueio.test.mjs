@@ -7,7 +7,7 @@ before(async () => { j = await abrirHist(); page = j.page; });
 after(async () => { await j?.fechar(); });
 const form = () => page.evaluate(() => { const d = document.createElement('div'); document.body.append(d); const g = window.__T.matchForm(d, { mode: window.__m || 'dm' }), r = { fecha: [...d.querySelectorAll('button:disabled')].map(b => b.dataset.mode || b.dataset.map || b.dataset.k + b.dataset.v), tit: d.querySelector('button:disabled')?.title || '', st: g() }; d.remove(); return r; });
 test('desligado: tudo aberto e nenhum botão fechado, mesmo com conta nova', async () => {
-  assert.equal(await page.evaluate(() => window.__T.HIST.bloqueio), false); await page.evaluate(() => { const T = window.__T; T.PROF.uid = 'x'; T.PROF.data.hist = { vencidas: 0 }; T.PROF.data.st = {}; });
+  assert.equal(await page.evaluate(() => window.__T.HIST.bloqueio), true); await page.evaluate(() => { const T = window.__T; T.HIST.bloqueio = false; T.PROF.uid = 'x'; T.PROF.data.hist = { vencidas: 0 }; T.PROF.data.st = {}; });
   for (const m of ['dm', 'rounds', 'zombies']) { await page.evaluate(m => { window.__m = m; }, m); assert.deepEqual((await form()).fecha, []); }
 });
 test('ligado: cada parte abre o que a tabela diz', async () => {
