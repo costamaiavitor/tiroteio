@@ -145,3 +145,4 @@ A suíte da base terminou com só estas falhas (81 arquivos).
 
 ## Com o Caio
 - Testar no jogo e dizer o que mudar. A mudança do `firestore.rules` (0.4) quem publica é o Vitor, pelo console.
+- **Teste do Caio (24/12, 18h25):** cópia congelada da d0781e2 em `C:\dev\dangun-teste` (fora do git), porta 8413, só neste PC, amigos ligado e conta desligada só nela. Três atalhos na área de trabalho: `Dan Gun - teste`, `- amigo` (outro perfil do Chrome) e `- partes` (abre qualquer parte, gravação própria). Correção no jogo não chega lá sozinha: refazer a cópia.
