@@ -2,6 +2,7 @@
 // Quem importa: js/historia/*.js (carregados só ao entrar na História) e os testes. Os números do zumbi continuam no ZBAL.
 export const HIST = {
   lancamento: Date.UTC(2026, 11, 22), // contas criadas antes disto já jogavam: ficam com todos os modos abertos quando o bloqueio for ligado
+  amigos: false, // história com amigos (Fase 13B): só liga depois de provada com 2 ou mais navegadores
   bloqueio: true, // cadeado dos modos por parte (§2.7 do roteiro), só para conta nova com login: ligado na Fase 13. false abre tudo
   nuvem: false, // o campo hist só sobe para a nuvem depois de o Vitor publicar o firestore.rules (padrão do AV_NUVEM)
   partes: 12,

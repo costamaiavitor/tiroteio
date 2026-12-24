@@ -25,12 +25,13 @@ O anfitrião joga a história de sempre, no aparelho dele, com o motor de sempre
 `HIST.amigos` desligado até provar com 2 navegadores. Com ele desligado, nada muda: individual sem `Peer`, outros modos iguais. PROTO sobe se mensagem comum mudar.
 
 ## Andamento (24/12)
-Escrito na branch `historia-amigos` (pasta `C:\dev\tiroteio-amigos`), só com testes no Node. **Nada disto está ligado ao jogo ainda nem foi visto em navegador.**
+Escrito na branch `historia-amigos` (pasta `C:\dev\tiroteio-amigos`), só com testes no Node. **Nada disto foi visto em navegador ainda.** O jogo já chama a sala, mas `HIST.amigos` está desligado.
 - [x] `js/historia/amigos.js`: quem cai, volta e entra; munição com teto no anfitrião; lugar perto dele; abates somados. 11 testes.
 - [x] `js/historia/espelho.js`: painel, personagens e objetos de cena, com conferência de tudo o que chega. 7 testes. Limite: placa ou tela desenhada em canvas chega ao amigo como caixa lisa, sem o texto.
-- [ ] Ligação 1: sala e entrada (`index.html`, `srvOnData` e `srvDrop`, só com `HIST.amigos`), usando a chave de reentrada que já existe.
-- [ ] Ligação 2: motor do anfitrião (manda espelho, mapa e etapa; entrada espera cena; inimigos enxergam e acertam o grupo).
+- [x] Ligação 1: sala e entrada (`index.html`, `srvOnData` e `srvDrop`, só com `HIST.amigos`), usando a chave de reentrada que já existe.
+- [x] Ligação 2: `js/historia/sala.js` no motor do anfitrião, 12 testes com rede de mentira (manda espelho, mapa e etapa; entrada espera cena; inimigos enxergam e acertam o grupo).
 - [ ] Ligação 3: motor do amigo (monta o mesmo mapa, desenha o espelho, tiro dele vai ao anfitrião).
 - [ ] Menu: convite em Campanhas. Fim de parte com abates somados.
 - [ ] Prova com 2 ou mais navegadores: lista em `checkpoints-e-slots.md`, parte B.
-Limite conhecido: quem sai e entra com outro nome é pessoa nova para o jogo, então ganha vida cheia. A munição dele continua limitada pelo grupo.
+Quem volta com outro nome é reconhecido pela chave de reentrada guardada no navegador (vale 10 min): não ganha vida nem munição. Limite conhecido: quem apaga os dados do navegador, troca de aparelho ou passa de 10 min é pessoa nova.
+Falta conferir no navegador: a chave é por navegador, então duas abas do mesmo navegador contam como a mesma pessoa e a segunda derruba a primeira. A prova usa contextos separados.

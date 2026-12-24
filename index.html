@@ -26224,7 +26224,7 @@ function hostOpenPeer(len) { // abre a sala no servidor de pareamento (len: 5 le
     const peer = new Peer(PEER_PREFIX + code, peerOpt());
     let rc = 0; // tentativas de voltar ao servidor de pareamento
     peer.on('open', () => {
-      if (HS.on) return peer.destroy(); /* sala cancelada que abriu depois: na história não existe sala */
+      if (HS.on && !HS.m.sala) return peer.destroy(); /* sala cancelada que abriu depois: na história não existe sala */
       const back = NET.online && NET.peer === peer, trocou = NET.online && NET.peer !== peer; rc = 0; NET.peer = peer; NET.code = code; NET.online = true; LB.erro = ''; updateRoomInfo(); if (S.lobby) lobbySync();
       if (trocou) broadcast({ t: 'room', code, hk: NET.hostKey }); // código novo (o antigo foi tomado): quem já está na sala atualiza o HUD e o link
       toast(back ? 'Sala de volta no servidor de pareamento' : trocou ? 'Sala com código novo: ' + code : 'Sala criada! Código: ' + code, back ? 3 : 5);
@@ -26298,7 +26298,7 @@ function joinRoom(code, re) { // re: reconexão automática à mesma sala ({ ok(
     // v: 2 = entende "state" sem as skins repetidas (o host manda a versão completa para quem não manda v); v: 3 = formato de fio R1
     // rk: token de reentrada (guardado por sala por 10 min: só quem tem o nome E o token recupera pontos e armas ao voltar); pv: versão do protocolo; u: usuário fixo (salas só com convite)
     // re: 1 = reconexão automática (o host avisa "voltou" em vez de "entrou"); h: esta aba está escondida (o host espera mais por ela)
-    conn.on('open', () => { stage = 'waiting'; attachFast(conn, m => { if (!minha()) return; NET.lastHost = performance.now(); if (welcomed) onMsg(m); }); conn.send({ t: 'join', v: 3, pv: PROTO, name: CFG.name, u: PROF.user || '', sk: skEnvio(), rk: tokenReentrada(code), re: re ? 1 : 0, h: document.hidden ? 1 : 0 }); });
+    conn.on('open', () => { stage = 'waiting'; attachFast(conn, m => { if (!minha()) return; NET.lastHost = performance.now(); if (welcomed) onMsg(m); }); conn.send({ t: 'join', v: 3, pv: PROTO, name: CFG.name, u: PROF.user || '', sk: skEnvio(), rk: tokenReentrada(code), ha: HIST.amigos ? 1 : undefined, re: re ? 1 : 0, h: document.hidden ? 1 : 0 }); });
     const aoDado = m => {
       if (!minha()) return;
       NET.lastHost = performance.now(); if (!m || typeof m !== 'object') return;
@@ -26410,6 +26410,7 @@ function srvOnData(conn, d) {
     if ((d.pv | 0) !== PROTO) return recusa('Sua versão do jogo é diferente da do host: recarregue a página com Ctrl+F5 e tente de novo'); // tabelas de armas/mapas e mensagens precisam bater
     if ([...S.players.values()].filter(p => !p.isBot).length >= MAX_JOGADORES) return recusa('Sala cheia');
     if (LB.priv && !LB.allow.has(normUser(d.u))) return recusa('Essa sala é só com convite: peça para o host te convidar');
+    { const r = HS.on && (HS.m.sala ? HS.m.sala.recusa(d) : 'Esta sala não existe mais'); if (r) return recusa(r); } // história com amigos (13B)
     const id = 'p' + (S.nextId++); conn.pid = id; conn.v = +d.v || 1; if (conn.v >= 3) r1Liga(conn, true); NET.conns.set(id, conn); S.skDirty = true;
     { const pend = NET.pendL || [], i = pend.indexOf(conn); if (i >= 0) pend.splice(i, 1); NET.pend = pend.length; } // virou jogador: sai da fila de pendentes
     // nome: sem < >, sem caracteres invisíveis (homoglifos de "Vitor" com um caractere invisível no placar), até 16; repetido na sala ganha " (2)" como os bots
@@ -26422,7 +26423,8 @@ function srvOnData(conn, d) {
     const np = srvAddPlayer(id, name, false); np.skins = cleanSk(d.sk); np.chaveLeft = chaveLeft; np.nome0 = nome0;
     if (S.music) setTimeout(() => { try { if (S.music) conn.send({ t: 'music', url: S.music.url, el: srvMusPos(), paused: S.music.paused ? 1 : 0 }); } catch (e) { } }, 800); // música da sala já tocando
     conn.grace = performance.now() + GRACE_MAPA; if (!S.lobby) conn.carga = performance.now(); // quem entra no meio monta o mapa antes de mandar o primeiro sinal (carga: ver CARGA_MAX)
-    conn.send({ t: 'welcome', you: id, st: S.st, code: NET.code, hk: NET.hostKey, lobby: S.lobby ? 1 : 0, ho: document.hidden ? 1 : 0 });
+    conn.send({ t: 'welcome', you: id, st: S.st, code: NET.code, hk: NET.hostKey, lobby: S.lobby ? 1 : 0, ho: document.hidden ? 1 : 0, hs: HS.on ? HS.m.sala.bilhete() : undefined });
+    if (HS.on) { HS.m.sala.chega(np, conn, rk); return; } // quem caiu, o que tinha e onde nasce: tudo na sala da história
     if (S.lobby) { lobbySync(); return; }
     const L0 = S.left?.get(chaveLeft), volta = !!(L0 && now - L0.at < 300);
     broadcast({ t: 'info', txt: name + (volta || d.re ? ' voltou para a partida' : ' entrou na sala') });
@@ -26445,11 +26447,13 @@ function srvOnData(conn, d) {
     return;
   }
   if (!conn.pid) return;
+  if (d.t === 'hsx' && HS.on) { if (taxaOk(conn, 'hsx')) HS.m.sala?.recebe(conn.pid, d); return; }
   if (!taxaOk(conn, d.t)) { if (conn.excesso > 2000) srvDrop(conn); return; } // enxurrada: descarta em silêncio; só uma inundação de verdade derruba
   srvHandle(conn.pid, d);
 }
 function srvDrop(conn, voltando) { // voltando: a mesma pessoa já entrou de novo (reconexão antes de o host notar a queda): sem o aviso "saiu"
-  const id = conn.pid; if (!id || !S.players.has(id)) return;
+  const id = conn.pid; if (id && HS.on && HS.m.sala) { const p = S.players.get(id); if (!NET.conns.has(id)) return; HS.m.sala.saiu(id); S.players.delete(id); NET.conns.delete(id); try { conn.close(); } catch (e) { } broadcast({ t: 'bye', id }); if (p && !voltando) toast(p.name + ' saiu', 4); return; } // história com amigos: nada para por quem saiu
+  if (!id || !S.players.has(id)) return;
   bombDrop(S.players.get(id));
   const lp = S.players.get(id), name = lp.name;
   if (isTDM() && lp.kills > 0 && S.tdmLeft) S.tdmLeft[lp.team] = (S.tdmLeft[lp.team] || 0) + lp.kills; // QA: abates de quem sai continuam no placar do time
@@ -26524,7 +26528,7 @@ function noCone(p, z, range, cosA) {
   return d.dot(f) >= Math.cos(Math.acos(clamp(cosA, -1, 1)) + .44);
 }
 // limite de mensagens por conexão e por tipo: [por segundo, rajada]. Jogo normal: pos 30/s, hold 7/s, zhit até ~20/s em escopeta/Trovão
-const TAXA = { pos: [45, 70], shot: [25, 40], zhit: [60, 90], hit: [40, 60], hold: [15, 30], use: [10, 20], chat: [2, 5], skins: [1, 3], ping: [5, 10], nade: [5, 10], zclay: [5, 10], zfx: [5, 10], selfdmg: [5, 10], bomb: [10, 20], buy: [10, 20], suicide: [2, 4], am: [6, 12], '*': [20, 40] }; // (w3 am: munição para o HUD de quem assiste)
+const TAXA = { hsx: [40, 60], pos: [45, 70], shot: [25, 40], zhit: [60, 90], hit: [40, 60], hold: [15, 30], use: [10, 20], chat: [2, 5], skins: [1, 3], ping: [5, 10], nade: [5, 10], zclay: [5, 10], zfx: [5, 10], selfdmg: [5, 10], bomb: [10, 20], buy: [10, 20], suicide: [2, 4], am: [6, 12], '*': [20, 40] }; // (w3 am: munição para o HUD de quem assiste)
 function taxaOk(conn, t) {
   const k = Object.hasOwn(TAXA, t) ? t : '*', [r, B] = TAXA[k], tb = (conn.taxa ||= {}), pn = performance.now(), b = tb[k] || (tb[k] = { n: B, t: pn }); // tipo desconhecido cai no balde '*' (não cria um balde por nome inventado)
   // QA onda 2: posição e ping (os fluxos contínuos) depois de um silêncio (o host travou e chegam de uma vez) valem o que coube no tempo, até 30 s (e esse saldo não é cortado pelas mensagens seguintes): a fila represada não conta como enxurrada (o excesso juntava a cada travada do host e derrubava um jogador inocente com 2000)
@@ -26582,7 +26586,7 @@ function srvHandle(pid, m) {
       if (!p.alive || !vec3(m.p) || !finN(m.y) || !finN(m.pi)) return;
       if (m.sq !== undefined && p.sq && m.sq !== p.sq) return; // posição de antes do último spawn (desfazia o teleporte do começo da rodada)
       const ts = finN(m.ts) && m.ts > 0 ? m.ts : 0; if (ts && ts < (p.posTs || 0)) return; const ts0 = p.posTs || 0; // canal sem ordem: ignora posição velha (ts inválido conta como 0)
-      if (!HS.on) { const motivo = posPlausivel(p, m.p); if (motivo) { srvAnom(p, motivo); return; } } // teleporte, voo ou fora do mapa: ignora (ver VAL); na história (sozinho) não há a quem trapacear
+      if (!HS.on || pid !== 'h') { const motivo = posPlausivel(p, m.p); if (motivo) { srvAnom(p, motivo); return; } } // teleporte, voo ou fora do mapa: ignora (ver VAL); na história (sozinho) não há a quem trapacear
       p.posTs = ts;
       { const real = now - (p.posAt ?? now), dt = ts && ts0 > 0 ? Math.min(ts - ts0, real * 1.5 + .05) : real; if (dt > 0 && Math.hypot(m.p[0] - p.pos[0], m.p[2] - p.pos[2]) / Math.max(.02, dt) > 3.5) p.fastT = now; p.posAt = now; } // última vez que andou rápido (o PhD confere o deslize), no relógio de quem mandou (rede com soluços não engana), preso a 1,5× o tempo real (relógio esticado não esconde velocidade)
       (p.ph ||= []).push({ t: now, p: p.pos }); if (p.ph.length > VAL.histN) p.ph.shift(); // posições recentes (linha de visão dos tiros dos outros)
@@ -39466,7 +39470,7 @@ function histTele(x, y, z, yaw) { // põe o jogador noutro lugar sem o host recu
 }
 function histApi() {
   return { get now() { return now; }, get COL() { return COL; }, get world() { return world; }, get curMap() { return curMap; }, get curMapId() { return curMapId; }, get inGame() { return inGame; }, get ZD() { return ZD; }, get WARM() { return WARM; }, get MAP_ANIM() { return MAP_ANIM; },
-    HS, THREE, me, C, S, G, W, R, NET, CFG, MAPS, ZC, Z, BIND, DS, AVT, PROF, FF, LB, scene, camera, vmScene, renderer, sun, hemi, keys, smokes, nades,
+    sendTo, srvDrop, armaIv, hostOpenPeer, joinRoom, HS, THREE, me, C, S, G, W, R, NET, CFG, MAPS, ZC, Z, BIND, DS, AVT, PROF, FF, LB, scene, camera, vmScene, renderer, sun, hemi, keys, smokes, nades,
     buildMap, B, casa, border, floor, stairs, mir, worldMat, mc, mcE, canvasTex, disposeGroup, mergeParts, mergeMeshes, moveBody, blockedAt, trace, losClear, footFree, footFreeH, segClear, segClearH, colQuery,
     playerModel, pmJunta, zombieModel, zAnimInit, zAnimHuman, zAnimDead, zBoxes, zFlinch, zSize, gunModel, nameSprite, tpPose, tpArm, tpInfo, tpMorto, tpMuzzle, setRemoteGun, avtRemoto, avtEnt, avtFinos, avtDespir, avtMod, avtLimpa, cloneShared,
     puff, tracer, impact, muzzleFlash, bloodSplat, showHitmarker, play, SND, tn, nz, vox, audioInit, updateListener, addFx, boomFx, clearFx,

@@ -50,7 +50,7 @@ export function criaAtores(api, M) { // M: o motor (dific, danoJog, jogador morr
     segue(a, quem = null) { a.modo = 'segue'; a.lider = quem; a.rota = null; },
     // tiro/faca/explosão do jogador num ator; devolve { morte, d } ou null (nada a mostrar)
     fere(a, d, zona, de) {
-      if (!a?.vivo || !(d > 0)) return null; const quem = de || 'jogador';
+      if (!a?.vivo || !(d > 0)) return null; if (a.fereAmigo) { a.fereAmigo(d); return null; } /* amigo de verdade (13B): a vida dele é do jogo */ const quem = de || 'jogador';
       if (a.essencial || a.faccao === 'neutro' || a.faccao === 'amigo' && quem === 'jogador') { /* amigo que não é essencial cai na mão do inimigo, nunca na do jogador */ if (quem === 'jogador') M.atirouEm(a, zona); return null; }
       if (a.intocavel?.()) return null; if (a.tipo === 'zumbi' && quem === 'jogador') api.zFlinch(a.zc, zona, Math.min(1, .3 + d / 200), api.me.pos);
       if (a.faccao === 'amigo') d *= HIST.amigo.casca; a.vida -= d; a.tranco = .18; if (quem === 'jogador') { a.sabe = api.me.pos.clone(); a.ve = 1; }
@@ -102,7 +102,7 @@ export function criaAtores(api, M) { // M: o motor (dific, danoJog, jogador morr
   }
   function escolheAlvo(a) { // o inimigo visível mais perto (o jogador é um deles)
     let m = null, md = 1e9; const de = olho(a); const me = api.me; if (me.alive && !M.escondido && inimigos(a.faccao, 'jogador')) { const d = dist2(a.pos, me.pos); if ((a.tipo === 'zumbi' || a.ve >= 1 || a.o.alerta) && (a.tipo === 'zumbi' || api.losClear(de, olhoJog()))) { m = 'eu'; md = d; } }
-    for (const b of L) if (b.vivo && b !== a && b.tipo !== 'gato' && inimigos(a.faccao, b.faccao)) { const d = dist2(a.pos, b.pos); if (d < md && d < HIST.capanga.alvo && !(a.nega?.get(b) > api.now) && (a.tipo === 'zumbi' || api.losClear(de, olho(b, new V3())))) { m = b; md = d; } } return m;
+    for (const b of A.amigos?.length ? [...L, ...A.amigos] : L) if (b.vivo && b !== a && b.tipo !== 'gato' && inimigos(a.faccao, b.faccao)) { const d = dist2(a.pos, b.pos); if (d < md && d < HIST.capanga.alvo && !(a.nega?.get(b) > api.now) && (a.tipo === 'zumbi' || api.losClear(de, olho(b, new V3())))) { m = b; md = d; } } return m;
   }
   function pensa(a, dt) {
     a.vel.x = a.vel.z = 0; if (a.tranco) a.tranco = Math.max(0, a.tranco - dt); const K = HIST.npc, me = api.me; if (a.cerebro) a.cerebro(a, dt, { anda, vira, visao, dist2, yawPara });

@@ -8,6 +8,7 @@ export function criaGrupo(W) { // W: a tabela de armas do jogo (mag e res de cad
   const tem = id => typeof id === 'string' && Object.hasOwn(W, id), G = {
     // ---------- munição: o aparelho do amigo conta as balas, e o anfitrião guarda o teto. Relato acima do teto não vale ----------
     da(id, arma, mag, res) { if (!tem(arma)) return; const s = saldo.get(id) || saldo.set(id, {}).get(id), a = s[arma] ||= { mag: 0, res: 0 }, c = cheia(W, arma); a.mag = Math.min(c.mag, a.mag + num(mag, 0, c.mag)); a.res = Math.min(Math.max(c.res, a.res), a.res + num(res, 0, c.res)); },
+    poeAnf(arma, mag, res) { if (tem(arma)) { const c = cheia(W, arma); (saldo.get('h') || saldo.set('h', {}).get('h'))[arma] = { mag: num(mag, 0, c.mag), res: num(res, 0, c.res) }; } }, // o anfitrião conta as próprias balas
     relata(id, arma, mag, res) { // devolve o que ficou valendo; o total só desce, e recarregar passa bala da reserva para o pente
       const a = tem(arma) && saldo.get(id)?.[arma]; if (!a) return null; if (!Number.isFinite(mag) || !Number.isFinite(res)) return { ...a }; const c = cheia(W, arma), tot = a.mag + a.res, m = Math.floor(num(mag, 0, c.mag)), r = Math.floor(num(res, 0, 1e4)); if (m + r <= tot) { a.mag = m; a.res = r; } return { ...a }; },
     municao: (id, arma) => { const a = tem(arma) && saldo.get(id)?.[arma]; return a ? { ...a } : null; },

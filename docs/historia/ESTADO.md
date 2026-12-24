@@ -31,7 +31,9 @@ Memória entre sessões (máximo 150 linhas). O histórico vai para `docs/histor
      - Depois, em 3 voltas de 59 mapas: texturas 224, 226, 228; geometrias 382, 406, 422; memória 399, 366, 373 MB. Prova: `tests/historia-vazamento.test.mjs` (falha sem a correção, inclusive confere as armas na mão por pixel).
      - Sobra pequena, da `main`, não mexida: moldes de zumbi e 2 placas de nome por visita a um mapa. Arquivos afetados: 11, 88 testes, sem falha.
   4. Banca com os roteiros de `banca-final.md`, e fechar `relatorio.md`.
-- Sem push nem merge sem o Caio. Nada da 13B antes de o individual fechar.
+- Sem push nem merge sem o Caio.
+- **13B em `C:\dev\tiroteio-amigos` (24/12):** regras, espelho, sala e motor do anfitrião prontos, só com testes de Node, `HIST.amigos` desligado. **Próximo passo: motor do amigo** (monta o mapa ao receber `hs` no `welcome` ou `k:'mapa'`, desenha o espelho, tiro vai por `hsx`), depois o convite no menu. Prova com 2 navegadores espera a memória. Testes leves: só a lista `historia-{amigos-*,estado,roteiro,textos}`; o resto abre navegador, mesmo quando a importação não mostra.
+- **A resolver no individual:** `historia-joga` (Parte UM) falhou na suíte de 24/12 às 12:08 na etapa `teste`: 400 s sem mudar a marca, que não olha rodada nem placar. Repetir sozinho com o placar à vista antes de culpar jogo ou teste. A cadeia não começa a memória com essa falha.
 - **Para o Caio amanhã:** ok para publicar o individual quando fechar; jogar (dificuldade e duração); pedir ao Vitor o `firestore.rules`.
 
 **Situação em 23/12/2026** (o PC desligou às 02:30 e 02:51; a fila recomeçou): lanterna corrigida (cena de dia, corte de câmera e lugar claro). **Parte UM fechada** (`1.md`). **Agora:** desempenho (medir antes e depois), fechar o individual num commit, 13B e Fase 14. Antes disso, em 22/12:
