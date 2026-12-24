@@ -26,7 +26,7 @@ export function visita(base, carrega = n => import(`./partes/${nn(n)}.js`).then(
     chega(m) { if (!okMapa(m)) return base.leaveGame('Não consegui abrir a história do grupo.'); alvo = { n: m.n, mapa: m.mapa, st: m.st }; munAnt = {}; if (V.pronto && feito && feito.n === m.n && feito.mapa === m.mapa) { responde(); return; } V.pronto = false; return indo ||= monta().finally(() => { indo = null; }); }, // voltou de uma queda com o mapa ainda montado: só avisa
     recebe(m) {
       if (m.k === 'mapa') { if (feito) feito.mapa = null; /* o mesmo mapa pode ser montado de novo */ V.chega(m); return; } if (!V.pronto) return;
-      if (m.k === 'hud') { const c = chamada(m); if (c) V.hud[c[0]](...c[1]); return; }
+      if (m.k === 'hud') { const c = chamada(m); if (c) V.hud[c[0]](...c[1]); if (c?.[0] === 'dialogo') { const av = document.querySelector('#hsDlg .av'); if (av) av.textContent = ''; } /* quem passa a fala é o anfitrião */ return; }
       if (m.k === 'at') { V.povo.recebe(m); if (Array.isArray(m.s)) for (const x of m.s.slice(0, 20)) tiroDe(x); return; }
       if (m.k === 'cena') return cenario(m);
       if (m.k === 'mun') { for (const w of ['primary', 'secondary'].map(s => G.inv?.[s])) { const x = w && m.m && Object.hasOwn(m.m, w) && m.m[w]; if (x && W[w] && num(x.mag, 0, 999) && num(x.res, 0, 9999)) { G.ammo[w] = { mag: x.mag, res: x.res }; G.reload = null; G.reloadEnd = 0; } } munAnt = {}; return; }

@@ -113,7 +113,7 @@ export function cria(base) {
     // dano dos atores no jogador (já com a dificuldade)
     danoJog(d, pos) { const p = S.players.get('h'); if (pend || !p?.alive || M.imune(p) || !(d > 0)) return; if (p.armor > 0) { const c = Math.min(p.armor, d * .5); p.armor = Math.round(p.armor - c); d -= c; } fere(p, d, pos); },
     atirouEm(a) { if (a.reagiu === M.etapa.id) return; a.reagiu = M.etapa.id; (a.aoTiro || M.aoTiro)?.(a); if (!a.aoTiro && a.o.reacao_) M.legenda(a.o.reacao_); },
-    caiu(a, zona, quem) { if (quem === 'jogador' && M.sala) M.abatesHist = (M.abatesHist | 0) + 1; if (quem === 'jogador') M.regra.caiu?.(a, zona); a.aoCair?.(a, quem); }, vistoPor(a) { M.visto = a; a.aoVer?.(a); },
+    caiu(a, zona, quem) { if (quem === 'jogador' && M.sala && !M.deAmigo) M.abatesHist = (M.abatesHist | 0) + 1; if (quem === 'jogador') M.regra.caiu?.(a, zona); a.aoCair?.(a, quem); }, vistoPor(a) { M.visto = a; a.aoVer?.(a); },
     legenda(id) { const e = M.txt(id); M.ouviu(id); return M.hud.legenda(e.quem || '…', e.txt, M.robo ? .05 : undefined, M.cor(e.quem)); },
     caiuDoMapa() { me.suicided = false; if (M.regime === 'rodadas') return false; M.morre(); return true; },
     morre(motivo) { if (pend || M.morto || M.imune({ id: 'h' })) return; const p = S.players.get('h'); if (p) { p.alive = false; p.hp = 0; p.downed = false; p.respawnAt = Infinity; } me.alive = false; C.deadAt = base.now; C.killer = null; M.mortes++; if (!M.treino) { M.hist.mortesCp = M.mortes; M.grava(); } M.hud.dialogo(null); M.morto = { t: 0, ato: M.mortes >= HIST.checkpoint.mortesAto, sel: 0, motivo }; telaMorte(); toca('hsRasga'); },
