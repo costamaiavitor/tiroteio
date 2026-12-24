@@ -2,19 +2,19 @@
 // anfitrião manda e devolve os tiros. Nada é gravado. `visita(base)` ocupa o lugar do motor em HS.m enquanto durar a sala.
 import { HIST } from '../../historia_config.js';
 import { ponte } from './corpo.js';
-import { derivaMapa } from './mapa.js';
+import { derivaMapa, juntaBrilho } from './mapa.js';
 import { criaAtores } from './atores.js';
 import { criaHud } from './hud.js';
 import { luz } from './contexto.js';
 import { histNovo } from './estado.js';
 import { EXTENSO } from './texto.js';
-import { chamada, plateia, pecas } from './espelho.js';
+import { chamada, plateia, pecas, okCopias, junta, LIM } from './espelho.js';
 const nn = n => 'p' + String(n).padStart(2, '0'), PASSA = new Set(['welcome', 'room', 'pong', 'fim', 'deny', 'chat', 'info']), nada = () => { }, nao = () => false;
 const num = (v, a, b) => typeof v === 'number' && Number.isFinite(v) && v >= a && v <= b;
 export const okMapa = m => !!m && Number.isInteger(m.n) && m.n >= 1 && m.n <= HIST.partes && typeof m.mapa === 'string' && /^[\w-]{1,30}$/.test(m.mapa) && !!m.st && typeof m.st === 'object';
 export const okCaixa = c => Array.isArray(c) && c.length === 6 && c.every(v => num(v, -5000, 5000)) && c[0] <= c[1] && c[2] <= c[3] && c[4] <= c[5];
 export function visita(base, carrega = n => import(`./partes/${nn(n)}.js`).then(m => m.default)) {
-  const api = ponte(base), { HS, me, G, C, W, NET } = base; let alvo = null, feito = null, parte = null, parteN = 0, indo = null, col0 = [], pos = [], fora = [], cena = null, tMun = 0, volta = 0, camT = 0, munAnt = {}; const armas = new Set();
+  const api = ponte(base), { HS, me, G, C, W, NET } = base; let alvo = null, feito = null, parte = null, parteN = 0, indo = null, col0 = [], pos = [], fora = [], cena = null, tMun = 0, volta = 0, camT = 0, munAnt = {}; const armas = new Set(), inteiro = junta(), inteiroF = junta(), fixos = new Map();
   const V = { api, HIST, hist: histNovo(), etapa: null, mapaDef: null, regime: 'explora', registro: [], alvos: new Map(), menu: { aberto: false }, liga: {}, pronto: false, sala: null, hud: null, atores: null, escuro: false, escondido: true, visita: true,
     lanternaK: 1, tremor: 1, get semFlash() { return !!V.hist.conforto.semFlash; },
     mapa: (id, M0) => derivaMapa(api, V.mapaDef, M0), cands: () => V.atores ? V.atores.cands() : [], danoJog: nada, vistoPor: nada, caiu: nada, trocouConta: nada, pausa: nada, dicas: nada, ouve: nada, pelota: nada, explosao: nada, cega: nada, fogo: nada, zNasce: nada, quadroParado: nada, tick: nada, fim: nada, abate: nada,
@@ -29,7 +29,8 @@ export function visita(base, carrega = n => import(`./partes/${nn(n)}.js`).then(
       if (m.k === 'mapa') { if (feito) feito.mapa = null; /* o mesmo mapa pode ser montado de novo */ V.chega(m); return; } if (!V.pronto) return;
       if (m.k === 'hud') { const c = chamada(m); if (c) V.hud[c[0]](...c[1]); if (c?.[0] === 'dialogo') { const av = document.querySelector('#hsDlg .av'); if (av) av.textContent = ''; } /* quem passa a fala é o anfitrião */ return; }
       if (m.k === 'at') { V.povo.recebe(m); if (Array.isArray(m.s)) for (const x of m.s.slice(0, 20)) tiroDe(x); return; }
-      if (m.k === 'cena') return cenario(m);
+      if (m.k === 'cena') { const c = inteiro(m); if (c) cenario(c); return; }
+      if (m.k === 'fixo') { const L = pecas(inteiroF(m), LIM.fixo); if (L.length && Number.isInteger(m.q) && (fixos.has(m.q) || fixos.size < 300)) { if (fixos.has(m.q)) someF(fixos.get(m.q)); const g = new base.THREE.Group(); for (const x of L) g.add(peca(x)); juntaBrilho(api, g); api.mergeParts(g); g.matrixAutoUpdate = g.visible = false; base.scene.add(g); fixos.set(m.q, g); } return; }
       if (m.k === 'cam') { if (!Array.isArray(m.c)) return soltaCam(); if (m.c.length !== 6 || !m.c.every(v => num(v, -5000, 5000))) return; camT = base.now; V.cam = { v: V.cam?.i === m.i ? V.cam.v : [...m.c], q: m.c, f: num(m.f, 10, 120) ? m.f : 0, i: m.i }; return; } // plano novo: corte na hora
       if (m.k === 'mun') { let nova = null; for (const w of ['primary', 'secondary'].map(s => G.inv?.[s])) { const x = w && m.m && Object.hasOwn(m.m, w) && m.m[w]; if (x && W[w] && num(x.mag, 0, 999) && num(x.res, 0, 9999)) { if (!armas.has(w)) { armas.add(w); nova ||= w; } G.ammo[w] = { mag: x.mag, res: x.res }; G.reload = null; G.reloadEnd = 0; } } munAnt = {}; if (nova && (!G.cur || G.cur === 'knife')) base.equip(nova, true); /* ganhou arma com a faca na mão: já fica com ela, como quem convidou */ return; }
       if (m.k === 'acertou') { base.showHitmarker(m.z === 'head'); base.play(m.z === 'head' ? 'hs' : 'hit'); return; }
@@ -43,15 +44,23 @@ export function visita(base, carrega = n => import(`./partes/${nn(n)}.js`).then(
     // ---------- quadro ----------
     camera(dt) { if (!V.pronto) return; V.povo.anda(dt); for (const a of V.povo.V.values()) { if (a.vivo !== a.viu) { const vivo = a.vivo; a.vivo = a.viu; a.viu = vivo; vivo ? V.atores.acorda(a) : V.atores.derruba(a); } V.atores.desenha(a, dt); } const c = V.cam; if (!c) return; if (base.now - camT > 3) return soltaCam(); /* o anfitrião parou de mandar */ const k = Math.min(1, dt * 12), cam = base.camera; c.v = c.v.map((v, i) => v + (c.q[i] - v) * k); cam.position.set(c.v[0], c.v[1], c.v[2]); cam.lookAt(c.v[3], c.v[4], c.v[5]); const f = c.f || base.CFG.fov; if (cam.fov !== f) { cam.fov = f; cam.updateProjectionMatrix(); } base.vmScene.visible = false; const h = base.R.get('h'); if (h?.model) h.model.visible = false; /* quem convidou não aparece na própria cena */ },
     hudQuadro(dt) { if (!V.hud) return; V.atores?.quadro(dt); V.hud.tick(dt); if ((tMun += dt) < .5 || !me.alive || !V.pronto) return; tMun = 0; for (const s of ['primary', 'secondary']) { const w = G.inv?.[s], a = w && G.ammo[w]; if (!a) continue; const k = a.mag + '/' + a.res; if (munAnt[w] === k) continue; munAnt[w] = k; base.sendToHost({ t: 'hsx', k: 'mun', w, mag: a.mag, res: a.res }); } },
+    nFixos: () => [...fixos.values()].filter(g => g.visible).length, // para o teste
     sair() { V.pronto = false; limpa(); V.hud?.tira?.(); V.hud = null; },
   };
   V.povo = plateia({ cria: d => { const a = V.atores.novo(d.tipo, { id: d.id.replace(/^hs:/, ''), nome: d.nome, faccao: d.faccao, pos: d.pos, arma: d.arma && W[d.arma] ? d.arma : null, av: d.av || undefined, cor: d.cor || undefined, kind: d.kind, escala: d.esc, placa: d.placa, voo: true /* o anfitrião já conferiu o lugar */, fica: true }); a.yaw = d.yaw; a.viu = true; return a; }, tira: a => V.atores.tira(a) });
   const responde = () => { base.sendToHost({ t: 'carregou' }); base.sendToHost({ t: 'hsx', k: 'pronto', n: feito.n, mapa: feito.mapa }); };
   function tiroDe(x) { const a = Array.isArray(x) && x.length === 4 && x.slice(1).every(v => num(v, -5000, 5000)) && V.povo.V.get(x[0]); if (!a?.rp) return; const boca = api.bocaArma(a.rp, new base.THREE.Vector3(a.pos.x, a.pos.y + 1.4, a.pos.z)); a.rp.shotT = base.now; base.tracer(boca, new base.THREE.Vector3(x[1], x[2], x[3])); base.muzzleFlash(boca, true, .3); base.play('pistol', a.pos); }
-  function solta() { if (cena) { base.scene.remove(cena); cena.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); cena = null; } }
+  const some = g => { base.scene.remove(g); g.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); o.isInstancedMesh && o.dispose(); }); };
+  const someF = g => { base.scene.remove(g); g.traverse(o => o.geometry?.dispose()); }; // o material das peças fundidas é o do jogo todo
+  function solta() { if (cena) { some(cena); cena = null; } }
   function soltaCam() { if (!V.cam) return; V.cam = null; base.vmScene.visible = true; const h = base.R.get('h'); if (h?.model) h.model.visible = true; if (base.camera.fov !== base.CFG.fov) { base.camera.fov = base.CFG.fov; base.camera.updateProjectionMatrix(); } }
-  function limpa() { soltaCam(); solta(); pos = []; fora = []; if (V.atores) { V.povo.limpa(); V.atores.limpa(); } if (V.luz0) luz(V, 1); }
-  function cenario(m) { const T = base.THREE, L = pecas(m.p); solta(); if (L.length) { cena = new T.Group(); for (const [f, a, mt, cor, em, ei, op] of L) { const o = new T.Mesh(new T[f](...a), new T.MeshStandardMaterial({ color: cor, emissive: em, emissiveIntensity: ei, transparent: op < 1, opacity: op, roughness: .8 })); o.matrixAutoUpdate = false; o.matrix.fromArray(mt); cena.add(o); } base.scene.add(cena); }
+  const lado = (f, op) => op < 1 || /^(Plane|Circle|Ring)/.test(f) ? base.THREE.DoubleSide : base.THREE.FrontSide;
+  function peca([f, a, mt, cor, em, ei, op]) { const T = base.THREE, o = new T.Mesh(new T[f](...a), new T.MeshLambertMaterial({ color: cor, emissive: em, emissiveIntensity: ei, transparent: op < 1, opacity: op, depthWrite: op >= 1, side: lado(f, op) })); o.matrix.fromArray(mt).decompose(o.position, o.quaternion, o.scale); return o; }
+  function limpa() { soltaCam(); for (const g of fixos.values()) someF(g); fixos.clear(); solta(); pos = []; fora = []; if (V.atores) { V.povo.limpa(); V.atores.limpa(); } if (V.luz0) luz(V, 1); }
+  function cenario(m) { const T = base.THREE, L = pecas(m.p), K = okCopias(m.g), velha = cena; cena = null; if (velha) { velha.visible = false; setTimeout(some, 500, velha); } /* solta depois de a nova ser desenhada: o material não é montado do zero a cada mudança */ for (const g of fixos.values()) g.visible = false; for (const x of (Array.isArray(m.x) ? m.x : []).slice(0, 300)) { const g = Array.isArray(x) && fixos.get(x[0]); if (g && Array.isArray(x[1]) && x[1].length === 16 && x[1].every(v => num(v, -5000, 5000))) { g.matrix.fromArray(x[1]); g.matrixWorldNeedsUpdate = true; g.visible = true; } }
+    if (L.length || K.length) { cena = new T.Group();
+      for (const [f, a, cor, em, ei, op, b, M, C] of K) { const o = { color: cor, transparent: op < 1, opacity: op, depthWrite: op >= 1, side: lado(f, op), fog: !(b & 2) }, n = M.length / 12, x = new T.InstancedMesh(new T[f](...a), b & 1 ? new T.MeshBasicMaterial(o) : new T.MeshLambertMaterial({ ...o, emissive: em, emissiveIntensity: ei }), n), A = x.instanceMatrix.array, c = C && new T.Color(); for (let i = 0; i < n; i++) { for (let q = 0; q < 4; q++) for (let r = 0; r < 3; r++) A[i * 16 + q * 4 + r] = M[i * 12 + q * 3 + r]; A[i * 16 + 15] = 1; if (c) x.setColorAt(i, c.setHex(C[i])); } x.frustumCulled = false; cena.add(x); }
+      for (const x of L) cena.add(peca(x)); base.scene.add(cena); }
     const X = base.COL, tira = c => { const i = X.indexOf(c); if (i >= 0) X.splice(i, 1); }; for (const c of pos) tira(c); for (const c of fora) if (!X.includes(c)) X.push(c); pos = (Array.isArray(m.c) ? m.c : []).slice(0, 200).filter(okCaixa).map(c => ({ livre: 1, minX: c[0], maxX: c[1], minY: c[2], maxY: c[3], minZ: c[4], maxZ: c[5] })); X.push(...pos);
     fora = m.b === col0.length && Array.isArray(m.f) ? m.f.slice(0, 200).map(i => col0[i]).filter(Boolean) : []; for (const c of fora) tira(c); if (num(m.l, 0, 2)) luz(V, m.l); V.escuro = m.e === true; }
   async function monta() {
