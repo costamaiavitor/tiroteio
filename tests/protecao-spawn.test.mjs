@@ -60,8 +60,8 @@ test("'ctl' no meio da luta não protege (só vale antes do 1º controle depois 
 // já tinha morrido ou se curado mostrava 0 ou 100) e o "Renascendo..." conta os segundos
 test('morte no Mata-mata: vida do matador na hora e contagem do renascer', { timeout: 120000 }, async () => {
   const r = await noJogo(J.page, T => {
-    const h = T.S.players.get('h'), bot = [...T.S.players.values()].find(p => p.isBot);
-    T.sim(.2); h.prot = 0; h.ctlW = 0; bot.alive = true; bot.hp = 37;
+    const h = window.__renasce(T), bot = [...T.S.players.values()].find(p => p.isBot); // renasce antes: o teste de cima deixa o host sem proteção, e às vezes o bot já o tinha matado (de verdade, com 100 de vida)
+    T.sim(.2); if (!h.alive || h.hp !== 100) throw new Error('o host não chegou inteiro à medida'); h.prot = 0; h.ctlW = 0; bot.alive = true; bot.hp = 37;
     T.srvDamage('h', bot.id, 500, 'head', 'ak47'); bot.hp = 100; T.sim(.5); const a = document.querySelector('#spec').innerText;
     T.sim(1); const b = document.querySelector('#spec').innerText;
     T.sim(2); const vivo = h.alive;
