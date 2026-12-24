@@ -14,12 +14,13 @@ const num = (v, a, b) => typeof v === 'number' && Number.isFinite(v) && v >= a &
 export const okMapa = m => !!m && Number.isInteger(m.n) && m.n >= 1 && m.n <= HIST.partes && typeof m.mapa === 'string' && /^[\w-]{1,30}$/.test(m.mapa) && !!m.st && typeof m.st === 'object';
 export const okCaixa = c => Array.isArray(c) && c.length === 6 && c.every(v => num(v, -5000, 5000)) && c[0] <= c[1] && c[2] <= c[3] && c[4] <= c[5];
 export function visita(base, carrega = n => import(`./partes/${nn(n)}.js`).then(m => m.default)) {
-  const api = ponte(base), { HS, me, G, C, W, NET } = base; let alvo = null, feito = null, parte = null, parteN = 0, indo = null, col0 = [], pos = [], fora = [], cena = null, tMun = 0, munAnt = {}; const armas = new Set();
+  const api = ponte(base), { HS, me, G, C, W, NET } = base; let alvo = null, feito = null, parte = null, parteN = 0, indo = null, col0 = [], pos = [], fora = [], cena = null, tMun = 0, volta = 0, munAnt = {}; const armas = new Set();
   const V = { api, HIST, hist: histNovo(), etapa: null, mapaDef: null, regime: 'explora', registro: [], alvos: new Map(), menu: { aberto: false }, liga: {}, pronto: false, sala: null, hud: null, atores: null, escuro: false, escondido: true, visita: true,
     lanternaK: 1, tremor: 1, get semFlash() { return !!V.hist.conforto.semFlash; },
     mapa: (id, M0) => derivaMapa(api, V.mapaDef, M0), cands: () => V.atores ? V.atores.cands() : [], danoJog: nada, vistoPor: nada, caiu: nada, trocouConta: nada, pausa: nada, dicas: nada, ouve: nada, pelota: nada, explosao: nada, cega: nada, fogo: nada, zNasce: nada, quadroParado: nada, tick: nada, fim: nada, abate: nada,
     semTiro: nao, trava: nao, gelo: nao, perto: nao, loja: nao, lojaPaga: nao, temUso: nao, semOlhar: nao, mouseSolto: nao, tecla: nao, acao: nao, elenco: () => true, depois: () => true, semPlacar: () => true, caiuDoMapa: () => true, cone: () => 0, imune: nao, morreu: nao, dano: (v, d) => d, botBuy: nao,
     carga: () => ({ sub: 'O CASO 413', tit: 'COM AMIGOS', lugar: '', dica: 'A campanha é de quem convidou: o seu progresso não muda.' }), avisoSair: () => 'O grupo continua sem você. Pelo mesmo convite você volta para perto do anfitrião.',
+    esperando: () => V.regime === 'rodadas' ? 'O Teste é só de quem convidou: assista até ele acabar' : base.now < volta ? `De volta em ${Math.ceil(volta - base.now)} s` : 'Você entra assim que a cena acabar',
     // ---------- mensagens ----------
     // devolve true quando a mensagem não é para o jogo comum: é da história, ou chegou antes de o mapa ficar pronto
     filtra(m) { if (!m || typeof m !== 'object') return false; if (m.t === 'hs') { V.recebe(m); return true; } if (!V.pronto) return !PASSA.has(m.t); return m.t === 'match' || m.t === 'start'; },
@@ -31,7 +32,7 @@ export function visita(base, carrega = n => import(`./partes/${nn(n)}.js`).then(
       if (m.k === 'cena') return cenario(m);
       if (m.k === 'mun') { let nova = null; for (const w of ['primary', 'secondary'].map(s => G.inv?.[s])) { const x = w && m.m && Object.hasOwn(m.m, w) && m.m[w]; if (x && W[w] && num(x.mag, 0, 999) && num(x.res, 0, 9999)) { if (!armas.has(w)) { armas.add(w); nova ||= w; } G.ammo[w] = { mag: x.mag, res: x.res }; G.reload = null; G.reloadEnd = 0; } } munAnt = {}; if (nova && (!G.cur || G.cur === 'knife')) base.equip(nova, true); /* ganhou arma com a faca na mão: já fica com ela, como quem convidou */ return; }
       if (m.k === 'acertou') { base.showHitmarker(m.z === 'head'); base.play(m.z === 'head' ? 'hs' : 'hit'); return; }
-      if (m.k === 'caiu') { base.centerMsg('Você caiu', `De volta em ${num(m.s, 1, 60) ? Math.round(m.s) : 10} s, ao lado de quem convidou`, 4); return; }
+      if (m.k === 'caiu') { volta = base.now + (num(m.s, 1, 60) ? m.s : 10); base.centerMsg('Você caiu', `De volta em ${num(m.s, 1, 60) ? Math.round(m.s) : 10} s, ao lado de quem convidou`, 4); return; }
       if (m.k === 'venceu') { if (num(m.n, 1, HIST.partes) && EXTENSO[m.n]) base.centerMsg(`Parte ${EXTENSO[m.n]} concluída`, `Abates do grupo: ${num(m.ab, 0, 1e6) ? Math.round(m.ab) : 0}. Espere quem convidou seguir.`, 10); return; }
       if (m.k === 'fim') { V.pronto = false; base.leaveGame('A história em grupo terminou.'); }
     },

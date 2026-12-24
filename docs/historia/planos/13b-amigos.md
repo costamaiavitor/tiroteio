@@ -25,13 +25,15 @@ O anfitrião joga a história de sempre, no aparelho dele, com o motor de sempre
 `HIST.amigos` desligado até provar com 2 navegadores. Com ele desligado, nada muda: individual sem `Peer`, outros modos iguais. PROTO sobe se mensagem comum mudar.
 
 ## Andamento (24/12)
-Escrito na branch `historia-amigos` (pasta `C:\dev\tiroteio-amigos`), só com testes no Node. **Nada disto foi visto em navegador ainda.** O jogo já chama a sala, mas `HIST.amigos` está desligado.
+Escrito na branch `historia-amigos` (pasta `C:\dev\tiroteio-amigos`), com testes no Node e, desde 24/12 à tarde, em navegador de verdade. O jogo já chama a sala, mas `HIST.amigos` está desligado.
 - [x] `js/historia/amigos.js`: quem cai, volta e entra; munição com teto no anfitrião; lugar perto dele; abates somados. 11 testes.
 - [x] `js/historia/espelho.js`: painel, personagens e objetos de cena, com conferência de tudo o que chega. 7 testes. Limite: placa ou tela desenhada em canvas chega ao amigo como caixa lisa, sem o texto.
 - [x] Ligação 1: sala e entrada (`index.html`, `srvOnData` e `srvDrop`, só com `HIST.amigos`), usando a chave de reentrada que já existe.
 - [x] Ligação 2: `js/historia/sala.js` no motor do anfitrião, 12 testes com rede de mentira (manda espelho, mapa e etapa; entrada espera cena; inimigos enxergam e acertam o grupo).
 - [x] Ligação 3: `js/historia/visita.js`, 6 testes sem navegador: motor do amigo (monta o mesmo mapa, desenha o espelho, tiro dele vai ao anfitrião).
 - [x] Menu: botão "Jogar com amigos" na capa, convite na pausa, código e quantos são. convite em Campanhas. Fim de parte com abates somados.
-- [ ] Prova com 2 ou mais navegadores: lista em `checkpoints-e-slots.md`, parte B.
+- [x] Prova com 2 ou mais navegadores (24/12): `tests/historia-amigos-rede.test.mjs` 7 de 7 (parte de teste: convite, tiro, queda e volta, pessoa nova, cena, troca de mapa, saída do anfitrião) e `tests/historia-amigos-partes.test.mjs` (todos os mapas das 12 partes: mesmas paredes e mesmos personagens; andar; anfitrião cai e retoma do ponto salvo; vagão da DOIS). Prova a entrada em cada mapa, não uma parte jogada inteira a dois.
+- Defeitos que só o navegador mostrou, corrigidos: porta criada antes de abrir a sala; arma recebida ficava guardada; personagens que não são inimigos não iam ao amigo (tipo `gente`); nascer do lado de fora de mureta; aviso de rodada que não existe.
+- [ ] Caminho pelo menu em navegador: botão da capa e convite na pausa. Na cena filmada o amigo vê a visão do anfitrião, não a câmera da cena.
 Quem volta com outro nome é reconhecido pela chave de reentrada guardada no navegador (vale 10 min): não ganha vida nem munição. Limite conhecido: quem apaga os dados do navegador, troca de aparelho ou passa de 10 min é pessoa nova.
 Falta conferir no navegador: a chave é por navegador, então duas abas do mesmo navegador contam como a mesma pessoa e a segunda derruba a primeira. A prova usa contextos separados.

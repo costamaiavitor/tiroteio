@@ -18,10 +18,10 @@ function travaMouse() {
   addEventListener('keydown', e => { if (e.code === 'Escape' && el) { el = null; muda(); } }, true);
 }
 
-export async function abrirRede({ log = false } = {}) {
+export async function abrirRede({ log = false, args = null } = {}) {
   const { srv, url, porta } = await iniciarServidor(0);
   const stub = ligarPeerStub(srv);
-  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
+  const browser = await chromium.launch({ args: args || ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
   const abas = [];
   async function aba(nome, { trava = false } = {}) {
     const ctx = await browser.newContext({ viewport: { width: 960, height: 540 } });
