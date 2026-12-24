@@ -42,3 +42,24 @@ Modos comuns iguais e jogo sem mais peso (medir antes e depois). Individual sem 
 - Tempo sem salvar medido com o jogador simulado (ele anda mais rápido que gente, então serve para comparar, não como minuto real). Maiores: o Teste da UM (partida inteira, não se parte), a chegada ao bairro na UM 149 s, o dia na CINCO 126 s (já salva a cada tarefa e a cada pipa), a vila na DOIS 112 s, a montagem final da DOZE 100 s (cena, dá para pular).
 - Pontos novos: `prologo` (depois do ônibus e da lata), `aquece` (depois da loja), `dia48` (cada marca e a maleta) e todos os marcos da `travessia`. A volta em cada um passa no Node (`historia-volta`) e nos cinco da UM também no navegador.
 - `galeria` da ONZE: em 1 de 7 vezes o jogador simulado se perdeu no escuro da terceira sala. Do mesmo lugar, repetindo, termina. Vai para o relatório como não explicado por completo.
+
+**Maior trecho sem salvar, por parte (estimativa).** Conta: o tempo previsto da etapa em `HIST.duracao`, vezes a fração dela que o jogador simulado passou sem salvar. Abaixo de 45 s simulados o teste não anota o trecho, então o número é um teto, e o real é menor. Não é tempo de gente jogando.
+
+| Parte | Trecho | Minutos, no máximo |
+|---|---|---|
+| UM | `percurso` | 10 (e tem um ponto no meio) |
+| DOIS | `vila` | 7,4 |
+| TRÊS | `refeitorio` e outros | 5 |
+| QUATRO | `galpao` | 10,1 (e tem dois pontos no meio) |
+| CINCO | `terno` | 5 |
+| SEIS | `frio` | 10,7 (e tem dois pontos no meio) |
+| SETE | `fundos` | 7,2 |
+| OITO | `dupla` | 6 |
+| NOVE | `marreta` | 9 |
+| DEZ | `casa` | 6 |
+| ONZE | `galeria` | 6,1 |
+| DOZE | `julgamento` | 8 |
+
+O Teste da UM (8 min) é uma partida: quem perde recomeça a partida, como no roteiro.
+
+**Achado na releitura (24/12, 3h10), corrigido:** com duas abas em campanhas diferentes, sair da partida abria a campanha da outra aba. Agora cada aba lembra a sua. FALTA rodar `historia-campanhas` com esse caso novo.
