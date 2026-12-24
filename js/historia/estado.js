@@ -10,7 +10,7 @@ const NASCE_CASO = { segredoBia: 1, ferrugem: 3, dentinhoHesita: 3, caes: 4, pip
 export function histNovo() {
   return { v: 1, criado: false, nome: 'Dan', sexo: 'm', av: '', cores: null, dificuldade: 1, parte: 1, vencidas: 0, recorde: 0, checkpoint: null, cpAto: null, mortesCp: 0, escolha: '', aldeoes: 0, maoAbenhata: null,
     corujaViva: false, marretaLivre: false, vespaLivre: false, casos: {}, resolvidos: [], cartoes: '', fitas: [], pistas: [], falas: [], vistas: [], medalhas: {}, pago: {}, deducao: [],
-    tentativas: 0, kdTeste: 0, testeAberto: false, nivelTeste: 2, pisoTeste: false, bonusTeste: '', desempenho: .5, trajes: [], traje: '', ngPlus: 0, tempo: {}, visto: 0, livre: false, conforto: confortoPadrao() };
+    tentativas: 0, kdTeste: 0, testeAberto: false, nivelTeste: 2, pisoTeste: false, bonusTeste: '', desempenho: .5, trajes: [], traje: '', ngPlus: 0, tempo: {}, visto: 0, livre: false, vaga: 0, modo: 'so', onde: '', conforto: confortoPadrao() };
 }
 export const confortoPadrao = () => ({ texto: 'letra', legenda: 1, reduzir: false, tremor: 1, flashes: false, semPressa: false, alternar: false, daltonico: false, sons: true, aberturas: 'completas', avisoFoto: false });
 
@@ -48,6 +48,7 @@ export function histLimpa(d) {
   for (const [k, v] of Object.entries(obj(d.tempo)).slice(0, 400)) if (ID.test(k)) h.tempo[k] = num(v, 0, 1e6, 0);
   h.kdTeste = int(d.kdTeste, -99, 99, 0); h.testeAberto = d.testeAberto === true; h.tentativas = int(d.tentativas, 0, 999, 0); h.nivelTeste = int(d.nivelTeste, -2, 2, 2); h.bonusTeste = ['ouro', 'max', 'normal'].includes(d.bonusTeste) ? d.bonusTeste : '';
   h.pisoTeste = d.pisoTeste === true; h.desempenho = num(d.desempenho, 0, 1, .5); h.ngPlus = int(d.ngPlus, 0, 9, 0); h.traje = h.trajes.includes(d.traje) ? d.traje : ''; h.visto = num(d.visto, 0, 1e14, 0); h.livre = d.livre === true; // conta com todos os modos abertos
+  h.vaga = int(d.vaga, 0, CAMPANHAS, 0); h.modo = d.modo === 'amigos' ? 'amigos' : 'so'; h.onde = typeof d.onde === 'string' ? d.onde.slice(0, 80) : ''; // campanha a que pertence, como é jogada e o lugar do último ponto salvo
   const f = obj(d.conforto), p = h.conforto;
   for (const k of ['reduzir', 'flashes', 'semPressa', 'alternar', 'daltonico', 'avisoFoto']) p[k] = f[k] === true;
   p.sons = f.sons !== false; p.texto = ['letra', 'rapido', 'inteiro'].includes(f.texto) ? f.texto : 'letra'; p.aberturas = ['completas', 'curtas', 'desligadas'].includes(f.aberturas) ? f.aberturas : 'completas';
@@ -83,6 +84,15 @@ export function junta(h, s) {
   h.recorde = Math.max(a.recorde | 0, s.recorde | 0); h.pago = { ...s.pago, ...a.pago }; h.livre = a.livre || s.livre; h.cartoes = [...'ABCDEFGH'].filter(x => (a.cartoes + s.cartoes).includes(x)).join('');
   for (const k of ['fitas', 'trajes', 'vistas']) h[k] = u(k); h.medalhas = { ...s.medalhas }; for (const [k, v] of Object.entries(a.medalhas)) h.medalhas[k] = Math.max(v, s.medalhas[k] | 0); return h;
 }
+
+// cinco campanhas por conta. O que é da conta (não da campanha) vale em todas: recorde e modos abertos, o que já foi pago, medalhas, fitas, trajes e conforto.
+export const CAMPANHAS = 5;
+export function juntaConta(h, s) { // soma em `h` o que a conta já tem em `s`; nunca tira nada
+  h.recorde = Math.max(h.recorde | 0, s.recorde | 0); h.livre ||= s.livre; h.pago = { ...s.pago, ...h.pago }; for (const k of ['fitas', 'trajes']) h[k] = [...new Set([...h[k], ...s[k]])];
+  for (const [k, v] of Object.entries(s.medalhas)) h.medalhas[k] = Math.max(v, h.medalhas[k] | 0); return h;
+}
+export function campanhaNova(conta) { const h = juntaConta(histNovo(), conta); h.conforto = structuredClone(conta.conforto); return h; }
+export const campanhaVazia = h => !h.criado && !h.vencidas && !h.checkpoint;
 
 // recompensa: devolve true só na primeira vez (e nunca em treino)
 export function paga(h, id, treino) { if (treino || h.pago[id]) return false; h.pago[id] = 1; return true; }

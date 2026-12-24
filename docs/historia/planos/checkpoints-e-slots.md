@@ -26,3 +26,20 @@ Pronto quando, com 2 ou mais navegadores: queda e volta em combate, em cena e na
 
 ## Limites
 Modos comuns iguais e jogo sem mais peso (medir antes e depois). Individual sem nenhum `Peer`. Sem dependência nova. Sem push nem merge nesta noite. O que não for provado é dito.
+
+## Andamento da parte A (24/12, 2h45)
+**Decisões**
+- Cinco chaves no aparelho, `hist.<conta>.c1` a `.c5`. `hist.<conta>` segue com o que é da conta e uma cópia da campanha em uso: o `index.html` lê dali para abrir os modos, e dela nasce a campanha 1 de quem já jogava. A cópia também recupera a campanha em uso se a chave dela estragar.
+- Da conta: recorde, modos abertos, pagos, medalhas, fitas, trajes, conforto. Da campanha: todo o resto, inclusive os cartões, porque eles mudam a história.
+- Convidado para conta: botão "Copiar" em Campanhas. A do convidado continua lá, e os pagos vão junto, para não pagar duas vezes.
+- `modo` ('so' ou 'amigos') já vai no formato salvo, para a 13B não migrar de novo.
+- Pausa mostra há quanto tempo e onde salvou; a capa mostra o ponto salvo.
+- Pontos salvos: o jogo já tem um no começo de quase toda etapa e mais de 330 no meio. Pela estimativa, quase nenhum trecho passa de 6 min; o Teste da Parte UM (8 min) é uma partida e não dá para partir.
+
+**Escrito, ainda sem prova no navegador:** `estado.js` (`juntaConta`, `campanhaNova`, `campanhaVazia`), `motor.js` (`carrega`, `grava`, `campanhas`, `abreCampanha`, `apagaCampanha`, `doConvidado`, `trazCampanha`), `menu.js` (tela `campanhas`).
+
+**Falta**
+1. `tests/historia-campanhas.test.mjs`: migração do save antigo, cinco lado a lado, apagar, estragada, duas abas (mesma campanha e campanhas diferentes), pagar uma vez só, convidado para conta, teclado, texto da pausa, foto da tela em 1280 e 375 px.
+2. Rodar de novo `historia-isolada`, `historia-motor`, `historia-menu`, `historia-atrito`, `historia-confuso`, `historia-bloqueio`.
+3. Medir o tempo entre salvamentos com o jogador simulado (anotar cada `M.guarda`) e criar pontos onde passar de 5 min. Candidatos: `prologo` (UM); `travessia` (SEIS), que hoje não salva depois dos marcos 1, 3 e 7.
+4. `historia-volta` nos pontos novos.
