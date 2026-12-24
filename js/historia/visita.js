@@ -7,6 +7,7 @@ import { criaAtores } from './atores.js';
 import { criaHud } from './hud.js';
 import { luz } from './contexto.js';
 import { histNovo } from './estado.js';
+import { EXTENSO } from './texto.js';
 import { chamada, plateia, pecas } from './espelho.js';
 const nn = n => 'p' + String(n).padStart(2, '0'), PASSA = new Set(['welcome', 'room', 'pong', 'fim', 'deny', 'chat', 'info']), nada = () => { }, nao = () => false;
 const num = (v, a, b) => typeof v === 'number' && Number.isFinite(v) && v >= a && v <= b;
@@ -31,6 +32,7 @@ export function visita(base, carrega = n => import(`./partes/${nn(n)}.js`).then(
       if (m.k === 'mun') { for (const w of ['primary', 'secondary'].map(s => G.inv?.[s])) { const x = w && m.m && Object.hasOwn(m.m, w) && m.m[w]; if (x && W[w] && num(x.mag, 0, 999) && num(x.res, 0, 9999)) { G.ammo[w] = { mag: x.mag, res: x.res }; G.reload = null; G.reloadEnd = 0; } } munAnt = {}; return; }
       if (m.k === 'acertou') { base.showHitmarker(m.z === 'head'); base.play(m.z === 'head' ? 'hs' : 'hit'); return; }
       if (m.k === 'caiu') { base.centerMsg('Você caiu', `De volta em ${num(m.s, 1, 60) ? Math.round(m.s) : 10} s, ao lado de quem convidou`, 4); return; }
+      if (m.k === 'venceu') { if (num(m.n, 1, HIST.partes) && EXTENSO[m.n]) base.centerMsg(`Parte ${EXTENSO[m.n]} concluída`, `Abates do grupo: ${num(m.ab, 0, 1e6) ? Math.round(m.ab) : 0}. Espere quem convidou seguir.`, 10); return; }
       if (m.k === 'fim') { V.pronto = false; base.leaveGame('A história em grupo terminou.'); }
     },
     // ---------- tiro e faca: a conta é do anfitrião ----------

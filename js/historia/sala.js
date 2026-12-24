@@ -5,7 +5,7 @@ import { espia, filma, descreve, LIM } from './espelho.js';
 export const SALA = { fotoS: .1, cenaS: 1, caidoS: 10, vidaVolta: 50, caixas: 200, tirosMsg: 12, alcance: 260, folga: 1.1 };
 const fin = v => typeof v === 'number' && Number.isFinite(v), par = i => ({ primary: i?.primary || null, secondary: i?.secondary || null });
 export function criaSala(M, base) { // base: { S, NET, W, COL, srvAddPlayer, srvSpawn, srvInvSync, srvState, sendTo, footFree, segue(de, para) }
-  const { S, NET, W } = base, grupo = criaGrupo(W), Q = new Map(), filme = filma(); let tF = 0, tC = 0, cena = '', des = null, hudE = null, base0 = null, ult = par(null), semNome = 0, trazer = null; const vistos = new WeakMap();
+  const { S, NET, W } = base, grupo = criaGrupo(W), Q = new Map(), filme = filma(); let tF = 0, tC = 0, cena = '', des = null, hudE = null, base0 = null, ult = par(null), semNome = 0, trazer = null, avisado = '';
   const eu = () => S.players.get('h'), manda = (g, m) => base.sendTo(g.id, { t: 'hs', ...m }), todos = m => { for (const g of Q.values()) if (g.pronto) manda(g, m); };
   const ocupado = () => M.regime === 'rodadas' || !!M.cam || !!M.morto || !!M.trocando || !M.pronto || base.parado() || !eu()?.alive;
   const bilhete = () => ({ n: M.n, mapa: M.mapaId, dono: String(M.hist?.nome || '').slice(0, 16) });
@@ -31,8 +31,10 @@ export function criaSala(M, base) { // base: { S, NET, W, COL, srvAddPlayer, srv
     depoisDoMapa() { base0 = new Set(base.COL); ult = par(eu()?.inv); cena = ''; filme.inteira(); if (M.atores) M.atores.amigos = [...Q.values()].map(q => q.sombra); for (const g of trazer || []) { if (!Q.has(g.id)) continue; if (M.regime !== 'rodadas') { const p = base.srvAddPlayer(g.id, g.nome, false); p.skins = g.sk; p.alive = false; p.respawnAt = Infinity; } } trazer = null; },
     voltaPonto() { for (const g of Q.values()) { const p = g.dentro && S.players.get(g.id); if (p) poe(g, p, p.alive ? Math.max(1, p.hp) : SALA.vidaVolta); } }, // o anfitrião voltou do ponto salvo: o grupo vai com ele
     municao(w) { const c = W[w]; if (!c?.mag) return; for (const g of Q.values()) if (g.dentro) { grupo.da(g.id, w, c.mag, c.res); const m = grupo.municao(g.id, w); if (m) manda(g, { k: 'mun', m: { [w]: m } }); } },
+    venceu(n) { const ab = O.abates(); todos({ k: 'venceu', n, ab }); M.abatesHist = 0; const h = eu(); if (h) h.kills = 0; grupo.zeraAbates(); for (const g of Q.values()) { g.abates = 0; const p = S.players.get(g.id); if (p) p.kills = 0; } return ab; }, // a conta é por parte
     abates: () => (eu()?.kills | 0) + (M.abatesHist | 0) + grupo.abates([...Q.values()].filter(g => g.dentro), g => g.chave),
     tick(dt) {
+      if (NET.code && NET.code !== avisado) { avisado = NET.code; base.avisa('Convite pronto. Abra a pausa para copiar e mandar.'); }
       if (M.hud && hudE !== M.hud) { des?.(); hudE = M.hud; des = espia(M.hud, m => todos({ k: 'hud', ...m })); } if (!Q.size) return; const oc = ocupado(), h = eu(); if (!oc) equipamento();
       for (const g of Q.values()) { const p = S.players.get(g.id); if (!p) continue; if (!g.dentro) { if (g.pronto && !oc) entra(g); continue; } anda(g, p); if (!p.alive) { if (!oc && (g.caidoT += dt) >= SALA.caidoS) { g.caidoT = 0; poe(g, p, SALA.vidaVolta); } } else if (p.hp < 100 && base.agora() - (g.feridoT ?? -99) > base.regen.espera) p.hp = Math.min(100, p.hp + base.regen.porS * dt); if (p.alive && p.pos[1] < h.pos[1] - 40) poe(g, p, Math.max(1, p.hp)); }
       if ((tF += dt) >= SALA.fotoS) { const L = M.atores?.L || [], s = []; for (const a of L) if (a.tiroEm) { s.push([a.id, ...a.tiroEm.map(v => Math.round(v * 100) / 100)]); a.tiroEm = null; } const m = filme.tira(L.filter(a => a.g?.visible !== false || a.oculto), tF); tF = 0; if (m || s.length) todos({ k: 'at', ...(m || { n: [], e: [], f: [] }), s }); } cenario(dt); },

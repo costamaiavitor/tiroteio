@@ -93,7 +93,7 @@ export function cria(base) {
     pagaXP(q) { HS.paga = true; try { base.grantXP(q); } finally { HS.paga = false; } },
     vence() { // fim da parte
       const n = M.n, rec = M.hist.recorde | 0, nova = !M.treino && venceParte(M.hist, n), pg = !M.treino && M.recibos() && paga(M.hist, nn(n)); M.hist.mortesCp = 0; if (pg) M.pagaXP(HIST.pago.xp[n - 1]); M.grava(); M.para('fim'); M.principal = null; M.fimParte = true;
-      M.menu.fim({ n, nova, abriu: nova && n > rec, xp: pg ? HIST.pago.xp[n - 1] : 0 });
+      M.menu.fim({ n, nova, abriu: nova && n > rec, xp: pg ? HIST.pago.xp[n - 1] : 0, grupo: M.sala?.Q.size ? M.sala.venceu(n) : null });
     },
     novaMais() { novaHistoria(M.hist); M.grava(); },
     recomeca(n) { recomeca(M.hist, n); M.grava(); }, zeraParte(n) { zeraParte(M.hist, n); M.grava(); },
@@ -113,7 +113,7 @@ export function cria(base) {
     // dano dos atores no jogador (já com a dificuldade)
     danoJog(d, pos) { const p = S.players.get('h'); if (pend || !p?.alive || M.imune(p) || !(d > 0)) return; if (p.armor > 0) { const c = Math.min(p.armor, d * .5); p.armor = Math.round(p.armor - c); d -= c; } fere(p, d, pos); },
     atirouEm(a) { if (a.reagiu === M.etapa.id) return; a.reagiu = M.etapa.id; (a.aoTiro || M.aoTiro)?.(a); if (!a.aoTiro && a.o.reacao_) M.legenda(a.o.reacao_); },
-    caiu(a, zona, quem) { if (quem === 'jogador') M.regra.caiu?.(a, zona); a.aoCair?.(a, quem); }, vistoPor(a) { M.visto = a; a.aoVer?.(a); },
+    caiu(a, zona, quem) { if (quem === 'jogador' && M.sala) M.abatesHist = (M.abatesHist | 0) + 1; if (quem === 'jogador') M.regra.caiu?.(a, zona); a.aoCair?.(a, quem); }, vistoPor(a) { M.visto = a; a.aoVer?.(a); },
     legenda(id) { const e = M.txt(id); M.ouviu(id); return M.hud.legenda(e.quem || '…', e.txt, M.robo ? .05 : undefined, M.cor(e.quem)); },
     caiuDoMapa() { me.suicided = false; if (M.regime === 'rodadas') return false; M.morre(); return true; },
     morre(motivo) { if (pend || M.morto || M.imune({ id: 'h' })) return; const p = S.players.get('h'); if (p) { p.alive = false; p.hp = 0; p.downed = false; p.respawnAt = Infinity; } me.alive = false; C.deadAt = base.now; C.killer = null; M.mortes++; if (!M.treino) { M.hist.mortesCp = M.mortes; M.grava(); } M.hud.dialogo(null); M.morto = { t: 0, ato: M.mortes >= HIST.checkpoint.mortesAto, sel: 0, motivo }; telaMorte(); toca('hsRasga'); },
@@ -153,7 +153,7 @@ export function cria(base) {
       if (M.morto) return teclaMorte(usa ? 'Enter' : e.code); if (M.digita) return M.digita.tecla(e); if (M.esc) return M.esc.tecla(e); if (M.dlg) { if ((ok || usa) && !e.repeat) M.dlg.avanca(); return ok || usa; } if (M.nota) { if ((ok || usa) && !e.repeat) M.nota.fecha(); return ok || usa; }
       if (base.bindIs(e.code, 'caderneta') && !e.repeat) { if (!M.cam && !HS.parado) M.menu.caderneta(); return true; } if (M.cam) { base.keys[e.code] = true; return true; } return false;
     },
-    pausa() { document.querySelectorAll('#pause [data-pz="match"], #pause [data-pz="room"]').forEach(b => b.classList.add('hidden')); for (const id of ['pHostBox', 'pGuestBox', 'pMusic', 'voteRow', 'btnTeam', 'pRoom']) { const x = document.getElementById(id); if (x) x.style.display = 'none'; } const s = document.getElementById('pzSub'); if (s) s.textContent = `História · ${M.parte?.nome || 'Parte ' + EXTENSO[M.n]} · jogo parado${M.treino ? '' : M.naoSalvou ? ' · ' + M.tx('ui.naosalvou') : M.cp ? ` · salvo há ${haTempo(M.real - (M.salvoEm ?? M.real))}${M.hist.onde ? ' em ' + M.hist.onde : ''}` : ' · nada salvo ainda'}`; M.menu.pausa(); }, // quem sai sabe até onde está salvo
+    pausa() { document.querySelectorAll('#pause [data-pz="match"], #pause [data-pz="room"]').forEach(b => b.classList.add('hidden')); for (const id of ['pHostBox', 'pGuestBox', 'pMusic', 'voteRow', 'btnTeam', 'pRoom']) { const x = document.getElementById(id); if (x) x.style.display = 'none'; } const s = document.getElementById('pzSub'); if (s) s.textContent = `História · ${M.parte?.nome || 'Parte ' + EXTENSO[M.n]} · ${M.sala?.Q.size ? 'o grupo continua jogando' : 'jogo parado'}${M.treino ? '' : M.naoSalvou ? ' · ' + M.tx('ui.naosalvou') : M.cp ? ` · salvo há ${haTempo(M.real - (M.salvoEm ?? M.real))}${M.hist.onde ? ' em ' + M.hist.onde : ''}` : ' · nada salvo ainda'}`; M.menu.pausa(); }, // quem sai sabe até onde está salvo
     dicas(L) { const k = base.kN; L.splice(0, L.length, [['fwd', 'left', 'back', 'right'].map(k).join(' '), 'andar'], [k('sprint'), 'correr'], [k('jump'), 'pular'], [k('crouch'), 'agachar'], [k('use'), 'usar'], [k('flashlight'), 'lanterna'], [k('caderneta'), 'caderneta'], ['Esc', 'pausa']); },
     // ---------- com amigos (Fase 13B, HIST.amigos) ----------
     abreSala() { if (!HIST.amigos || M.sala || !HS.on || typeof M.n !== 'number') return false; M.sala = criaSala(M, { S, NET: base.NET, W, get COL() { return base.COL; }, srvAddPlayer: base.srvAddPlayer, srvSpawn: base.srvSpawn, srvInvSync: base.srvInvSync, srvState: base.srvState, sendTo: base.sendTo, agora: () => base.now, parado: () => HS.parado, regen: HIST.vidaVolta, cadencia: w => base.armaIv(w, W[w]), luz: () => M.luzK ?? 1, avisa: t => base.toast(t, 4), derruba: c => base.srvDrop(c, true),

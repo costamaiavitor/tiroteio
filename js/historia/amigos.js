@@ -29,5 +29,5 @@ export function criaGrupo(W) { // W: a tabela de armas do jogo (mag e res de cad
     lugar(anf, livre, olha = 0) { // anf: [x, y, z]; livre(de, para): cabe uma pessoa em `para` e dá para andar até lá. Atrás do anfitrião primeiro, fora da mira dele
       for (const r of REGRAS.perto) for (const g of [180, 135, 225, 90, 270, 45, 315]) { const a = olha + g * Math.PI / 180, p = [anf[0] - Math.sin(a) * r, anf[1], anf[2] - Math.cos(a) * r]; if (livre(anf, p)) return p; } return [...anf]; },
     abates: (grupo, chaveDe) => { let n = 0; const vistos = new Set(); for (const p of grupo) { n += p.abates | 0; vistos.add(chaveDe(p)); } for (const [k, v] of fora) if (!vistos.has(k)) n += v.abates; return n; },
-    espera: () => fora.size, limpa() { fora.clear(); saldo.clear(); },
+    zeraAbates() { for (const v of fora.values()) v.abates = 0; }, espera: () => fora.size, limpa() { fora.clear(); saldo.clear(); },
   }; return G; }
