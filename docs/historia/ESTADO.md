@@ -23,10 +23,12 @@ Memória entre sessões (máximo 150 linhas). O histórico vai para `docs/histor
      - Grava sozinho em `docs/historia/suites/memo24/`: `amostras.jsonl` (cerca de uma por minuto), `falhas.txt` e `resumo.txt`, refeito a cada amostra.
      - Ler: `resumo.txt`. Primeira linha `FIM` = acabou; `EM CURSO` parado há mais de 10 min = foi cortado, e o que está ali vale até aquele ponto. PASSA = menos de 100 MB de crescimento em 2 h, contando da 2ª volta em diante. `falhas.txt` tem que estar vazio.
      - Refazer o resumo das amostras: `node docs/historia/suites/memo-resumo.mjs`. Depois, preencher a linha da memória em `relatorio.md`.
-     - **Suspeita de vazamento (24/12, só leitura, causa NÃO provada; esperar o fim do teste).** Crescem cerca de 33 texturas por entrada numa etapa (30 a 35 em todas as doze partes, seja qual for o mapa), 1 ou 2 geometrias e 0,14 MB de memória JS. Por ser igual em todas, não parece ser mapa, personagem nem objeto de cena.
-     - O roteiro do teste exagera o ritmo: 165 entradas em uns 13 min, e cada uma remonta o mapa. Na campanha são umas 50 trocas de mapa ao todo, fora recomeços. Mas o caminho é real: `comeca` é o mesmo do botão de continuar e da parte seguinte.
-     - Onde procurar: o que roda a cada entrada e já existe na `main`: `warmUp`, `tp5Armas` (monta as armas da mão), `vmSetWeapon` e os esqueletos dos pacotes (9 a 16 malhas por arma, uma textura cada). Lidos e sem culpa aparente: faca (1 malha), `soltaBoneco`, `adereco`, `disposeGroup`. Na `main`, sair da partida recarrega a página, o que esconderia o acúmulo.
-     - Teste curto que decide: contar texturas vivas por pilha de criação (`Skeleton.computeBoneTexture`, `CanvasTexture`, `DataTexture`) em 20 entradas na branch; na `main`, 20 partidas seguidas no mesmo mapa. Só depois corrigir.
+     - **Antes** (`suites/memo24-antes/`, interrompido aos ~52 min por decisão da orquestração): +299 MB/h, +1.011 geometrias/h, +23.903 texturas/h.
+     - **Dois vazamentos achados e corrigidos (24/12, `25c5b23`):**
+       1. `index.html`, fim do `warmUp`: M4, AWP e M1911 do aquecimento ficavam com o esqueleto na placa, 32 texturas por mapa montado. **Já existia na `main`** (medido: 8 mapas, +256).
+       2. `motor.js`, `monta`: os adversários do Teste eram esquecidos com `R.clear()`, sem sair da cena. É da história.
+     - Depois, em 3 voltas de 59 mapas: texturas 224, 226, 228; geometrias 382, 406, 422; memória 399, 366, 373 MB. Prova: `tests/historia-vazamento.test.mjs` (falha sem a correção, inclusive confere as armas na mão por pixel).
+     - Sobra pequena, da `main`, não mexida: moldes de zumbi e 2 placas de nome por visita a um mapa. Falta repetir as 2 h do zero.
   4. Banca com os roteiros de `banca-final.md`, e fechar `relatorio.md`.
 - Sem push nem merge sem o Caio. Nada da 13B antes de o individual fechar.
 - **Para o Caio amanhã:** ok para publicar o individual quando fechar; jogar (dificuldade e duração); pedir ao Vitor o `firestore.rules`.
