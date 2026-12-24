@@ -10,9 +10,10 @@ Memória entre sessões (máximo 150 linhas). O histórico vai para `docs/histor
 ## Próxima ação exata
 **RETOMADO em 23/12/2026, 22h15 (Caio, pela orquestração). Sem agentes até ela avisar que o Jarvis liberou a vez.**
 - **As cinco situações, etapa por etapa:** fechadas. Defeitos do jogo: as mortes seguidas zeravam quando a etapa guardava de novo no mesmo ponto, e a ajuda não ligava (motor, com prova em `historia-casos`); o Pratinha não percebia quem encostava nele. O resto era o jogador simulado: avançava até a porta dos inimigos (CINCO `leva1`, DOZE `defesa`), não parava para ouvir (ONZE `galeria`), trocava de casa à toa (OITO `escuro`). A antena da CINCO travou 1 vez e passou 3; causa não achada.
-- **Dizer no relatório:** no Difícil, com as barricadas no beco e os moradores no fundo, quem avança na `leva1` morre quase sempre; quem segura a posição passa sem morrer.
-- **Rodando:** `dif/fim5.sh` (partidas inteiras: CINCO e DOZE no Difícil, OITO e ONZE no Fácil, as quatro no Normal, e `historia-motor`).
-- **Próximo passo:** ler esse resultado; depois velocidade (`perf/tudo.sh`, só na tomada), revisões finais, suíte inteira, banca, relatório e publicação do individual.
+- **Dizer no relatório:** no Difícil, com barricada na ladeira, latas no beco e os moradores no fundo, quem avança na `leva1` morre quase sempre; quem segura a posição passa sem morrer.
+- **Partidas inteiras, 23/12 22h41:** doze partes no Difícil e no Fácil, 24 de 24 (caminho A, sem robô); CINCO, OITO, ONZE e DOZE de novo no Normal; `historia-motor` 12/12, `historia-casos` 22/22.
+- **Rodando:** `perf/tudo.sh` (velocidade das doze partes, Médio, até 60 FPS); retoma de onde parou.
+- **Próximo passo:** ler a velocidade; `bench.sh` contra a main; revisões finais, suíte inteira, banca (pede agentes: só quando a orquestração liberar), relatório e publicação do individual.
 
 **Situação em 23/12/2026** (o PC desligou às 02:30 e 02:51; a fila recomeçou): lanterna corrigida (cena de dia, corte de câmera e lugar claro). **Parte UM fechada** (`1.md`). **Agora:** desempenho (medir antes e depois), fechar o individual num commit, 13B e Fase 14. Antes disso, em 22/12:
 - **Suíte inteira da branch terminou** (sobre `f15fe8f`): duas regressões de verdade, corrigidas no jogo: `controles` (a tecla da caderneta gerava aviso; agora a tecla da história cede sozinha, `bindCede`) e `telas-menu` (o botão História fazia a coluna rolar em 1280x720). Fora isso, só as falhas da base (`campanha-balanco`, `lore`). A suíte inteira roda de novo na Fase 14, sobre o código final.
