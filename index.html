@@ -26272,7 +26272,7 @@ function peerErroTxt(t) {
 }
 function joinRoom(code, re) { // re: reconexão automática à mesma sala ({ ok(), falhou(txt, tipo) }); sem re, é o "Entrar" do menu
   const status = $('#joinStatus');
-  if (HS.on || HS.m?.menu.aberto) return; // um Entrar que esperava o PeerJS não tira ninguém da história
+  if (HS.on && !HS.visita || HS.m?.menu.aberto) return; // um Entrar que esperava o PeerJS não tira ninguém da história
   if (NET.joining) return; // Enter + clique (ou dois cliques) abriam duas conexões e um jogador fantasma
   code = String(code || '').replace(/.*sala=/i, '').replace(/&.*/, '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12); // aceita o link inteiro colado
   if (!code) { status.textContent = 'Digite o código'; status.className = 'status err'; return; } /* antes do PeerJS: código vazio ou errado não baixa a biblioteca nem espera o servidor */
@@ -35399,11 +35399,13 @@ function onMsg(m) { try { onMsgInner(m); } catch (e) { console.warn('mensagem in
 function onMsgInner(m) {
   if (NET.esperaHost && m.t !== 'start') NET.esperaHost = 0; // QA onda 2: o host terminou de montar o mapa (ver CARGA_MAX)
   if (!m || typeof m !== 'object') return;
+  if (HS.visita?.filtra(m)) return; // história com amigos (13B): quem foi convidado
   if (MAPA_CLI && m.t !== 'zreset' && m.t !== 'bye') MAPA_CLI = null; // 6-g07: qualquer outra mensagem do host pode ter mexido no mapa
   switch (m.t) {
     case 'welcome': { C.myId = String(m.you); C.st = saneSt(m.st); NET.code = String(m.code || '').slice(0, 10); /* sala só com convite: código de 10 (com 8 o código e o link copiados no lobby não serviam) */ NET.hostKey = typeof m.hk === 'string' ? m.hk.slice(0, 16) : null;
       NET.hostOculto = !!m.ho; const volta = NET.voltando; NET.voltando = false;
       if (volta) { for (const id of [...R.keys()]) removeRemote(id); C.players.clear(); NCLK.clear(); C.spec = null; } // reconexão: o id é novo e os outros vêm de novo no próximo 'state'
+      if (m.hs && HIST.amigos) { histVisita(m); break; }
       if (m.lobby) { if (inGame) { LB.ready = false; toMenu(); } LB.on = true; lobbyUI(); break; } // voltou e a sala já estava no lobby: sai da partida que acabou
       NET.lastHost = performance.now() + GRACE_MAPA; ZC.snapTs = 0;
       if (volta && inGame) { if (curMapId !== C.st.map) buildMap(C.st.map); sendToHost({ t: 'carregou' }); break; } // reconexão no meio da partida: o mapa já está montado (a partida, o resumo e o XP continuam)
@@ -38326,6 +38328,7 @@ $('#lbOut').onclick = () => lbSair();
 $('#btnCampo').onclick = () => { if (!liberado('campo')) return toast('O Campo de Tiro desbloqueia na PARTE ' + HIST_EXT[histParteDe('campo')] + ' da História', 4); audioInit(); window.abrirCampoTiro?.(); };
 $('#btnHist').onclick = () => { audioInit(); histAbre(); };
 async function histConta() { for (let i = 0; i < 80 && FIREBASE_CONFIG && !PROF.contaOk && !PROF.fbErr; i++) { if (i === 5) toast('Carregando sua conta...', 3); await new Promise(r => setTimeout(r, 100)); } } /* o progresso é por conta: espera o login responder (até 8 s) */
+function histVisita(m) { const a = { ...m.hs, st: m.st }; NET.lastHost = performance.now() + GRACE_MAPA; if (HS.visita?.chega) return void HS.visita.chega(a); HS.visita = { filtra(x) { if (x.t === 'hs' && x.k === 'mapa') Object.assign(a, x); return !['welcome', 'fim', 'deny', 'pong', 'room'].includes(x.t); } }; /* até o módulo chegar, só guarda o mapa mais novo */ import('./js/historia/visita.js').then(v => { if (NET.isHost || !NET.hostConn) return; HS.visita = v.visita(histApi()); HS.visita.chega(a); }).catch(e => { console.warn('história', e); leaveGame('Não consegui abrir a história do grupo.'); }); }
 function histAbre() { if (inGame || LB.on || HS.indo) return; if (NET.joining) return toast('Espere a entrada na sala terminar', 3); HS.indo = true; Promise.all([import('./js/historia/motor.js'), histConta()]).then(([m]) => { if (inGame || LB.on || NET.joining) return; HS.m ||= m.cria(histApi()); HS.m.abre(); }).catch(e => { console.warn('história', e); toast('Não consegui abrir a História', 3); }).finally(() => { HS.indo = false; }); } /* Campo de Tiro: módulo à parte (abrirCampoTiro) */
 $('#btnSairCampo').onclick = () => { if (typeof window.sairCampoTiro === 'function') window.sairCampoTiro(); else leaveGame(); };
 $('#lbReady').onclick = () => { if (!LB.on || NET.isHost) return; LB.ready = !LB.ready; sendToHost({ t: 'ready', r: LB.ready ? 1 : 0 }); lobbyUI(); };

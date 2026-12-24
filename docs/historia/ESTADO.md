@@ -32,7 +32,7 @@ Memória entre sessões (máximo 150 linhas). O histórico vai para `docs/histor
      - Sobra pequena, da `main`, não mexida: moldes de zumbi e 2 placas de nome por visita a um mapa. Arquivos afetados: 11, 88 testes, sem falha.
   4. Banca com os roteiros de `banca-final.md`, e fechar `relatorio.md`.
 - Sem push nem merge sem o Caio.
-- **13B em `C:\dev\tiroteio-amigos` (24/12):** regras, espelho, sala e motor do anfitrião prontos, só com testes de Node, `HIST.amigos` desligado. **Próximo passo: motor do amigo** (monta o mapa ao receber `hs` no `welcome` ou `k:'mapa'`, desenha o espelho, tiro vai por `hsx`), depois o convite no menu. Prova com 2 navegadores espera a memória. Testes leves: só a lista `historia-{amigos-*,estado,roteiro,textos}`; o resto abre navegador, mesmo quando a importação não mostra.
+- **13B em `C:\dev\tiroteio-amigos` (24/12):** regras, espelho, sala e motor do anfitrião prontos, só com testes de Node, `HIST.amigos` desligado. Motor do amigo (`visita.js`) também. **Próximo passo: convite no menu e abates somados no fim da parte.** Prova com 2 navegadores espera a memória. Testes leves: só a lista `historia-{amigos-*,estado,roteiro,textos}`; o resto abre navegador, mesmo quando a importação não mostra.
 - **A resolver no individual:** `historia-joga` (Parte UM) falhou na suíte de 24/12 às 12:08 na etapa `teste`: 400 s sem mudar a marca, que não olha rodada nem placar. Repetir sozinho com o placar à vista antes de culpar jogo ou teste. A cadeia não começa a memória com essa falha.
 - **Para o Caio amanhã:** ok para publicar o individual quando fechar; jogar (dificuldade e duração); pedir ao Vitor o `firestore.rules`.
 

@@ -30,7 +30,7 @@ Escrito na branch `historia-amigos` (pasta `C:\dev\tiroteio-amigos`), só com te
 - [x] `js/historia/espelho.js`: painel, personagens e objetos de cena, com conferência de tudo o que chega. 7 testes. Limite: placa ou tela desenhada em canvas chega ao amigo como caixa lisa, sem o texto.
 - [x] Ligação 1: sala e entrada (`index.html`, `srvOnData` e `srvDrop`, só com `HIST.amigos`), usando a chave de reentrada que já existe.
 - [x] Ligação 2: `js/historia/sala.js` no motor do anfitrião, 12 testes com rede de mentira (manda espelho, mapa e etapa; entrada espera cena; inimigos enxergam e acertam o grupo).
-- [ ] Ligação 3: motor do amigo (monta o mesmo mapa, desenha o espelho, tiro dele vai ao anfitrião).
+- [x] Ligação 3: `js/historia/visita.js`, 6 testes sem navegador: motor do amigo (monta o mesmo mapa, desenha o espelho, tiro dele vai ao anfitrião).
 - [ ] Menu: convite em Campanhas. Fim de parte com abates somados.
 - [ ] Prova com 2 ou mais navegadores: lista em `checkpoints-e-slots.md`, parte B.
 Quem volta com outro nome é reconhecido pela chave de reentrada guardada no navegador (vale 10 min): não ganha vida nem munição. Limite conhecido: quem apaga os dados do navegador, troca de aparelho ou passa de 10 min é pessoa nova.

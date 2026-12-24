@@ -50,14 +50,14 @@ export function criaAtores(api, M) { // M: o motor (dific, danoJog, jogador morr
     segue(a, quem = null) { a.modo = 'segue'; a.lider = quem; a.rota = null; },
     // tiro/faca/explosão do jogador num ator; devolve { morte, d } ou null (nada a mostrar)
     fere(a, d, zona, de) {
-      if (!a?.vivo || !(d > 0)) return null; if (a.fereAmigo) { a.fereAmigo(d); return null; } /* amigo de verdade (13B): a vida dele é do jogo */ const quem = de || 'jogador';
+      if (!a?.vivo || !(d > 0)) return null; if (a.fereAmigo) { a.fereAmigo(d, de?.pos); return null; } /* amigo de verdade (13B): a vida dele é do jogo */ const quem = de || 'jogador';
       if (a.essencial || a.faccao === 'neutro' || a.faccao === 'amigo' && quem === 'jogador') { /* amigo que não é essencial cai na mão do inimigo, nunca na do jogador */ if (quem === 'jogador') M.atirouEm(a, zona); return null; }
       if (a.intocavel?.()) return null; if (a.tipo === 'zumbi' && quem === 'jogador') api.zFlinch(a.zc, zona, Math.min(1, .3 + d / 200), api.me.pos);
       if (a.faccao === 'amigo') d *= HIST.amigo.casca; a.vida -= d; a.tranco = .18; if (quem === 'jogador') { a.sabe = api.me.pos.clone(); a.ve = 1; }
       if (quem === 'jogador') A.acertou = api.now;
       if (a.vida > 0) return { morte: false, d }; derruba(a, zona, quem); return { morte: true, d };
     },
-    derruba, acorda(a) { a.vivo = true; a.cai = 0; a.vida = a.vidaMax; a.modo = 'parado'; if (a.rp) { a.rp.dead = false; a.rp.alive = true; } },
+    derruba, desenha, acorda(a) { a.vivo = true; a.cai = 0; a.vida = a.vidaMax; a.modo = 'parado'; if (a.rp) { a.rp.dead = false; a.rp.alive = true; } },
     cands() { const out = []; for (const a of L) if (a.vivo && a.tipo !== 'gato' && a.g.visible) out.push({ id: a.id, pos: a.pos, crouch: a.pose === 'agachado' || a.pose === 'sentado', boxes: a.zc ? api.zBoxes(a.zc) : a.esc !== 1 ? caixas(a) : undefined }); return out; },
     vivos: (f) => L.filter(a => a.vivo && (!f || a.faccao === f || a.tipo === f)),
     tick(dt) { for (const a of [...L]) { if (a.vivo) pensa(a, dt); desenha(a, dt); if (!a.vivo && a.some && (a.some -= dt) <= 0) A.tira(a); } },
@@ -124,7 +124,7 @@ export function criaAtores(api, M) { // M: o motor (dific, danoJog, jogador morr
   }
   function atira(a, v, d) {
     const K = HIST.capanga, D = dif(), alvo = v === 'eu' ? olhoJog().clone() : olho(v, new V3()); alvo.y -= .3; const o = olho(a, new V3()), erro = (a.o.erro || K.erro) * D.reacao * (v === 'eu' && api.me.crouch ? 1.25 : 1) * (v === 'eu' && api.me.sprinting ? 1.3 : 1), dir = alvo.clone().sub(o).normalize(); dir.x += (Math.random() - .5) * 2 * erro; dir.y += (Math.random() - .5) * 1.4 * erro; dir.z += (Math.random() - .5) * 2 * erro; dir.normalize();
-    const c = v === 'eu' ? [{ id: 'eu', pos: api.me.pos, crouch: api.me.crouch }] : [{ id: v.id, pos: v.pos }], r = api.trace(o, dir, K.alcance + 10, c), boca = api.bocaArma(a.rp, o); a.rp.shotT = api.now; api.tracer(boca, r.p, a.o.tinta || undefined); api.muzzleFlash(boca, true, .3); api.play(a.o.som || 'pistol', o); if (!r.id) { api.impact(r.p, r.n); return; }
+    const c = v === 'eu' ? [{ id: 'eu', pos: api.me.pos, crouch: api.me.crouch }] : [{ id: v.id, pos: v.pos }], r = api.trace(o, dir, K.alcance + 10, c), boca = api.bocaArma(a.rp, o); a.rp.shotT = api.now; a.tiroEm = [r.p.x, r.p.y, r.p.z]; api.tracer(boca, r.p, a.o.tinta || undefined); api.muzzleFlash(boca, true, .3); api.play(a.o.som || 'pistol', o); if (!r.id) { api.impact(r.p, r.n); return; }
     const dano = (a.o.dano || K.dano) * (r.zone === 'head' ? K.cabeca : r.zone === 'legs' ? K.pernas : 1) * Math.max(.5, 1 - d / K.queda); if (r.id === 'eu') M.danoJog(dano * D.dano, a.pos, a); else A.fere(v, dano * ajuda(a), r.zone, a);
   }
   const ajuda = a => a.faccao === 'amigo' && !M.semArma && !M.maosVazias && api.now - A.acertou > HIST.amigo.espera ? HIST.amigo.sozinho : 1; // com o jogador armado e parado, o amigo segura, mas não vence por ele
