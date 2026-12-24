@@ -17,7 +17,7 @@ Memória entre sessões (máximo 150 linhas). O histórico vai para `docs/histor
 - **Parado em 24/12 às 3h56** (PC para o Jarvis; semanal em 94%). Voltar só com o aviso da orquestração.
 - **Passou nesta noite:** `historia-campanhas` 8 de 8 (com duas abas), isolada, motor, menu, atrito, confuso, bloqueio, partida, memoria; `historia-casos` 23 de 23; `historia-volta` UM, SEIS e ONZE; as 12 partes no jogador simulado (a trava da `galeria` foi corrigida depois: 10 de 10 até ela; a ONZE inteira ainda não foi jogada de novo).
 - **Próximo passo, nesta ordem:**
-  1. Corrigir: com o armazenamento do navegador cheio ou bloqueado, `save` (index.html) falha calado e `M.guarda` mostra "PROGRESSO SALVO". Conferir em `M.grava` se `hist.<conta>.cN` ficou com o `visto` novo e, se não, avisar que não salvou; teste em `historia-campanhas`.
+  1. Aviso falso de "PROGRESSO SALVO" com o armazenamento cheio ou bloqueado: **escrito, falta rodar.** `M.grava` relê a campanha e marca `M.naoSalvou`; o aviso aparece no cartão, na pausa, ao sair, na capa, em Campanhas e no fim da parte. Rodar `historia-campanhas` (teste novo no fim), `historia-motor`, `historia-menu`, `historia-textos` e a ONZE inteira em `historia-joga`.
   2. Suíte inteira: `node docs/historia/suites/suite.mjs . docs/historia/suites/fim24` (continua de onde parou). A rodada de 24/12 foi cortada no primeiro arquivo, `atalhos-zumbi`: **nenhum resultado**. Ver se ele demora ou trava.
   3. Com o PC calmo: `bench2.sh` no Baixo e `memo2h.mjs`.
   4. Banca com os roteiros de `banca-final.md`, e fechar `relatorio.md`.
