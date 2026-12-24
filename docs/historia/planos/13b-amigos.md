@@ -23,3 +23,14 @@ O anfitrião joga a história de sempre, no aparelho dele, com o motor de sempre
 
 ## Travas
 `HIST.amigos` desligado até provar com 2 navegadores. Com ele desligado, nada muda: individual sem `Peer`, outros modos iguais. PROTO sobe se mensagem comum mudar.
+
+## Andamento (24/12)
+Escrito na branch `historia-amigos` (pasta `C:\dev\tiroteio-amigos`), só com testes no Node. **Nada disto está ligado ao jogo ainda nem foi visto em navegador.**
+- [x] `js/historia/amigos.js`: quem cai, volta e entra; munição com teto no anfitrião; lugar perto dele; abates somados. 11 testes.
+- [x] `js/historia/espelho.js`: painel, personagens e objetos de cena, com conferência de tudo o que chega. 7 testes. Limite: placa ou tela desenhada em canvas chega ao amigo como caixa lisa, sem o texto.
+- [ ] Ligação 1: sala e entrada (`index.html`, `srvOnData` e `srvDrop`, só com `HIST.amigos`), usando a chave de reentrada que já existe.
+- [ ] Ligação 2: motor do anfitrião (manda espelho, mapa e etapa; entrada espera cena; inimigos enxergam e acertam o grupo).
+- [ ] Ligação 3: motor do amigo (monta o mesmo mapa, desenha o espelho, tiro dele vai ao anfitrião).
+- [ ] Menu: convite em Campanhas. Fim de parte com abates somados.
+- [ ] Prova com 2 ou mais navegadores: lista em `checkpoints-e-slots.md`, parte B.
+Limite conhecido: quem sai e entra com outro nome é pessoa nova para o jogo, então ganha vida cheia. A munição dele continua limitada pelo grupo.
