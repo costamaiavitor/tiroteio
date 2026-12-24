@@ -38157,7 +38157,7 @@ function thMenuLivre() {
 function thPump() {
   const k = thQ[0]; if (!k || THP.ocup) return;
   if (THP.pausa) { setTimeout(thPump, 500); return; } // medidas: segura a fila (tools/bench/loja.mjs mede o jogo sem as miniaturas)
-  if (inGame && !C.buyOpen && !CAMPO.painel && (!THP.ocio || WARM)) { thDepois(); return; } // na tela de carga não: ela é do aquecimento
+  if (inGame && !C.buyOpen && !CAMPO.painel && (!THP.ocio || WARM || HS.on && HS.m?.regime === 'explora')) { thDepois(); return; } // na tela de carga não: ela é do aquecimento
   if (!inGame && b11Mexendo()) { setTimeout(thPump, 250); return; } // O1-B11
   if (!inGame && !thMenuLivre()) { setTimeout(thPump, 500); return; } // mn1
   const t0 = performance.now();
@@ -39471,7 +39471,7 @@ function histApi() {
     playerModel, pmJunta, zombieModel, zAnimInit, zAnimHuman, zAnimDead, zBoxes, zFlinch, zSize, gunModel, nameSprite, tpPose, tpArm, tpInfo, tpMorto, tpMuzzle, setRemoteGun, avtRemoto, avtEnt, avtFinos, avtDespir, avtMod, avtLimpa, cloneShared,
     puff, tracer, impact, muzzleFlash, bloodSplat, showHitmarker, play, SND, tn, nz, vox, audioInit, updateListener, addFx, boomFx, clearFx,
     srvStartMatch, srvAddPlayer, srvSpawn, srvState, srvInvSync, srvDamage, srvStartRound, srvEndRound, setTeam, sendToHost, equip, wMag, broadcast, pickSpawn, enterGame, leaveGame, skEnvio, zHurt, zSpawnOne, zClearDynamic, zAbrePorta, zBuildWalk, zRoomAt, zKill, campEnergia, histTele, saneSt, mapOk: id => Object.hasOwn(MAPS, id),
-    fechaLoja: closeBuy, toast, centerMsg, setHTML, esc, kN, bHeld, bindIs, requestLock, releaseInput, locked, uiConfirm, warmMsg, visMap, visApply, buildSky, load, save, profSave, grantXP, skinsUI };
+    facaPronta: () => Promise.all([knPack(), fpLoad('m:' + (W[knifeModelOf('knife', PROF.data?.equipped)]?.model || 'knife')), fpLoad('p:rifle'), fpLoad('p:pistol'), vxLoad(KN_VXB + '_0'), vxLoad(vxbNomes(FPK.pistol, { pack: 'pistol' })[0])]).then(() => { BHAND ||= c4Maos(); }), fechaLoja: closeBuy, toast, centerMsg, setHTML, esc, kN, bHeld, bindIs, requestLock, releaseInput, locked, uiConfirm, warmMsg, visMap, visApply, buildSky, load, save, profSave, grantXP, skinsUI };
 }
 if (DEBUG) window.__T = { get NOW() { return now; }, FPA, attOn, vxExport, vxbExport, VXB, VX, VXZ, vxzArma, vxzAlvos, vxzNucleo, vxzHash, VMC, THREE, FPW, fpw, akAnim, akPassada, showPause, attPartsProc, skinSwatch, MARKS, startFire, startSmoke, startDecoy, nades, losClear, srvHE, V3, srvEndRound, srvStartRound, srvKill, setTeam, srvTarget, botBuy, addMark, sendMark, srvState, decoys, openBuy, flashBang, spawnNade, srvDamage, srvHandle, fires, smokes, startHost, S, C, me, G, R, NET, W, MAPS, COL: () => COL, get NAV() { return NAV; }, nearestNode, segClear, footFree, onMsg, srvOnData, srvDrop, LB, PROF, sendToHost, buildMap, navPath, trace, camera, shoot, equip, knifeAttack, throwNade, srvBuy, srvStartMatch, broadcast,
   CFG, drawPlanta, remNormal, applyQuality, renderer, Z, ZC, get ZD() { return ZD; }, FF, startReload, vmCam, vmRoot, thQ, THC, thPump, grantAllSkins, PROF, openBuy, closeBuy, KG, HAND3D, KANIM, ARMS, GRIP, FRAME, FPK, FPW, FPC, FPM, FPV, FPKNIFE, gunModel, get vmGun() { return vmGun; }, srvZUse, srvZHold, zHit, zStartRound, zSpawnOne, zCount, zHp, zHurt, zCands, keys, zUse, zInteract, spawnNade, zKill, zDrop, zEndRound,
