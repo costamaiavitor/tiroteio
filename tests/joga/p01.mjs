@@ -22,7 +22,8 @@ export default {
       void t; return false; } },
   aquece: { max: 600, passo: (J, M, dt) => { const me = M.api.me, q = J.casa ||= [me.pos.x, me.pos.z]; if (M.objetivo === 'p1.o.aq1') { J.aq = (J.aq || 0) + dt; const v = Math.floor(J.aq / 2) % 2; const ag = J.aq % 16 > 8; J.agacha = ag ? J.t + .5 : 0; J.tecla('crouch', ag); J.tecla('sprint', !ag); J.anda(q[0] + (v ? 3 : -3), q[1], dt, { raio: .3 }); return true; }
     if (M.objetivo === 'p1.o.aq5') { J.para(); J.toque('board', 1); return true; } J.tecla('sprint', false); J.agacha = 0; J.tecla('crouch', false); return false; } }, // correr faz barulho, agachar não; loja, bomba e placar têm limite de tempo
-  teste: { max: 2400, travou: 400, passo: (J, M, dt) => { const api = M.api, me = api.me, eu = api.S.players.get('h'); if (!eu?.alive) { J.solta(); J.para(); return true; }
+  // o Teste é uma partida: avançar é mudar de rodada, de fase ou de placar. Uma rodada sem nada disso por 160 s (o relógio dela mais a bomba) não termina; a partida inteira pode passar de 400 s
+  teste: { max: 2400, travou: 160, marca: M => { const S = M.api.S; return [M.etapa?.id, M.objetivo, JSON.stringify(M.vars), S.round, S.phase, JSON.stringify(S.score)].join('|'); }, passo: (J, M, dt) => { const api = M.api, me = api.me, eu = api.S.players.get('h'); if (!eu?.alive) { J.solta(); J.para(); return true; }
     const V = api.THREE.Vector3, L = [...api.S.players.values()].filter(p => p.alive && p.team !== eu.team).map(p => ({ id: p.id, pos: new V(p.pos[0], p.pos[1], p.pos[2]) })), v = L.filter(a => J.ve(a.pos.x, a.pos.y + 1.2, a.pos.z)); J.tecla('use', false);
     if (v.length) J.luta(dt, v, 1.25); else if (L.length) { J.solta(); const a = L.sort((a, b) => a.pos.distanceTo(me.pos) - b.pos.distanceTo(me.pos))[0]; J.anda(a.pos.x, a.pos.z, dt, { raio: 1 }); } else { J.solta(); J.para(); } return true; } },
 };
