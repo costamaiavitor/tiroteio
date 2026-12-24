@@ -1,6 +1,6 @@
 # O Caso 413: relatório do modo história (individual)
 
-**Rascunho de 24/12/2026, 3h15.** Falta a comparação no Baixo, a memória e a banca final. Nada foi publicado.
+**Rascunho de 24/12/2026, 3h15.** Falta a memória e a banca final. Nada foi publicado.
 
 ## O que está pronto
 - As doze partes, do bairro até a presidência, com três caminhos, casos extras, coleção e finais.
@@ -19,7 +19,7 @@
 | Bloqueio dos modos | `historia-bloqueio` | 5 de 5 |
 | Campanhas | `historia-campanhas`, no navegador | 8 de 8, com duas abas abertas em campanhas diferentes |
 | Velocidade em placa de vídeo | `perf.mjs`, RTX 4050, Médio, limite de 60 | quase tudo perto de 60 FPS; vila (DOIS) 45 a 49, `alas` (ONZE) 48, barraco (SETE) 49, fila e jardim (TRÊS) 54. Aberturas da DOIS, SETE e DOZE: 52 a 60 FPS, maior engasgo de 90 ms. Sobram engasgos únicos de 0,1 a 0,6 s em algumas etapas |
-| Comparação com a `main` | `tools/bench/bench.mjs` | Médio: dentro dos 10%. Baixo: mapas de zumbi, armazém e neve dentro; arena, dust e favela saíram 23% a 47% mais lentos com o PC possivelmente ocupado. **Inconclusivo, repetir** |
+| Comparação com a `main` | `tools/bench/bench.mjs` | Médio: dentro dos 10%. Baixo: também dentro. Arena −9%, dust −3% e favela −10% (mediana de 8 medições por lado, alternadas, PC calmo, 24/12); mapas de zumbi, armazém e neve medidos antes. Os 23% a 47% a mais de antes eram do PC ocupado. Nesses mapas o quadro leva uns 1,5 ms e varia muito, então o número diz "não piorou", não "melhorou" |
 | Memória em 2 horas | `memo2h.mjs` | não rodou ainda |
 | Suíte inteira contra a `main` | um arquivo por vez, 104 arquivos | nenhuma falha nova. `campanha-balanco` e `lore` falham igual na `main`; `partida-arma-real` falha às vezes nas duas. `protecao-spawn` era um teste instável nas duas, consertado |
 | Banca final | skill `banca-revisao` | A PREENCHER |
