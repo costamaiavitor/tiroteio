@@ -126,7 +126,7 @@ export const HIST = {
     lua: { tempo: 24, foco: .15, largo: .3, ocioso: 12, alcance: 9 },
     kombi: { com: 1.9, sem: 1.05, meta: 12, gasto: .385, agarra: 2.6, encosta: 1.95, zumbis: [5, 3], ritmo: [2.5, 5], recarga: 14, volta: 55, tv: 45, vida: 75, vel: [2.3, 3.4], piso: 60, aviso: 35, conserto: 25, bia: 6.5, armados: { dano: 8, visao: 1.5, depois: 8 }, vizinhos: [3, 6, 9] }, // m/s com e sem musiquinha; trechos; % de gelo por m; lataria por s e zumbi; piso: lataria mínima ao voltar; depois e vizinhos: trechos acesos
     dupla: { vitorias: 2, vida: 130, dano: 10, limite: 28, marca: 5.5, par: 170, erro: .055, dist: [12, 7], visao: 1.6, escuro: 2.2, alivio: .85 }, // limite: s para o parceiro resolver sozinho; alivio: vezes o dano a cada derrota
-    prat: { fase: 150, cego: 6, volta: 12, passo: 1.9, isca: 3.1, some: 3.5, apito: 8, meu: 6, costas: .4, arma: { dano: 24, rajada: 1, pausa: 1.9, reacao: 1.4, erro: .06, visao: .85 } },
+    prat: { esbarra: .75, fase: 150, cego: 6, volta: 12, passo: 1.9, isca: 3.1, some: 3.5, apito: 8, meu: 6, costas: .4, arma: { dano: 24, rajada: 1, pausa: 1.9, reacao: 1.4, erro: .06, visao: .85 } },
   },
   p9: { // Parte NOVE
     reacao: [1.45, 1, .75], forca: [.6, 1, 1.4], // Fácil, Normal, Difícil: tempo de reação e dano dos inimigos
