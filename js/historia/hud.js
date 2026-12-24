@@ -5,7 +5,7 @@ import { tempoLegenda } from './texto.js';
 import { retrato } from './retratos.js';
 
 const CSS = `
-#hud.hist:not(.histR) :is(#top,#feed,#money,#zround,#zpts,#zteam,#zinfo,#zobj,#zrem,#zstreak,#zperks,#zpw,#msum,#drep){display:none!important}#hud.hist #room,#hud.histC :is(#hp,#hpbar,#slots,#ammo,#xhair),#hs.cena :is(#hsObj,#hsRel,#hsBar,#hsUso,#hsMira){display:none!important}#hud.histV :is(#slots,#ammo,#xhair){display:none!important}
+#hud.hist:not(.histR) :is(#top,#feed,#money,#zround,#zpts,#zteam,#zinfo,#zobj,#zrem,#zstreak,#zperks,#zpw,#msum,#drep){display:none!important}#hud.hist #room,#hud.histC :is(#hp,#hpbar,#slots,#ammo,#xhair),#hs.cena :is(#hsObj,#hsRel,#hsBar,#hsUso,#hsMira){display:none!important}#hud.histV :is(#slots,#ammo,#xhair){display:none!important}body:has(#pause:not(.hidden)) #hsObj{visibility:hidden}
 body:has(#pause:not(.hidden)) #hs :is(#hsEsc,#hsDlg,#hsNota){visibility:hidden}
 #hs{position:fixed;inset:0;z-index:30;pointer-events:none;font-family:var(--ds-f-ui);color:var(--ds-tx);text-shadow:var(--ds-sh-txt);--k:1;--hsc:var(--ds-acc)}
 #hs *{box-sizing:border-box}#hsVoz{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}#hs.dalt{--ds-bad:#4fb3ff;--ds-bad-hi:#9ad3ff;--ds-warn:#ffd84d;--ds-ok:#ffd84d}body.hsFl #flashov{background:#30343a!important;transition:opacity .6s}body:is(.hsFl,.hsRz) #lowhp.on{animation:none}#hs .hsh{display:none!important}
