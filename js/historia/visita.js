@@ -20,7 +20,7 @@ export function visita(base, carrega = n => import(`./partes/${nn(n)}.js`).then(
     mapa: (id, M0) => derivaMapa(api, V.mapaDef, M0), cands: () => V.atores ? V.atores.cands() : [], danoJog: nada, vistoPor: nada, caiu: nada, trocouConta: nada, pausa: nada, dicas: nada, ouve: nada, pelota: nada, explosao: nada, cega: nada, fogo: nada, zNasce: nada, quadroParado: nada, tick: nada, fim: nada, abate: nada,
     semTiro: nao, trava: nao, gelo: nao, perto: nao, loja: nao, lojaPaga: nao, temUso: nao, semOlhar: nao, mouseSolto: nao, tecla: nao, acao: nao, elenco: () => true, depois: () => true, semPlacar: () => true, caiuDoMapa: () => true, cone: () => 0, imune: nao, morreu: nao, dano: (v, d) => d, botBuy: nao,
     carga: () => ({ sub: 'O CASO 413', tit: 'COM AMIGOS', lugar: '', dica: 'A campanha é de quem convidou: o seu progresso não muda.' }), avisoSair: () => 'O grupo continua sem você. Pelo mesmo convite você volta para perto do anfitrião.',
-    esperando: () => V.regime === 'rodadas' ? 'O Teste é só de quem convidou: assista até ele acabar' : base.now < volta ? `De volta em ${Math.ceil(volta - base.now)} s` : 'Você entra assim que a cena acabar',
+    esperando: () => V.regime === 'rodadas' ? 'O Teste é só de quem convidou: assista até ele acabar' : base.now < volta ? `De volta em ${Math.ceil(volta - base.now)} s` : 'Você entra assim que a cena ou a conversa acabar',
     // ---------- mensagens ----------
     // devolve true quando a mensagem não é para o jogo comum: é da história, ou chegou antes de o mapa ficar pronto
     filtra(m) { if (!m || typeof m !== 'object') return false; if (m.t === 'hs') { V.recebe(m); return true; } if (!V.pronto) return !PASSA.has(m.t); return m.t === 'match' || m.t === 'start'; },
