@@ -14,7 +14,14 @@ Memória entre sessões (máximo 150 linhas). O histórico vai para `docs/histor
 - **Partidas inteiras, 23/12 22h41:** doze partes no Difícil e no Fácil, 24 de 24 (caminho A, sem robô); CINCO, OITO, ONZE e DOZE de novo no Normal; `historia-motor` 12/12, `historia-casos` 22/22.
 - **24/12, madrugada, o Caio dorme:** não perguntar nada, não publicar nada; jogo mudo e sem janela. Pedido novo, na frente do fechamento: **`planos/checkpoints-e-slots.md`** (parte A agora; B só na 13B).
 - **Velocidade:** doze partes medidas e `bench.sh` feito (Médio dentro da meta). Baixo: arena, dust e favela 23% a 41% piores com o PC ocupado; repetir com `perf/bench2.sh` e PC calmo. Tranco das aberturas: era a faca montada no meio da cena; agora sai na tela de carregar (`facaPronta`).
-- **Próximo passo:** suíte inteira rodando em `docs/historia/suites/fim24/_resumo.txt` (`node suite.mjs . suites/fim24` continua de onde parou). Esperam aviso da orquestração: `bench2.sh` no Baixo e `memo2h.mjs` (PC calmo) e a banca (sem agentes por ora). Depois, fechar o relatório. Sem push nem merge nesta noite.
+- **Parado em 24/12 às 3h56** (PC para o Jarvis; semanal em 94%). Voltar só com o aviso da orquestração.
+- **Passou nesta noite:** `historia-campanhas` 8 de 8 (com duas abas), isolada, motor, menu, atrito, confuso, bloqueio, partida, memoria; `historia-casos` 23 de 23; `historia-volta` UM, SEIS e ONZE; as 12 partes no jogador simulado (a trava da `galeria` foi corrigida depois: 10 de 10 até ela; a ONZE inteira ainda não foi jogada de novo).
+- **Próximo passo, nesta ordem:**
+  1. Corrigir: com o armazenamento do navegador cheio ou bloqueado, `save` (index.html) falha calado e `M.guarda` mostra "PROGRESSO SALVO". Conferir em `M.grava` se `hist.<conta>.cN` ficou com o `visto` novo e, se não, avisar que não salvou; teste em `historia-campanhas`.
+  2. Suíte inteira: `node docs/historia/suites/suite.mjs . docs/historia/suites/fim24` (continua de onde parou). A rodada de 24/12 foi cortada no primeiro arquivo, `atalhos-zumbi`: **nenhum resultado**. Ver se ele demora ou trava.
+  3. Com o PC calmo: `bench2.sh` no Baixo e `memo2h.mjs`.
+  4. Banca com os roteiros de `banca-final.md`, e fechar `relatorio.md`.
+- Sem push nem merge sem o Caio. Nada da 13B antes de o individual fechar.
 - **Para o Caio amanhã:** ok para publicar o individual quando fechar; jogar (dificuldade e duração); pedir ao Vitor o `firestore.rules`.
 
 **Situação em 23/12/2026** (o PC desligou às 02:30 e 02:51; a fila recomeçou): lanterna corrigida (cena de dia, corte de câmera e lugar claro). **Parte UM fechada** (`1.md`). **Agora:** desempenho (medir antes e depois), fechar o individual num commit, 13B e Fase 14. Antes disso, em 22/12:
