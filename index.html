@@ -18118,7 +18118,7 @@ function warmUp(M) {
     clearTimeout(W.tm); scene.remove(warm); vmScene.remove(vmWarm); if (WARM === W) WARM = null; warmMsg();
     queueMicrotask(() => { if (!WARM) cargaPronta(); }); // QA onda 4: o cliente avisa o host quando termina de aquecer (não trocado por outro aquecimento)
     for (const px of espelhos) warm.remove(px); // O1-A34
-    vmWarm.traverse(o => { o.geometry?.dispose(); if (o.userData.tp3) o.skeleton.dispose(); }); for (const d of sombraMats) d.dispose(); // 6-g06; TP3: o esqueleto da malhinha
+    vmWarm.traverse(o => { o.geometry?.dispose(); o.skeleton?.dispose(); }); /* todo esqueleto daqui é cópia: o das armas do pacote também (32 texturas por mapa ficavam na placa) */ for (const d of sombraMats) d.dispose(); // 6-g06; TP3: o esqueleto da malhinha
     warm.traverse(o => { o.skeleton?.dispose(); if (!o.geometry?.userData.keep) o.geometry?.dispose(); if (o.material?.map && o.material.map !== SOFT && !Object.values(GTX || {}).includes(o.material.map)) o.material.map.dispose(); });
   };
   const step = () => {
