@@ -19,7 +19,10 @@ Memória entre sessões (máximo 150 linhas). O histórico vai para `docs/histor
 - **Próximo passo, nesta ordem:**
   1. FEITO: aviso de "NÃO SALVOU" (`historia-campanhas` 9 de 9; motor, menu, textos e a ONZE inteira passam).
   2. FEITO: suíte inteira, sem falha nova.
-  3. Com o PC calmo e aviso: `memo2h.mjs` (o bench no Baixo está feito).
+  3. **Memória de 2 h, só com aviso (ocupa o PC inteiro).** Em segundo plano: `MINUTOS=140 node docs/historia/suites/t.mjs docs/historia/suites/memo2h.mjs`
+     - Grava sozinho em `docs/historia/suites/memo24/`: `amostras.jsonl` (cerca de uma por minuto), `falhas.txt` e `resumo.txt`, refeito a cada amostra.
+     - Ler: `resumo.txt`. Primeira linha `FIM` = acabou; `EM CURSO` parado há mais de 10 min = foi cortado, e o que está ali vale até aquele ponto. PASSA = menos de 100 MB de crescimento em 2 h, contando da 2ª volta em diante. `falhas.txt` tem que estar vazio.
+     - Refazer o resumo das amostras: `node docs/historia/suites/memo-resumo.mjs`. Depois, preencher a linha da memória em `relatorio.md`.
   4. Banca com os roteiros de `banca-final.md`, e fechar `relatorio.md`.
 - Sem push nem merge sem o Caio. Nada da 13B antes de o individual fechar.
 - **Para o Caio amanhã:** ok para publicar o individual quando fechar; jogar (dificuldade e duração); pedir ao Vitor o `firestore.rules`.
