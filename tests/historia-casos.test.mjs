@@ -81,3 +81,8 @@ test('Mortes seguidas no mesmo ponto somam mesmo se a etapa guarda de novo mais 
   await continua(12, 'defesa', { l: 1, dl: 1 }); const espera = async () => { for (let i = 0; i < 4000 && !(M.etapa?.id === 'defesa' && M.pronto !== false && M.principal && me.alive); i++) { await respira(); if (i > 20) T.sim(1 / 30, 1 / 30); } };
   for (const n of [1, 2]) { vida(); anda(1.6); vida(); M.guarda(); T.HS.parado = false; /* sem navegador o jogo conta como pausado, e pausado ninguém morre */ M.morre(); assert.equal(M.mortes, n, 'a ' + n + '.ª morte'); M.volta(); await espera(); vida(); anda(2.5); vida(); assert.ok(M.guarda()); assert.equal(M.mortes, n, 'guardar no mesmo ponto zerou a ajuda'); }
   M.vars.dt = 1; vida(); assert.ok(M.guarda()); assert.equal(M.mortes, 0, 'avançar zera'); });
+
+test('Galeria (ONZE): no ramal errado, fora das salas, parar e ouvir aponta de volta para a sala', async () => {
+  await continua(11, 'galeria', { s: 2, gal: 1, lz: 1, col: 1, cheg: 1, man: 1, isca: 1 }); for (const a of M.atores.vivos('zumbi')) a.pos.set(-20, 0, 13); // o teste é da escuta, não da luta
+  M.api.CFG.lant = false; const ouvi = [], s0 = M.hud.som; M.hud.som = (t, d) => { ouvi.push([t, d]); return s0.call(M.hud, t, d); }; try { for (let i = 0; i < 60 && !ouvi.some(o => o[0] === M.tx('p11.s.ar')); i++) { vai(20.6, -5); me.vel.x = me.vel.z = 0; vida(); if (M.dlg) M.dlg.avanca(); anda(.5); } } finally { M.hud.som = s0; }
+  assert.ok(ouvi.some(o => o[0] === M.tx('p11.s.ar')), 'silêncio total no ramal errado: ' + JSON.stringify([ouvi, M.api.CFG.lant, me.pos, me.alive, M.etapa.id, !!M.morto, T.HS.parado, !!M.dlg, !!M.nota, !!M.esc, M.atores.vivos('zumbi').length])); assert.equal(M.vars.s, 2); });

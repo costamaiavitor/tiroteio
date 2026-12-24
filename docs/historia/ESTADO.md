@@ -14,7 +14,7 @@ Memória entre sessões (máximo 150 linhas). O histórico vai para `docs/histor
 - **Partidas inteiras, 23/12 22h41:** doze partes no Difícil e no Fácil, 24 de 24 (caminho A, sem robô); CINCO, OITO, ONZE e DOZE de novo no Normal; `historia-motor` 12/12, `historia-casos` 22/22.
 - **24/12, madrugada, o Caio dorme:** não perguntar nada, não publicar nada; jogo mudo e sem janela. Pedido novo, na frente do fechamento: **`planos/checkpoints-e-slots.md`** (parte A agora; B só na 13B).
 - **Velocidade:** doze partes medidas e `bench.sh` feito (Médio dentro da meta). Baixo: arena, dust e favela 23% a 41% piores com o PC ocupado; repetir com `perf/bench2.sh` e PC calmo. Tranco das aberturas: era a faca montada no meio da cena; agora sai na tela de carregar (`facaPronta`).
-- **Próximo passo (depois que a orquestração liberar o navegador, previsto 3h40):** rodar `historia-campanhas` (caso novo das abas); `bench2.sh` no Baixo; `memo2h.mjs`; galeria da ONZE; suíte inteira; banca; fechar o relatório. Sem push nem merge nesta noite.
+- **Próximo passo:** suíte inteira rodando em `docs/historia/suites/fim24/_resumo.txt` (`node suite.mjs . suites/fim24` continua de onde parou). Esperam aviso da orquestração: `bench2.sh` no Baixo e `memo2h.mjs` (PC calmo) e a banca (sem agentes por ora). Depois, fechar o relatório. Sem push nem merge nesta noite.
 - **Para o Caio amanhã:** ok para publicar o individual quando fechar; jogar (dificuldade e duração); pedir ao Vitor o `firestore.rules`.
 
 **Situação em 23/12/2026** (o PC desligou às 02:30 e 02:51; a fila recomeçou): lanterna corrigida (cena de dia, corte de câmera e lugar claro). **Parte UM fechada** (`1.md`). **Agora:** desempenho (medir antes e depois), fechar o individual num commit, 13B e Fase 14. Antes disso, em 22/12:

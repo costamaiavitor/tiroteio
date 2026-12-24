@@ -17,7 +17,7 @@
 | Morrer e sair em cada ponto salvo | robô, `HIST_MORRE` e `HIST_SAI` | passa |
 | Salvamento de versão anterior | 12 saves feitos com código antigo | abrem sem perder nada |
 | Bloqueio dos modos | `historia-bloqueio` | 5 de 5 |
-| Campanhas | `historia-campanhas`, no navegador | 8 de 8; falta rodar o ajuste das abas feito às 3h10 |
+| Campanhas | `historia-campanhas`, no navegador | 8 de 8, com duas abas abertas em campanhas diferentes |
 | Velocidade em placa de vídeo | `perf.mjs`, RTX 4050, Médio, limite de 60 | quase tudo perto de 60 FPS; vila (DOIS) 45 a 49, `alas` (ONZE) 48, barraco (SETE) 49, fila e jardim (TRÊS) 54. Aberturas da DOIS, SETE e DOZE: 52 a 60 FPS, maior engasgo de 90 ms. Sobram engasgos únicos de 0,1 a 0,6 s em algumas etapas |
 | Comparação com a `main` | `tools/bench/bench.mjs` | Médio: dentro dos 10%. Baixo: mapas de zumbi, armazém e neve dentro; arena, dust e favela saíram 23% a 47% mais lentos com o PC possivelmente ocupado. **Inconclusivo, repetir** |
 | Memória em 2 horas | `memo2h.mjs` | não rodou ainda |
@@ -29,7 +29,6 @@
 - **Gente jogando.** O jogador simulado recebe pronto o lugar do objetivo e as respostas das senhas e dos Quadros. Falta saber se uma pessoa acha e deduz sozinha, e se a dificuldade agrada.
 - "Sem pressa" jogado do começo ao fim, e os caminhos B e C no Fácil e no Difícil.
 - Três travas de uma vez só, sem causa achada: duelo dos telhados (SETE), segunda onda da duna (NOVE) e antena (CINCO). Todas passaram nas repetições.
-- A `galeria` da ONZE: em 1 de 7 vezes o jogador simulado não achou a saída da terceira sala, no escuro. Causa não achada; item aberto.
 - O tom das falas lido por inteiro. Só regras checáveis por comando foram conferidas (datas, nomes, tamanho).
 - Prêmios num segundo aparelho: dependem de o Vitor publicar o `firestore.rules`.
 

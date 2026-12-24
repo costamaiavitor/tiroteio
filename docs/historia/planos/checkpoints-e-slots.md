@@ -41,7 +41,7 @@ Modos comuns iguais e jogo sem mais peso (medir antes e depois). Individual sem 
 **Parte A fechada em 24/12.** `historia-campanhas` 8 de 8.
 - Tempo sem salvar medido com o jogador simulado (ele anda mais rápido que gente, então serve para comparar, não como minuto real). Maiores: o Teste da UM (partida inteira, não se parte), a chegada ao bairro na UM 149 s, o dia na CINCO 126 s (já salva a cada tarefa e a cada pipa), a vila na DOIS 112 s, a montagem final da DOZE 100 s (cena, dá para pular).
 - Pontos novos: `prologo` (depois do ônibus e da lata), `aquece` (depois da loja), `dia48` (cada marca e a maleta) e todos os marcos da `travessia`. A volta em cada um passa no Node (`historia-volta`) e nos cinco da UM também no navegador.
-- `galeria` da ONZE: em 1 de 7 vezes o jogador simulado se perdeu no escuro da terceira sala. Do mesmo lugar, repetindo, termina. Vai para o relatório como não explicado por completo.
+- `galeria` da ONZE: causa achada e corrigida. No ramal errado da terceira sala a escuta ficava muda, e quem se perdia no escuro não tinha pista da volta. Agora o vento vem da sala da vez. Antes 2 travas em 6; depois 10 de 10. Teste em `historia-casos`.
 
 **Maior trecho sem salvar, por parte (estimativa).** Conta: o tempo previsto da etapa em `HIST.duracao`, vezes a fração dela que o jogador simulado passou sem salvar. Abaixo de 45 s simulados o teste não anota o trecho, então o número é um teto, e o real é menor. Não é tempo de gente jogando.
 
@@ -62,4 +62,4 @@ Modos comuns iguais e jogo sem mais peso (medir antes e depois). Individual sem 
 
 O Teste da UM (8 min) é uma partida: quem perde recomeça a partida, como no roteiro.
 
-**Achado na releitura (24/12, 3h10), corrigido:** com duas abas em campanhas diferentes, sair da partida abria a campanha da outra aba. Agora cada aba lembra a sua. FALTA rodar `historia-campanhas` com esse caso novo.
+**Achado na releitura (24/12, 3h10), corrigido:** com duas abas em campanhas diferentes, sair da partida abria a campanha da outra aba. Agora cada aba lembra a sua. `historia-campanhas` passa com esse caso (8 de 8).
