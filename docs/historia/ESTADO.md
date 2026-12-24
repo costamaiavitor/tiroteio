@@ -14,10 +14,10 @@ Memória entre sessões (máximo 150 linhas). O histórico vai para `docs/histor
 - **Partidas inteiras, 23/12 22h41:** doze partes no Difícil e no Fácil, 24 de 24 (caminho A, sem robô); CINCO, OITO, ONZE e DOZE de novo no Normal; `historia-motor` 12/12, `historia-casos` 22/22.
 - **24/12, madrugada, o Caio dorme:** não perguntar nada, não publicar nada; jogo mudo e sem janela. Pedido novo, na frente do fechamento: **`planos/checkpoints-e-slots.md`** (parte A agora; B só na 13B).
 - **Velocidade:** doze partes medidas e `bench.sh` feito (Médio dentro da meta). Baixo: arena, dust e favela 23% a 41% piores com o PC ocupado; repetir com `perf/bench2.sh` e PC calmo. Tranco das aberturas: era a faca montada no meio da cena; agora sai na tela de carregar (`facaPronta`).
-- **Parado em 24/12 às 3h56** (PC para o Jarvis; semanal em 94%). Voltar só com o aviso da orquestração.
+- **PC liberado pela orquestração em 24/12; suíte rodando** (sem agentes; banca só depois do reset semanal).
 - **Passou nesta noite:** `historia-campanhas` 8 de 8 (com duas abas), isolada, motor, menu, atrito, confuso, bloqueio, partida, memoria; `historia-casos` 23 de 23; `historia-volta` UM, SEIS e ONZE; as 12 partes no jogador simulado (a trava da `galeria` foi corrigida depois: 10 de 10 até ela; a ONZE inteira ainda não foi jogada de novo).
 - **Próximo passo, nesta ordem:**
-  1. Aviso falso de "PROGRESSO SALVO" com o armazenamento cheio ou bloqueado: **escrito, falta rodar.** `M.grava` relê a campanha e marca `M.naoSalvou`; o aviso aparece no cartão, na pausa, ao sair, na capa, em Campanhas e no fim da parte. Rodar `historia-campanhas` (teste novo no fim), `historia-motor`, `historia-menu`, `historia-textos` e a ONZE inteira em `historia-joga`.
+  1. FEITO: aviso de "NÃO SALVOU" (`historia-campanhas` 9 de 9; motor, menu, textos e a ONZE inteira passam).
   2. Suíte inteira: `node docs/historia/suites/suite.mjs . docs/historia/suites/fim24` (continua de onde parou). A rodada de 24/12 foi cortada no primeiro arquivo, `atalhos-zumbi`: **nenhum resultado**. Ver se ele demora ou trava.
   3. Com o PC calmo: `bench2.sh` no Baixo e `memo2h.mjs`.
   4. Banca com os roteiros de `banca-final.md`, e fechar `relatorio.md`.
