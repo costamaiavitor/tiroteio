@@ -36,7 +36,7 @@ Modos comuns iguais e jogo sem mais peso (medir antes e depois). Individual sem 
 - Pausa mostra há quanto tempo e onde salvou; a capa mostra o ponto salvo.
 - Pontos salvos: o jogo já tem um no começo de quase toda etapa e mais de 330 no meio. Pela estimativa, quase nenhum trecho passa de 6 min; o Teste da Parte UM (8 min) é uma partida e não dá para partir.
 
-**Escrito, ainda sem prova no navegador:** `estado.js` (`juntaConta`, `campanhaNova`, `campanhaVazia`), `motor.js` (`carrega`, `grava`, `campanhas`, `abreCampanha`, `apagaCampanha`, `doConvidado`, `trazCampanha`), `menu.js` (tela `campanhas`).
+**Escrito, provado no navegador (`historia-campanhas` 8 de 8; isolada, motor, menu, atrito, confuso e bloqueio passam):** `estado.js` (`juntaConta`, `campanhaNova`, `campanhaVazia`), `motor.js` (`carrega`, `grava`, `campanhas`, `abreCampanha`, `apagaCampanha`, `doConvidado`, `trazCampanha`), `menu.js` (tela `campanhas`).
 
 **Falta**
 1. `tests/historia-campanhas.test.mjs`: migração do save antigo, cinco lado a lado, apagar, estragada, duas abas (mesma campanha e campanhas diferentes), pagar uma vez só, convidado para conta, teclado, texto da pausa, foto da tela em 1280 e 375 px.

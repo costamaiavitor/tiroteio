@@ -276,7 +276,7 @@ export default {
   'p12.ch.1': ['fala', 'Dan', 'São casas de São Lázaro, feitas de água. E a nuvem. Lá eu aprendi: segurar {tecla:respirar} e não soltar.'],
   'p12.ch.1d': ['fala', 'Dan', 'Fora da nuvem ela é casca. Só abre quando solta a nuvem. É ali que eu tenho de atirar.'],
   'p12.ch.2': ['fala', 'Dan', 'Agora é o Posto de Neve. O corpo dela virou gelo. Só a cabeça cede.'],
-  'p12.ch.2d': ['fala', 'Dan', 'No corpo só lasca. A cabeça! E ela para para gritar.'],
+  'p12.ch.2d': ['fala', 'Dan', 'No corpo só lasca. A cabeça! E ela tem que parar para gritar.'],
   'p12.ch.3': ['fala', 'Dan', 'O palco do leilão. A minha arma… sumiu. Sobrou a faca, de novo.'],
   'p12.ch.3b': ['fala', 'Lia', 'Ela corre reto, igual touro! Sai da frente, e ela tropeça!'],
   'p12.ch.3d': ['fala', 'Dan', 'De pé ela não sente a faca. Só quando tropeça na própria corrida.'],
