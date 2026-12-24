@@ -43,7 +43,7 @@ export async function jogo() {
   if (T) return T; const log = console.log, avisa = console.warn; console.log = console.warn = () => { }; // o aviso do Firebase (sem internet aqui) não interessa
   try { await import(JOGO); for (let i = 0; i < 5; i++) await new Promise(r => setImmediate(r)); } finally { console.log = log; console.warn = avisa; } T = G.__T; G.requestAnimationFrame = f => { setImmediate(() => f(performance.now())); return 0; };
   G.setTimeout = (f, d) => d > 0 ? 0 : setImmediate(f); // só o "logo em seguida" do motor; o resto é efeito
-  const m = await import(base + 'js/historia/motor.js'); T.HS.m ||= m.cria(T.histApi()); M = T.HS.m; api = M.api; M.carrega(); M.hist.criado = true; return T;
+  const m = await import(base + 'js/historia/motor.js'); T.HS.m ||= m.cria(Object.defineProperties({}, { ...Object.getOwnPropertyDescriptors(T.histApi()), facaPronta: { value: null } })); /* aqui modelo 3D não carrega nem relógio anda: esperar a faca travava para sempre (no navegador há limite de 2,5 s, provado em historia-joga) */ M = T.HS.m; api = M.api; M.carrega(); M.hist.criado = true; return T;
 }
 const assina = C => C.reduce((s, c, i) => (s * 31 + (c.minX * 7 + c.maxX * 13 + c.minZ * 17 + c.maxZ * 19 + c.maxY * 23 + c.minY * 29) * 100 + i) % 1e9, 0), igual = c => ({ ...c });
 

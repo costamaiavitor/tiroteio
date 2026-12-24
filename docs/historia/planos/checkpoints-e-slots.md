@@ -38,8 +38,7 @@ Modos comuns iguais e jogo sem mais peso (medir antes e depois). Individual sem 
 
 **Escrito, provado no navegador (`historia-campanhas` 8 de 8; isolada, motor, menu, atrito, confuso e bloqueio passam):** `estado.js` (`juntaConta`, `campanhaNova`, `campanhaVazia`), `motor.js` (`carrega`, `grava`, `campanhas`, `abreCampanha`, `apagaCampanha`, `doConvidado`, `trazCampanha`), `menu.js` (tela `campanhas`).
 
-**Falta**
-1. `tests/historia-campanhas.test.mjs`: migração do save antigo, cinco lado a lado, apagar, estragada, duas abas (mesma campanha e campanhas diferentes), pagar uma vez só, convidado para conta, teclado, texto da pausa, foto da tela em 1280 e 375 px.
-2. Rodar de novo `historia-isolada`, `historia-motor`, `historia-menu`, `historia-atrito`, `historia-confuso`, `historia-bloqueio`.
-3. Medir o tempo entre salvamentos com o jogador simulado (anotar cada `M.guarda`) e criar pontos onde passar de 5 min. Candidatos: `prologo` (UM); `travessia` (SEIS), que hoje não salva depois dos marcos 1, 3 e 7.
-4. `historia-volta` nos pontos novos.
+**Parte A fechada em 24/12.** `historia-campanhas` 8 de 8.
+- Tempo sem salvar medido com o jogador simulado (ele anda mais rápido que gente, então serve para comparar, não como minuto real). Maiores: o Teste da UM (partida inteira, não se parte), a chegada ao bairro na UM 149 s, o dia na CINCO 126 s (já salva a cada tarefa e a cada pipa), a vila na DOIS 112 s, a montagem final da DOZE 100 s (cena, dá para pular).
+- Pontos novos: `prologo` (depois do ônibus e da lata), `aquece` (depois da loja), `dia48` (cada marca e a maleta) e todos os marcos da `travessia`. A volta em cada um passa no Node (`historia-volta`) e nos cinco da UM também no navegador.
+- `galeria` da ONZE: em 1 de 7 vezes o jogador simulado se perdeu no escuro da terceira sala. Do mesmo lugar, repetindo, termina. Vai para o relatório como não explicado por completo.

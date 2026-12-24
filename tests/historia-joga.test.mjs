@@ -32,6 +32,6 @@ for (const n of quais) test(`Parte ${n}: joga sem robô, etapa por etapa`, async
     const ok = !!r.ok && !r.erros.length; lista.push({ e, ok, mortes: r.mortes, t: r.t, real: Math.round((Date.now() - t0) / 1000), ...(ok ? {} : { travou: !!r.travou, obj: r.obj, pos: r.pos, arma: r.arma, uso: r.uso, vivos: r.vivos, espera: r.espera, gente: r.gente, mortes: r.mortes, hp: r.hp, vars: r.vars, erros: r.erros }) }); console.log('# etapas ' + JSON.stringify(lista.at(-1)));
     if (!ok) { const prox = ids[ids.indexOf(e) + 1]; if (!prox) break; await page.evaluate(p => { const M = window.__T.M; M.registro.length = 0; M.vaiPara(p); }, prox); await page.waitForTimeout(300); } if (visto[e] > 7) { lista.push({ e: e + ' (repetiu demais)', ok: false }); break; }
   }
-  console.log('# vaos ' + n + ' ' + JSON.stringify(await page.evaluate(() => window.__J.vaos.sort((a, b) => b[0] - a[0]).slice(0, 8))));
+  console.log('# etapas vaos ' + n + ' ' + JSON.stringify(await page.evaluate(() => window.__J.vaos.sort((a, b) => b[0] - a[0]).slice(0, 8))));
   assert.deepEqual(lista.filter(x => !x.ok).map(x => x.e), [], 'etapas em que o jogador ficou preso'); assert.deepEqual(j.erros, []);
 });
