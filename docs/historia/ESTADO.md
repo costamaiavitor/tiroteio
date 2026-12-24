@@ -19,7 +19,8 @@ Memória entre sessões (máximo 150 linhas). O histórico vai para `docs/histor
 - **Próximo passo, nesta ordem:**
   1. FEITO: aviso de "NÃO SALVOU" (`historia-campanhas` 9 de 9; motor, menu, textos e a ONZE inteira passam).
   2. FEITO: suíte inteira, sem falha nova.
-  3. **Memória de 2 h, só com aviso (ocupa o PC inteiro).** Em segundo plano: `MINUTOS=140 node docs/historia/suites/t.mjs docs/historia/suites/memo2h.mjs`
+  3. **Suíte inteira e depois a memória de 2 h, encadeadas (24/12).** Em segundo plano: `node docs/historia/suites/cadeia.mjs`. Andamento em `suites/cadeia.txt`; suíte em `suites/pos-vazamento/`. A memória só começa se falharem apenas `campanha-balanco` e `lore`, com os mesmos nomes do `fim24`.
+     - **Parar tudo (o Caio vai jogar):** criar o arquivo vazio `docs/historia/suites/PAUSA` e esperar `RODANDO` sumir. A suíte espera entre dois arquivos e segue quando `PAUSA` for apagado. A memória fecha o navegador em até 1 min, grava o resumo como PARADA e **não continua sozinha**: apagar `PAUSA` e rodar `MINUTOS=140 node docs/historia/suites/t.mjs docs/historia/suites/memo2h.mjs`.
      - Grava sozinho em `docs/historia/suites/memo24/`: `amostras.jsonl` (cerca de uma por minuto), `falhas.txt` e `resumo.txt`, refeito a cada amostra.
      - Ler: `resumo.txt`. Primeira linha `FIM` = acabou; `EM CURSO` parado há mais de 10 min = foi cortado, e o que está ali vale até aquele ponto. PASSA = menos de 100 MB de crescimento em 2 h, contando da 2ª volta em diante. `falhas.txt` tem que estar vazio.
      - Refazer o resumo das amostras: `node docs/historia/suites/memo-resumo.mjs`. Depois, preencher a linha da memória em `relatorio.md`.
@@ -28,7 +29,7 @@ Memória entre sessões (máximo 150 linhas). O histórico vai para `docs/histor
        1. `index.html`, fim do `warmUp`: M4, AWP e M1911 do aquecimento ficavam com o esqueleto na placa, 32 texturas por mapa montado. **Já existia na `main`** (medido: 8 mapas, +256).
        2. `motor.js`, `monta`: os adversários do Teste eram esquecidos com `R.clear()`, sem sair da cena. É da história.
      - Depois, em 3 voltas de 59 mapas: texturas 224, 226, 228; geometrias 382, 406, 422; memória 399, 366, 373 MB. Prova: `tests/historia-vazamento.test.mjs` (falha sem a correção, inclusive confere as armas na mão por pixel).
-     - Sobra pequena, da `main`, não mexida: moldes de zumbi e 2 placas de nome por visita a um mapa. Falta repetir as 2 h do zero.
+     - Sobra pequena, da `main`, não mexida: moldes de zumbi e 2 placas de nome por visita a um mapa. Arquivos afetados: 11, 88 testes, sem falha.
   4. Banca com os roteiros de `banca-final.md`, e fechar `relatorio.md`.
 - Sem push nem merge sem o Caio. Nada da 13B antes de o individual fechar.
 - **Para o Caio amanhã:** ok para publicar o individual quando fechar; jogar (dificuldade e duração); pedir ao Vitor o `firestore.rules`.

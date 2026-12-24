@@ -20,7 +20,7 @@
 | Campanhas | `historia-campanhas`, no navegador | 8 de 8, com duas abas abertas em campanhas diferentes |
 | Velocidade em placa de vídeo | `perf.mjs`, RTX 4050, Médio, limite de 60 | quase tudo perto de 60 FPS; vila (DOIS) 45 a 49, `alas` (ONZE) 48, barraco (SETE) 49, fila e jardim (TRÊS) 54. Aberturas da DOIS, SETE e DOZE: 52 a 60 FPS, maior engasgo de 90 ms. Sobram engasgos únicos de 0,1 a 0,6 s em algumas etapas |
 | Comparação com a `main` | `tools/bench/bench.mjs` | Médio: dentro dos 10%. Baixo: também dentro. Arena −9%, dust −3% e favela −10% (mediana de 8 medições por lado, alternadas, PC calmo, 24/12); mapas de zumbi, armazém e neve medidos antes. Os 23% a 47% a mais de antes eram do PC ocupado. Nesses mapas o quadro leva uns 1,5 ms e varia muito, então o número diz "não piorou", não "melhorou" |
-| Memória em 2 horas | `memo2h.mjs` | não rodou ainda |
+| Memória em 2 horas | `memo2h.mjs` | a primeira, parada aos 52 min, mostrou dois vazamentos, já corrigidos. Em 3 voltas de 59 mapas depois da correção: 399, 366 e 373 MB. Falta repetir as 2 horas |
 | Suíte inteira contra a `main` | um arquivo por vez, 104 arquivos | nenhuma falha nova. `campanha-balanco` e `lore` falham igual na `main`; `partida-arma-real` falha às vezes nas duas. `protecao-spawn` era um teste instável nas duas, consertado |
 | Banca final | skill `banca-revisao` | A PREENCHER |
 
@@ -33,6 +33,7 @@
 - Prêmios num segundo aparelho: dependem de o Vitor publicar o `firestore.rules`.
 
 ## O que vale saber
+- **Para contar ao Vitor: a `main` tem um vazamento de memória de vídeo.** A cada mapa montado, em qualquer modo, sobram 32 texturas do esqueleto da M4, da AWP e da M1911 usadas no aquecimento. São pequenas e só somem ao recarregar a página. A correção é uma linha no fim do `warmUp`, no `index.html`, e por enquanto está só nesta branch (`25c5b23`).
 - No Difícil, a primeira leva da CINCO castiga quem avança para o meio da ladeira (com barricada na ladeira, latas no beco e os moradores no fundo, 35 mortes seguidas no teste). Quem segura a posição passa sem morrer.
 - Os trancos no começo da Parte UM vêm do jogo base, que monta armas e sons logo depois de abrir. Mexer nisso muda os outros modos, então ficou como sugestão.
 - Trocar de conta no instante em que uma parte termina perde o XP daquela parte.
