@@ -102,4 +102,4 @@ Descarte das placas do mapa (mapa.js:9 e 25), dos materiais de adereço (context
 
 ## Medições na fila
 
-Postas às 08:07 de 22/12, atrás de muitas outras. A saída vai para `saida2.txt`, na pasta `C:\Users\FOFOLINDO\AppData\Local\Temp\claude\s\044566200633\scratchpad\desemp`. Se o arquivo continuar vazio, rode de novo pela fila, nesta ordem: `diag.mjs` (dessa pasta; decide o achado 1), `tests/historia-memoria.test.mjs`, `a.mjs` e `b.mjs` (dessa pasta; chamadas de desenho por etapa).
+Postas às 08:07 de 22/12, atrás de muitas outras. A saída vai para `saida2.txt`, na pasta `desemp`, fora do repositório. Se o arquivo continuar vazio, rode de novo pela fila, nesta ordem: `diag.mjs` (dessa pasta; decide o achado 1), `tests/historia-memoria.test.mjs`, `a.mjs` e `b.mjs` (dessa pasta; chamadas de desenho por etapa).

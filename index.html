@@ -1661,7 +1661,7 @@ input[type=range]:focus{outline:0}input[type=range]:focus-visible::-webkit-slide
             <div id="joinStatus" class="status"></div>
           </div>
           <div class="sozinho"><button type="button" id="btnCampo" class="ghost campo hidden"><span>Campo de Tiro</span><small>Treino sozinho, sem sala</small></button>
-          <button type="button" id="btnHist" class="ghost campo hidden"><span>História</span><small>O Caso 413 · um jogador</small></button></div>
+          <button type="button" id="btnHist" class="ghost campo hidden"><span>História</span><small>O Caso 413 · sozinho ou com amigos</small></button></div>
           <div id="sideFr" class="sidefr"></div>
         </div>
         <div class="pkeys" id="pKeys"></div>
@@ -1722,6 +1722,8 @@ input[type=range]:focus{outline:0}input[type=range]:focus-visible::-webkit-slide
   <div id="mnSquad"></div>
   <div id="mfPop" class="mfpop hidden" role="dialog" aria-label="Configurar partida"><div class="mfpH"><b>Configurar partida</b><span id="mfpSub"></span><button id="mfpX" type="button" class="ghost" aria-label="Fechar">&times;</button></div><div id="lbForm"></div><div class="mfpF"><span class="kh"><kbd>Enter</kbd> confirma &middot; <kbd>Esc</kbd> fecha</span><button id="mfpOk" type="button" class="big">Pronto</button></div></div>
   <div id="mnNotas" class="hidden"><div class="mnnbox"><h2>Notas da atualização</h2><ul>
+    <li><b>História:</b> O Caso 413, em 12 partes, sozinho ou com até 3 amigos no mesmo grupo.</li>
+    <li><b>Contas novas</b> abrem os modos conforme avançam na História. Quem já tinha conta continua com tudo aberto, e sem conta também.</li>
     <li><b>Menu novo:</b> o grupo aparece em 3D no fim de tarde, cada um com o seu personagem e a arma; modos em cartões na esquerda.</li>
     <li><b>Armas:</b> fuzis mirando cobrem menos a tela; a arma do código volta durante a carga.</li>
     <li><b>Zumbis:</b> terceira pessoa, Caixa, baú e Pack-a-Punch com o modelo baixado em voxel.</li>
@@ -26397,6 +26399,7 @@ function srvAddPlayer(id, name, isBot) {
   S.players.set(id, p);
   return p;
 }
+const HIST_REDE = new Set(['pos', 'shot', 'rl', 'am', 'skins', 'ctl', 'chat', 'mark']);
 function srvOnData(conn, d) {
   if (!d || typeof d !== 'object') return;
   conn.lastSeen = performance.now();
@@ -26447,8 +26450,8 @@ function srvOnData(conn, d) {
     return;
   }
   if (!conn.pid) return;
-  if (d.t === 'hsx' && HS.on) { if (taxaOk(conn, 'hsx')) HS.m.sala?.recebe(conn.pid, d); return; }
-  if (!taxaOk(conn, d.t)) { if (conn.excesso > 2000) srvDrop(conn); return; } // enxurrada: descarta em silêncio; só uma inundação de verdade derruba
+    if (!taxaOk(conn, d.t)) { if (conn.excesso > 2000) srvDrop(conn); return; } // enxurrada: descarta em silêncio; só uma inundação de verdade derruba
+  if (HS.on) { if (d.t === 'hsx') return void HS.m.sala?.recebe(conn.pid, d); if (!HIST_REDE.has(d.t)) return; } /* história: loja, largar arma, granada, renascer e portas são do roteiro, não do convidado */
   srvHandle(conn.pid, d);
 }
 function srvDrop(conn, voltando) { // voltando: a mesma pessoa já entrou de novo (reconexão antes de o host notar a queda): sem o aviso "saiu"
@@ -36583,7 +36586,7 @@ function drawPlanta(cv, id) { // planta do mapa vista de cima, na hora de montar
 function histParteDe(modo, mapa, extra = {}) { // a parte que abre; 0 = nunca fecha
   const A = HIST.abre[modo]; if (!A) return 0; return Math.max(A.modo | 0, A.mapas?.[mapa] | 0, modo === 'dm' && extra.dmv != null ? A.dmv[extra.dmv] | 0 : 0, modo === 'rounds' && extra.wing ? A.wing : 0, modo === 'zombies' && extra.zdiff != null ? A.zdiff[extra.zdiff] | 0 : 0);
 }
-function liberado(modo, mapa, extra) { if (!HIST.bloqueio || !PROF.uid) return true; const h = PROF.data?.hist; return !!h?.livre || Math.max(h?.vencidas | 0, h?.recorde | 0) >= histParteDe(modo, mapa, extra); }
+function liberado(modo, mapa, extra) { if (!HIST.bloqueio || !PROF.uid || PROF.naoLida) return true; /* conta que a nuvem ainda não respondeu (ou não respondeu nunca) não perde nada */ const h = PROF.data?.hist; return !!h?.livre || Math.max(h?.vencidas | 0, h?.recorde | 0) >= histParteDe(modo, mapa, extra); }
 function histFechado(st) { if (liberado(st.mode, st.map, st)) return false; toast('Esse modo desbloqueia na PARTE ' + HIST_EXT[histParteDe(st.mode, st.map, st)] + ' da História', 4); return true; } // quem cria a partida; entrar na sala de outra pessoa nunca é barrado
 const HIST_EXT = ['', 'UM', 'DOIS', 'TRÊS', 'QUATRO', 'CINCO', 'SEIS', 'SETE', 'OITO', 'NOVE', 'DEZ', 'ONZE', 'DOZE'], histCadeado = (modo, mapa, extra) => liberado(modo, mapa, extra) ? '' : ` disabled data-cad="1" aria-label="Fechado. Desbloqueia na PARTE ${HIST_EXT[histParteDe(modo, mapa, extra)]}" title="Desbloqueia na PARTE ${HIST_EXT[histParteDe(modo, mapa, extra)]}"`;
 const mxHex = c => '#' + (c >>> 0).toString(16).padStart(6, '0');
@@ -36596,6 +36599,7 @@ function histArruma(st) { // escolha guardada que ainda está fechada: troca pel
   if (z) while (st.zdiff > 0 && !liberado('zombies', null, { zdiff: st.zdiff })) st.zdiff--;
 }
 function mxPlantas(el) { el.querySelectorAll('canvas[data-pl]').forEach(c => { if (!c.width || c.width === 300) plantaMini(c, c.dataset.pl); }); }
+const histRefaz = () => document.querySelectorAll('[data-mf]').forEach(e => e.mfRender?.()); // a conta chegou, saiu ou foi liberada: os cadeados do formulário mudam na hora
 function matchForm(el, st0, onChange) {
   // modo em abas, mapas em miniaturas e opções em linhas (botões segmentados); o modo Zumbis lembra o próprio mapa
   const st = { map: 'arena', zmap: 'vila', mode: 'rounds', rounds: 13, ff: 1, frags: 20, dmv: 0, wing: 0, bots: 0, diff: 1, zdiff: 1, ...st0 };
@@ -36645,7 +36649,7 @@ function matchForm(el, st0, onChange) {
     else return;
     render(); onChange?.(get());
   };
-  render();
+  el.dataset.mf = 1; el.mfRender = render; render();
   return get;
 }
 // resumo da partida (cartão da aba Jogar, do lobby e da pausa de quem não é host)
@@ -36826,10 +36830,12 @@ function cleanProf(d) {
   const h = load('hist.' + (PROF.uid || 'guest'), null); if (h && typeof h === 'object') p.hist = h; // progresso da história: só neste aparelho; quem usa passa pelo histLimpa
   return p;
 }
-function histLivre(p, criada) { // conta de antes da história que já jogava continua com tudo aberto. Vale a data da conta na nuvem: contar partidas abriria tudo para quem só entrou uma vez na sala de um amigo
+function histLivre(p, criada) { // conta de antes da história continua com tudo aberto, jogando muito ou pouco. Vale a data da conta na nuvem; sem data é conta antiga
   const t = criada?.toMillis?.() ?? (+criada?.seconds * 1000 || +criada || 0); if (t >= HIST.lancamento) return;
-  if (PROF.uid && !p.hist?.livre && !(p.hist?.vencidas > 0 || p.hist?.recorde > 0) && ((p.st?.m | 0) > 0 || (p.st?.zr | 0) > 0)) { p.hist = { ...(p.hist || {}), livre: true }; save('hist.' + PROF.uid, p.hist); }
+  if (PROF.uid && !p.hist?.livre) { p.hist = { ...(p.hist || {}), livre: true }; save('hist.' + PROF.uid, p.hist); }
 }
+const jaJogou = p => !!p && ['txp', 'xp', 'opened'].some(k => p[k] > 0) || Object.values(p?.st || {}).some(v => v > 0) || Object.keys(p?.wxp || {}).length > 0;
+if (load('histAntes', null) === null) save('histAntes', jaJogou(load('prof.guest', null)) ? 1 : 0); // primeira abertura com a história: quem já jogava sem conta neste navegador leva tudo aberto para a conta que criar
 const profKey = () => 'prof.' + (PROF.uid || 'guest');
 function profLoadLocal() { const d = load(profKey(), null); PROF.data = d ? cleanProf(d) : newProfile(); if (d && SKM.n) save(profKey(), PROF.data); } // sk1: perfil com skin tirada: grava já trocado
 const TXP_NUVEM = false; // o XP total (nível) só vai para a nuvem depois de publicar o firestore.rules com o campo txp; até lá fica no localStorage e as estatísticas (que já sobem) dão o piso
@@ -36865,8 +36871,8 @@ async function fbInit() {
 }
 async function profOnUser(u) {
   PROF.authVisto = true; // testes: a 1.ª resposta do login já chegou (antes dela o profLoadLocal pode trocar o PROF.data)
-  if (!u) { PROF.uid = null; PROF.user = null; frStop(); nameSync(); PROF.cloud = false; PROF.email = ''; profLoadLocal(); skinsUI(); skinsChanged(); PROF.contaOk = true; HS.m?.trocouConta(); return; }
-  PROF.uid = u.uid; PROF.contaOk = false; PROF.email = u.email || ''; PROF.name = u.displayName || (u.email || 'Jogador').split('@')[0];
+  if (!u) { PROF.uid = null; PROF.naoLida = false; PROF.user = null; frStop(); nameSync(); PROF.cloud = false; PROF.email = ''; profLoadLocal(); skinsUI(); skinsChanged(); PROF.contaOk = true; histRefaz(); HS.m?.trocouConta(); return; }
+  PROF.uid = u.uid; PROF.naoLida = true; PROF.contaOk = false; PROF.email = u.email || ''; PROF.name = u.displayName || (u.email || 'Jogador').split('@')[0];
   PROF.status = 'Carregando sua conta...'; skinsUI();
   const ref = FB.F.doc(FB.db, 'players', u.uid);
   try {
@@ -36878,15 +36884,16 @@ async function profOnUser(u) {
       const hg = load('hist.guest', null), hu = load('hist.' + u.uid, null), vai = h => [h?.recorde | 0, h?.vencidas | 0, +h?.visto || 0]; if (hg && (!hu || (([a, b, c], [x, y, z]) => a - x || b - y || c - z)(vai(hg), vai(hu)) > 0)) { save('hist.' + u.uid, hg); } // o progresso da história do convidado vai junto
       PROF.data = guest ? cleanProf(guest) : newProfile();
       const { txp, hist, ...ini } = PROF.data; await FB.F.setDoc(ref, { ...ini, ...(HIST_NUVEM && hist ? { hist } : {}), ...(TXP_NUVEM ? { txp: (PROF.txpNuvem = Math.min(txp || 0, 5000)) } : {}), name: PROF.name, created: FB.F.serverTimestamp() }, { merge: true });
+      if (guest && load('histAntes', 0) === 1) { PROF.data.hist = { ...(PROF.data.hist || {}), livre: true }; save('hist.' + u.uid, PROF.data.hist); save('histAntes', 0); }
       if (guest) save('prof.guest', newProfile(0)); if (hg) save('hist.guest', null); /* só depois de a conta existir */
     }
-    PROF.cloud = true; PROF.status = ''; save(profKey(), PROF.data); nameSync(); frStart(); if (mig) profSave(true); // sk1: a nuvem também fica sem as skins tiradas
+    PROF.cloud = true; PROF.naoLida = false; PROF.status = ''; save(profKey(), PROF.data); nameSync(); frStart(); if (mig) profSave(true); // sk1: a nuvem também fica sem as skins tiradas
     if (OWNERS.includes((u.email || '').toLowerCase())) grantAllSkins(); // conta do dono: todas as skins
   } catch (e) {
     console.warn('ler conta', e); profLoadLocal();
     PROF.status = 'Não consegui ler sua conta (' + (e.code || e.message) + '). Confira as regras do Firestore.';
   }
-  skinsUI(); skinsChanged(); PROF.contaOk = true; HS.m?.trocouConta();
+  skinsUI(); skinsChanged(); PROF.contaOk = true; histRefaz(); HS.m?.trocouConta();
 }
 const AUTH_ERR = { 'auth/invalid-email': 'E-mail inválido', 'auth/missing-password': 'Digite a senha', 'auth/weak-password': 'Senha fraca (mínimo 6 caracteres)', 'auth/email-already-in-use': 'Esse e-mail já tem conta — clique em Entrar',
   'auth/invalid-credential': 'E-mail ou senha errados', 'auth/wrong-password': 'E-mail ou senha errados', 'auth/user-not-found': 'Conta não encontrada', 'auth/popup-closed-by-user': 'Janela do Google fechada',
@@ -38329,8 +38336,8 @@ $('#lbOut').onclick = () => lbSair();
 $('#btnCampo').onclick = () => { if (!liberado('campo')) return toast('O Campo de Tiro desbloqueia na PARTE ' + HIST_EXT[histParteDe('campo')] + ' da História', 4); audioInit(); window.abrirCampoTiro?.(); };
 $('#btnHist').onclick = () => { audioInit(); histAbre(); };
 async function histConta() { for (let i = 0; i < 80 && FIREBASE_CONFIG && !PROF.contaOk && !PROF.fbErr; i++) { if (i === 5) toast('Carregando sua conta...', 3); await new Promise(r => setTimeout(r, 100)); } } /* o progresso é por conta: espera o login responder (até 8 s) */
-function histVisita(m) { const a = { ...m.hs, st: m.st }; NET.lastHost = performance.now() + GRACE_MAPA; if (HS.visita?.chega) return void HS.visita.chega(a); HS.visita = { filtra(x) { if (x.t === 'hs' && x.k === 'mapa') Object.assign(a, x); return !['welcome', 'fim', 'deny', 'pong', 'room'].includes(x.t); } }; /* até o módulo chegar, só guarda o mapa mais novo */ import('./js/historia/visita.js').then(v => { if (NET.isHost || !NET.hostConn) return; HS.visita = v.visita(histApi()); HS.visita.chega(a); }).catch(e => { console.warn('história', e); leaveGame('Não consegui abrir a história do grupo.'); }); }
-function histAbre() { if (inGame || LB.on || HS.indo) return; if (NET.joining) return toast('Espere a entrada na sala terminar', 3); HS.indo = true; Promise.all([import('./js/historia/motor.js'), histConta()]).then(([m]) => { if (inGame || LB.on || NET.joining) return; HS.m ||= m.cria(histApi()); HS.m.abre(); }).catch(e => { console.warn('história', e); toast('Não consegui abrir a História', 3); }).finally(() => { HS.indo = false; }); } /* Campo de Tiro: módulo à parte (abrirCampoTiro) */
+function histVisita(m) { const a = { ...m.hs, st: m.st }; NET.lastHost = performance.now() + GRACE_MAPA; if (HS.visita?.chega) return void HS.visita.chega(a); HS.visita = { filtra(x) { if (x.t === 'hs' && x.k === 'mapa') Object.assign(a, x); return !['welcome', 'fim', 'deny', 'pong', 'room'].includes(x.t); } }; /* até o módulo chegar, só guarda o mapa mais novo */ const espera = HS.visita; import('./js/historia/visita.js').then(v => { if (HS.visita !== espera || NET.isHost) return; /* já saiu */ if (!NET.hostConn?.open || NET.hostSaiu) return leaveGame('O host fechou a sala'); HS.visita = v.visita(histApi()); HS.visita.chega(a); }).catch(e => { console.warn('história', e); leaveGame('Não consegui abrir a história do grupo.'); }); }
+function histAbre() { if (inGame || LB.on || HS.indo) return; if (!document.body.requestPointerLock || matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) return toast('A História precisa de teclado e mouse', 5); if (NET.joining) return toast('Espere a entrada na sala terminar', 3); HS.indo = true; Promise.all([import('./js/historia/motor.js'), histConta()]).then(([m]) => { if (inGame || LB.on || NET.joining) return; HS.m ||= m.cria(histApi()); HS.m.abre(); }).catch(e => { console.warn('história', e); toast('Não consegui abrir a História', 3); }).finally(() => { HS.indo = false; }); } /* Campo de Tiro: módulo à parte (abrirCampoTiro) */
 $('#btnSairCampo').onclick = () => { if (typeof window.sairCampoTiro === 'function') window.sairCampoTiro(); else leaveGame(); };
 $('#lbReady').onclick = () => { if (!LB.on || NET.isHost) return; LB.ready = !LB.ready; sendToHost({ t: 'ready', r: LB.ready ? 1 : 0 }); lobbyUI(); };
 $('#lbRoom').onclick = e => { const b = e.target.closest('[data-cp]'); if (b) lbCopiar(b, b.dataset.cp === 'link' ? salaURL() : NET.code); };
@@ -38486,6 +38493,7 @@ function sairSala(aviso) { // sair do lobby (ainda sem partida): sem recarregar 
   B11P.cb.length = 0; /* PeerJS ainda baixando: a sala não abre depois */
   NET.conns.clear(); Object.assign(NET, { peer: null, isHost: false, code: null, hostConn: null, online: false, joining: false, hostKey: null, linkKey: null, lost: false, lastHost: 0, pendL: [], pend: 0, hostSaiu: false, hostOculto: false, fechando: false, voltando: false, fimAvisado: false, reN: 0 });
   Object.assign(LB, { on: false, priv: false, data: null, getForm: null, ready: false, erro: '', indo: false, chat: [] }); LB.allow.clear(); LB.sent.clear();
+  if (HS.visita) { HS.visita.fora = true; if (HS.m === HS.visita) HS.m = null; HS.visita = null; HS.on = HS.parado = false; } /* convite da história que não chegou a abrir: o próximo jogo começa limpo */
   C.myId = null; C.st = null; C.players.clear(); musStop(); mfClose(); ucClose();
   try { if (location.search) history.replaceState(null, '', location.pathname); } catch (e) { } /* o ?sala= do convite não entra de novo */
   const st = $('#joinStatus'); st.textContent = typeof aviso === 'string' ? aviso.slice(0, 160) : ''; st.className = 'status' + (st.textContent ? ' err' : '');
@@ -39474,7 +39482,7 @@ function histTele(x, y, z, yaw) { // põe o jogador noutro lugar sem o host recu
 }
 function histApi() {
   return { get now() { return now; }, get COL() { return COL; }, get world() { return world; }, get curMap() { return curMap; }, get curMapId() { return curMapId; }, get inGame() { return inGame; }, get ZD() { return ZD; }, get WARM() { return WARM; }, get MAP_ANIM() { return MAP_ANIM; },
-    sendTo, srvDrop, armaIv, hostOpenPeer, joinRoom, HS, THREE, me, C, S, G, W, R, NET, CFG, MAPS, ZC, Z, BIND, DS, AVT, PROF, FF, LB, scene, camera, vmScene, renderer, sun, hemi, keys, smokes, nades,
+    sendTo, srvDrop, srvKick, histRefaz, armaIv, hostOpenPeer, joinRoom, HS, THREE, me, C, S, G, W, R, NET, CFG, MAPS, ZC, Z, BIND, DS, AVT, PROF, FF, LB, scene, camera, vmScene, renderer, sun, hemi, keys, smokes, nades,
     buildMap, B, casa, border, floor, stairs, mir, worldMat, mc, mcE, canvasTex, disposeGroup, mergeParts, mergeMeshes, moveBody, blockedAt, trace, losClear, footFree, footFreeH, segClear, segClearH, colQuery,
     playerModel, pmJunta, zombieModel, zAnimInit, zAnimHuman, zAnimDead, zBoxes, zFlinch, zSize, gunModel, nameSprite, tpPose, tpArm, tpInfo, tpMorto, tpMuzzle, setRemoteGun, avtRemoto, avtEnt, avtFinos, avtDespir, avtMod, avtLimpa, cloneShared,
     puff, tracer, impact, muzzleFlash, bloodSplat, showHitmarker, play, SND, tn, nz, vox, audioInit, updateListener, addFx, boomFx, clearFx,
@@ -39503,7 +39511,7 @@ if (DEBUG) Object.assign(window.__T, { ZINT, ZINT_MAPA, ZINT_BARRIL, ZINT_FN, zi
 if (DEBUG) Object.assign(window.__T, { ZKIND, CAMP, CAMP_G, CAMP_IA, zfTipo, zTipoDeF, campTipo, campNasce, campStatus, campIA, campDano, campMorte, campZhitOk, campZona, campFracoK, zMix, zRecycle, zFreeze });
 // ===== FIM O3-D03 =====
 if (DEBUG) Object.assign(window.__T, { CAMPO, abrirCampoTiro, ctListas, ctCands, ctDano, ctExplosao, ctEquipar, ctPainel, ctPainelRender, ctIr, ctLevantaTodos, ctZerar, ctUsar, ctAttEq, attOn, wMag, skinOf, calcSpread, grantXP, curMap: () => curMap, get WARM() { return !!WARM; } }); /* Campo de tiro: ganchos de teste */
-if (DEBUG) Object.assign(window.__T, { HS, histApi, histAbre, saneSt, profSave, profOnUser, FB, bindCtxJunto, HIST, liberado, histParteDe, histLivre }); // testes do modo história
+if (DEBUG) Object.assign(window.__T, { HS, histApi, histAbre, saneSt, profSave, profOnUser, FB, bindCtxJunto, HIST, liberado, histParteDe, histLivre, histRefaz, jaJogou }); // testes do modo história
 </script>
 </body>
 </html>

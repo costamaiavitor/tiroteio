@@ -22,6 +22,8 @@ Como a conexão funciona: posições (30 por segundo), bots e zumbis (20 por seg
 - **Mata-mata, Treino:** variante em que os bots não atiram; o placar mostra sua precisão e tiros na cabeça.
 - **Nos modos estilo CS:** rajada longa abre a dispersão (tiro a tiro e rajada curta acertam; a mira continua fixa) e todo mundo nasce olhando para o lado mais aberto, não para a parede.
 - **Zumbis:** cooperativo (até 4), inspirado no CoD Zombies. Veja abaixo.
+- **História, O Caso 413:** 12 partes, sozinho ou com até 3 amigos (**Jogar com amigos** abre o convite na pausa; a campanha é de quem convida). Precisa de teclado e mouse. O progresso fica no navegador.
+- **Modos fechados:** conta nova abre os modos conforme vence as partes da História. Conta antiga e quem joga sem conta têm tudo aberto.
 
 ## Modo Rodadas (competitivo do CS2)
 
@@ -219,6 +221,8 @@ Na primeira vez, o jogo escolhe sozinho: Alto para placa de vídeo dedicada, Mé
 | L | Zumbis: lanterna (liga/desliga; fica salva) |
 | Shift + W | Zumbis: correr (fôlego limitado, Stamin-Up dobra; atirar interrompe a corrida) |
 | C correndo | Zumbis: deslizar (com PhD Flopper, explode no fim) |
+| X | História: segurar para respirar e firmar a mira |
+| J | História: caderneta |
 | Tab | Placar |
 | Y ou Enter | Chat |
 | Esc | Pausa, configurações e troca de modo/mapa (host) |
@@ -232,7 +236,7 @@ Na primeira vez, o jogo escolhe sozinho: Alto para placa de vídeo dedicada, Mé
 
 ## Tecnologia
 
-Um único arquivo `index.html`. Usa [three.js](https://threejs.org) para o 3D e [PeerJS](https://peerjs.com) para a conexão (as duas bibliotecas ficam em `vendor/`, com os hashes em `vendor/HASHES.md`; abrindo o arquivo direto do disco elas vêm da CDN). Mapas e a maior parte dos sons são gerados por código; os tiros usam gravações reais de armas (CC0) em `assets/sfx/`, com o som sintetizado de reserva se os arquivos não carregarem; os braços em primeira pessoa e os modelos das armas são arquivos glTF em `assets/` (veja os créditos abaixo).
+O jogo fica no `index.html`; a História fica em `js/historia/` e `historia_config.js` e só é baixada ao abrir. Usa [three.js](https://threejs.org) para o 3D e [PeerJS](https://peerjs.com) para a conexão (as duas bibliotecas ficam em `vendor/`, com os hashes em `vendor/HASHES.md`; abrindo o arquivo direto do disco elas vêm da CDN). Mapas e a maior parte dos sons são gerados por código; os tiros usam gravações reais de armas (CC0) em `assets/sfx/`, com o som sintetizado de reserva se os arquivos não carregarem; os braços em primeira pessoa e os modelos das armas são arquivos glTF em `assets/` (veja os créditos abaixo).
 
 ## Segurança
 
