@@ -18,7 +18,7 @@ export function enfeites(api) {
   const { THREE } = api, g = new THREE.Group(), mats = new Map();
   const mat = (cor, brilho) => { const k = cor + '|' + (brilho || 0); let m = mats.get(k); if (!m) { m = new THREE.MeshLambertMaterial({ color: cor }); if (brilho) { m.emissive = new THREE.Color(cor); m.emissiveIntensity = brilho; m.color.multiplyScalar(1 - .7 * Math.min(1, brilho)); /* sol e brilho somados estouravam o bloom do Alto e cobriam placas e gente */ } mats.set(k, m); } return m; };
   const col = (x, z, w, d, y0, y1, livre) => api.COL.push({ minX: x - w / 2, maxX: x + w / 2, minY: y0, maxY: y1, minZ: z - d / 2, maxZ: z + d / 2, ...(livre ? { livre: 1 } : {}) });
-  const D = { g, mat, colisor: col, vidro: new THREE.MeshLambertMaterial({ color: 0xcfe8ee, transparent: true, opacity: .22 }),
+  const D = { g, THREE, mat, colisor: col, vidro: new THREE.MeshLambertMaterial({ color: 0xcfe8ee, transparent: true, opacity: .22 }),
     // caixa com a base em y; op: { gira, brilho, solido, sombra }
     caixa(x, y, z, w, h, d, cor, op = {}) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(cor, op.brilho)); m.position.set(x, y + h / 2, z); if (op.gira) m.rotation.y = op.gira; if (op.incl) m.rotation.z = op.incl; m.castShadow = op.sombra !== false; m.receiveShadow = true; g.add(m); if (op.solido) col(x, z, w, d, y, y + h, true); return m; },
     tubo(x, y, z, r, h, cor, op = {}) { const m = new THREE.Mesh(new THREE.CylinderGeometry(op.r2 ?? r, r, h, op.lados || 12), mat(cor, op.brilho)); m.position.set(x, y + h / 2, z); if (op.rx) m.rotation.x = op.rx; if (op.rz) m.rotation.z = op.rz; m.castShadow = true; g.add(m); if (op.solido) col(x, z, r * 1.8, r * 1.8, y, y + h, true); return m; },

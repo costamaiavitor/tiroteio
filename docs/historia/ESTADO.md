@@ -12,7 +12,7 @@ Memória entre sessões (máximo 150 linhas). O histórico vai para `docs/histor
 Etapas 1 (telas, LA, legendas) e 2 (Vila, moradores, oito casos) prontas e jogadas pelo jogador simulado no Fácil, Normal e Difícil. Etapa 3 (som, vida, interiores) **escrita e ainda não vista rodando**: o PC está com o Jarvis até a orquestração avisar. Até lá, nenhum teste, navegador, foto ou medida.
 
 **Quando o PC voltar, nesta ordem:**
-1. Testes curtos: `historia-campanhas` (corrigido o aviso de "voltou a salvar", que tinha ficado mudo), textos, motor, menu, casos.
+1. `node <tiroteio-historia>/docs/historia/suites/comeco/vida-prova.mjs vendor/three@0.160.0/build/three.module.js` (cenário vivo, 1 s, sem navegador). Testes curtos: `historia-campanhas` (corrigido o aviso de "voltou a salvar", que tinha ficado mudo), textos, motor, menu, casos.
 2. Ver em imagem e em movimento: primeira vista do bairro (praça, gente e o prédio da LA ao fundo); cada ocupação (varrer com vassoura, dominó sentado, massa, corte, costura, horta); pombos fugindo; roupa ao vento; folhas; fumaça; as quatro lojas por dentro.
 3. Ouvir: volume de cada som de lugar contra as falas; passo em madeira, grama, água, terra e pedra; o tema não pode cansar.
 4. Conversa ouvida de passagem some com a distância e não cobre o aviso de examinar.

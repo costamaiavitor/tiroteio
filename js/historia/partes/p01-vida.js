@@ -18,25 +18,27 @@ export function piso(x, y, z) {
   return den(x, z, -56, -52, 56, 56) || den(x, z, 48, -9.4, 26, 14) || den(x, z, -60, 0, 50, 34) ? 'hsPassoTerra' : 'hsPassoGrama';
 }
 export function vida(noite) { // devolve { monta(D), quadro(api, dt) }
-  let P = [], R = [], F = [], C = [], t = 0, tema = 9; const S = SONS.filter(s => s[7] === 0 || s[7] === (noite ? 2 : 1)).map(s => ({ s, t: Math.random() * s[6] }));
+  let P = [], R = [], F = [], C = [], Q = [], I = null, t = 0, tema = 9; const S = SONS.filter(s => s[7] === 0 || s[7] === (noite ? 2 : 1)).map(s => ({ s, t: Math.random() * s[6] }));
   return {
     monta(D) {
-      P = []; R = []; F = []; C = []; t = 0; const solto = m => { m.userData.dyn = 1; m.castShadow = false; return m; };
-      if (!noite) for (let i = 0; i < 16; i++) { const x = (i < 11 ? -8 : 44) + (i * 5.3) % (i < 11 ? 15 : 8), z = i < 11 ? 39 + (i * 3.1) % 6 : 2 + (i * 1.7) % 3; P.push({ m: [solto(D.caixa(x, .06, z, .14, .14, .26, i % 3 ? 0x8a94a0 : 0xd8d4cc)), solto(D.caixa(x, .18, z + .13, .09, .1, .09, 0x5a6a7a)), solto(D.caixa(x, .13, z, .5, .03, .16, 0x747f8c))], x, z, y: 0, gx: x, gz: z, f: Math.random() * 6, v: 0 }); }
-      for (const [x, y, L] of VARAIS) L.forEach((c, i) => { if (c) { const a = 1 + (i % 2) * .15, m = solto(D.caixa(x, y - a, -6.4 + i * 1.65, .05, a, 1, c)); m.geometry.translate(0, -a / 2, 0); m.position.y = y; R.push({ m, f: i * .7 + x }); } });
-      for (let i = 0; i < 26; i++) F.push({ m: solto(D.caixa(0, -5, 0, .1, .015, .07, noite ? 0xffe9a0 : [0xc98a3a, 0x8fa84a, 0xb8602f][i % 3], noite ? { brilho: 1 } : {})), x: 0, y: -1, z: 0, f: i });
-      for (let i = 0; i < 9; i++) C.push({ m: solto(D.caixa(46, 4, 27.4, .5, .4, .5, 0xd8d0c8)), k: i / 9 });
+      P = []; R = []; F = []; C = []; t = 0; I?.dispose(); Q = []; const T = D.THREE, solto = (x, y, z, w, h, d, cor) => { const m = new T.Object3D(); m.position.set(x, y, z); m.tam = [w, h, d]; m.k = 1; m.cor = cor; Q.push(m); return m; }; // tudo o que se mexe sai numa malha só
+      if (!noite) for (let i = 0; i < 16; i++) { const x = (i < 11 ? -8 : 44) + (i * 5.3) % (i < 11 ? 15 : 8), z = i < 11 ? 39 + (i * 3.1) % 6 : 2 + (i * 1.7) % 3; P.push({ m: [solto(x, .06, z, .14, .14, .26, i % 3 ? 0x8a94a0 : 0xd8d4cc), solto(x, .18, z + .13, .09, .1, .09, 0x5a6a7a), solto(x, .13, z, .5, .03, .16, 0x747f8c)], x, z, y: 0, gx: x, gz: z, f: Math.random() * 6, v: 0 }); }
+      for (const [x, y, L] of VARAIS) L.forEach((c, i) => { if (c) { const a = 1 + (i % 2) * .15, m = solto(x, y - a / 2, -6.4 + i * 1.65, .05, a, 1, c); R.push({ m, x, y, a: a / 2, f: i * .7 + x }); } });
+      for (let i = 0; i < 26; i++) F.push({ m: solto(0, -5, 0, .1, .015, .07, noite ? 0xffe9a0 : [0xc98a3a, 0x8fa84a, 0xb8602f][i % 3]), x: 0, y: -1, z: 0, f: i });
+      for (let i = 0; i < 9; i++) C.push({ m: solto(46, 4, 27.4, .5, .4, .5, 0xd8d0c8), k: i / 9 });
+      I = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T[noite ? 'MeshBasicMaterial' : 'MeshLambertMaterial'](), Q.length); I.userData.dyn = 1; I.frustumCulled = false; const c = new T.Color(); Q.forEach((m, i) => I.setColorAt(i, c.set(m.cor).multiplyScalar(noite && m.cor !== 0xffe9a0 ? .16 : 1))); D.g.add(I); // à noite só os vaga-lumes acendem
     },
     quadro(api, dt) {
-      const me = api.me.pos, c = api.camera?.position || me; if (!dt) return; t += dt;
+      const me = api.me.pos, c = api.camera?.position || me; if (!dt || !I) return; t += dt;
       for (const s of S) if ((s.t -= dt) <= 0) { const [n, x, y, z, r, a, b] = s.s; s.t = a + Math.random() * (b - a); if (Math.hypot(x - c.x, z - c.z) < r) api.play(n, new api.THREE.Vector3(x, y, z), 1); }
       if ((tema -= dt) <= 0) { tema = 150 + Math.random() * 60; api.play(noite ? 'hsTemaNoite' : 'hsTema'); }
       for (const p of P) { const d = Math.hypot(me.x - p.x, me.z - p.z), cor = Math.hypot(api.me.vel.x, api.me.vel.z) > 2; if (!p.v && d < (cor ? 4.5 : 2)) { p.v = 1; const a = Math.atan2(p.x - me.x, p.z - me.z) + (Math.random() - .5); p.gx = p.x + Math.sin(a) * 9; p.gz = p.z + Math.cos(a) * 9; p.T = 0; p.x0 = p.x; p.z0 = p.z; api.play('hsAsas', new api.THREE.Vector3(p.x, .5, p.z), 1); }
         if (p.v) { p.T += dt / 2.4; const k = Math.min(1, p.T); p.x = p.x0 + (p.gx - p.x0) * k; p.z = p.z0 + (p.gz - p.z0) * k; p.y = Math.sin(k * Math.PI) * 4; if (k === 1) { p.v = 0; p.y = 0; if (Math.hypot(p.x, p.z - 45) > 26) { p.gx = 0; } } }
         const g = Math.atan2(p.gx - p.x, p.gz - p.z), b = p.v ? 0 : Math.max(0, Math.sin(t * 5 + p.f)) * (Math.sin(t * .6 + p.f) > .3 ? .1 : 0), rot = p.v ? g : p.f; p.m[0].position.set(p.x, p.y + .13, p.z); p.m[1].position.set(p.x + Math.sin(rot) * .13, p.y + .23 - b, p.z + Math.cos(rot) * .13); p.m[2].visible = !!p.v; if (p.v) { p.m[2].position.set(p.x, p.y + .17, p.z); p.m[2].rotation.z = Math.sin(t * 34) * .7; } for (const m of p.m) m.rotation.y = rot; }
-      for (const r of R) { const v = Math.sin(t * 1.7 + r.f) * .16 + Math.sin(t * .43 + r.f * .3) * .2; r.m.rotation.z = v; }
+      for (const r of R) { const v = Math.sin(t * 1.7 + r.f) * .16 + Math.sin(t * .43 + r.f * .3) * .2; r.m.rotation.z = v; r.m.position.x = r.x + Math.sin(v) * r.a; r.m.position.y = r.y - Math.cos(v) * r.a; }
       for (const f of F) { if (f.y < .02 || Math.hypot(f.x - c.x, f.z - c.z) > 22) { f.x = c.x + (Math.random() - .5) * 30; f.z = c.z + (Math.random() - .5) * 30; f.y = 1 + Math.random() * 5; } if (noite) { f.y = Math.max(.4, f.y + Math.sin(t + f.f) * dt * .4 - dt * .02); f.x += Math.sin(t * .7 + f.f * 2) * dt * .6; f.m.visible = Math.sin(t * 2 + f.f * 3) > 0; } else { f.y -= dt * .55; f.x += (Math.sin(t * 1.3 + f.f) + .7) * dt; f.z += Math.cos(t + f.f) * dt * .5; f.m.rotation.set(t * 2 + f.f, t + f.f, 0); } f.m.position.set(f.x, f.y, f.z); }
-      for (const s of C) { s.k = (s.k + dt * .16) % 1; s.m.position.set(46 + s.k * 1.8, 4.6 + s.k * 4, 27.4 + Math.sin(s.k * 7) * .3); s.m.scale.setScalar(.4 + s.k * 1.4); s.m.rotation.y = s.k * 3; s.m.visible = s.k < .85; }
+      for (const s of C) { s.k = (s.k + dt * .16) % 1; s.m.position.set(46 + s.k * 1.8, 4.6 + s.k * 4, 27.4 + Math.sin(s.k * 7) * .3); s.m.k = .4 + s.k * 1.4; s.m.rotation.y = s.k * 3; s.m.visible = s.k < .85; }
+      Q.forEach((m, i) => { const k = m.visible ? m.k : 0; m.scale.set(m.tam[0] * k, m.tam[1] * k, m.tam[2] * k); m.updateMatrix(); I.setMatrixAt(i, m.matrix); }); I.instanceMatrix.needsUpdate = true;
     },
   };
 }
