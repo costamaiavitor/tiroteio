@@ -311,6 +311,7 @@ export default {
   'p1.re.n3': ['interface', 'Nível: Experiente'],
   'p1.re.n4': ['interface', 'Nível: Veterano'],
   // ---------- o bairro vivo: casos, moradores e conversas ----------
+  'p1.x.fica': ['interface', 'Ficar mais um pouco no bairro'],
   'p1.v.guarda': ['fala', 'Dan', 'Não sei do que isso é prova. Ainda. Guardei na cabeça.'],
   'p1.v.sobre': ['interface', 'Falar sobre o quê?'],
   'p1.v.novidade': ['interface', 'Novidade'],

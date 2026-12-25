@@ -37,7 +37,7 @@ export function vila(h, dados) { // dados: { falas: { nome: [[se(V), id]…] }, 
     for (;;) {
       if (h.robo) yield h.ate(() => temas(g).length && !ocupado);
       yield h.usar(g, { txt: 'ui.falar', raio: 3.1, alt: g.nome === 'Duda' ? .9 : 1.3, se: () => !ocupado && !g.mudo });
-      ocupado = true; const a = g.a, antes = a && [a.modo, a.dest]; if (a?.vivo) a.modo = 'olha'; const T = temas(g); let o = T[0];
+      ocupado = true; if (tPar > 0) M.hud.legLimpa(); /* quem fala com o Dan cala a conversa dos outros */ const a = g.a, antes = a && [a.modo, a.dest]; if (a?.vivo) a.modo = 'olha'; const T = temas(g); let o = T[0];
       if (T.length > 1 && !h.robo) { const op = [...new Set(T.map(t => t.caso))].slice(0, 5), i = yield h.escolher('p1.v.sobre', [...op.map(c => c ? casos[c].nome : 'p1.v.novidade'), 'p1.v.papo']); o = i < op.length ? T.find(t => t.caso === op[i]) : null; }
       if (o) { yield* o.gen(); if (o.caso) V.toca(o.caso); h.guarda(); } else { const f = comum(g); if (f) yield h.fala(f); }
       ocupado = false; if (a?.vivo && g.a === a) { if (antes[0] === 'vai') a.modo = 'vai'; else a.modo = 'olha'; g.volta = 5; } yield h.espera(.25);
@@ -51,6 +51,6 @@ export function vila(h, dados) { // dados: { falas: { nome: [[se(V), id]…] }, 
       const long = Math.hypot(a.pos.x - s[0], a.pos.z - s[1]) > 1.1; if (long) { if (a.modo !== 'vai' || g.rumo !== s[0] + ',' + s[1]) { g.rumo = s[0] + ',' + s[1]; M.atores.vai(a, [s[0], s[1]]); } continue; }
       if (dist(a.pos) < 4.2) a.modo = 'olha'; else { a.modo = 'parado'; a.yaw = a.yaw0 = Math.atan2(-(s[2] - a.pos.x), -(s[3] - a.pos.z)); } if (!g.fixo && s[4] && (g.t -= .3) <= 0) { g.i = (g.i + 1) % g.R.length; g.t = g.R[g.i][4]; } } } })());
   // ---------- eles conversam entre si: passa quem quiser ouvir ----------
-  h.paralelo((function* () { for (;;) { yield h.espera(1); if (h.robo) return; if (ocupado || (tPar -= 1) > 0 || M.dlg || M.esc || M.nota) continue; const L = dados.pares.filter(p => { const [a, b] = p.quem.map(n => G.get(n)); return a.a && b.a && !h.hist.falas.includes(p.ids[0]) && (!p.se || p.se(V)) && a.a.modo !== 'vai' && Math.hypot(a.pos.x - b.pos.x, a.pos.z - b.pos.z) < 9 && Math.min(dist(a.pos), dist(b.pos)) < 11; }); if (!L.length) continue; yield h.diz(L[0].ids); for (const id of L[0].ids) M.ouviu(id); tPar = 9; } })());
+  h.paralelo((function* () { for (;;) { yield h.espera(1); if (h.robo) return; if (ocupado || (tPar -= 1) > 0 || M.dlg || M.esc || M.nota) continue; const L = dados.pares.filter(p => { const [a, b] = p.quem.map(n => G.get(n)); return a.a && b.a && !h.hist.falas.includes(p.ids[0]) && (!p.se || p.se(V)) && a.a.modo !== 'vai' && Math.hypot(a.pos.x - b.pos.x, a.pos.z - b.pos.z) < 9 && Math.min(dist(a.pos), dist(b.pos)) < 11; }); if (!L.length) continue; tPar = 9; yield h.diz(L[0].ids); } })());
   return V;
 }
