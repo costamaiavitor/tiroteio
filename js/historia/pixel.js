@@ -1,0 +1,42 @@
+// Desenhos em pixel das telas da história: o bairro ao entardecer atrás do menu e a figurinha de cada parte. Tudo por código, em resolução baixa e ampliado sem suavizar.
+const N = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+const pincel = cv => { const g = cv.getContext('2d'); return (c, x, y, w = 1, h = 1) => { g.fillStyle = c; g.fillRect(x | 0, y | 0, w | 0, h | 0); }; };
+function ceu(R, W, H, cores) { // faixas com a borda pontilhada, como num jogo antigo
+  const n = cores.length, f = H / n; for (let i = 0; i < n; i++) { R(cores[i], 0, i * f, W, f + 1); if (i) for (let x = 0; x < W; x++) for (let k = 0; k < 3; k++) if ((x + k) % (k + 2) === 0) R(cores[i], x, i * f - k - 1); }
+}
+function casinha(R, x, y, w, h, c, teto, luz) { R(c, x, y, w, h); R('rgba(0,0,0,.22)', x, y, 2, h); for (let i = 0; i < 6; i++) R(teto, x - 3 + i, y - 1 - i, w + 6 - i * 2, 1); for (let i = 0; i < Math.floor(w / 12); i++) { const l = N(x + i, y) < luz; R('#17131c', x + 4 + i * 12, y + 5, 6, 7); R(l ? '#ffc85a' : '#3a3f55', x + 5 + i * 12, y + 6, 4, 5); R('#17131c', x + 7 + i * 12, y + 6, 1, 5); } }
+function gatinho(R, x, y, t) { R('#d9822b', x, y + 3, 8, 4); R('#d9822b', x - 3, y, 5, 5); R('#d9822b', x - 3, y - 2, 1, 2); R('#d9822b', x + 1, y - 2, 1, 2); R('#9a4f16', x + 3, y + 3, 1, 3); R('#9a4f16', x + 6, y + 3, 1, 3); const p = t % 24 === 0; R(p ? '#d9822b' : '#1c1512', x - 2, y + 1); R(p ? '#d9822b' : '#1c1512', x, y + 1); const r = Math.sin(t * .5) > 0; R('#d9822b', x + 8, y + (r ? 0 : 2), 1, 5); R('#d9822b', x + 9, y - (r ? 2 : 0), 1, 3); }
+export function bairroPixel(cv, t = 0) { // 320 × 180
+  const W = cv.width, H = cv.height, R = pincel(cv); if (!cv.fundo) { // o que não se mexe é desenhado uma vez só
+    const f = cv.fundo = document.createElement('canvas'); f.width = W; f.height = H; const Q = pincel(f);
+    ceu(Q, W, H * .8, ['#1c1b3a', '#2d2350', '#4c2b5e', '#7a3a62', '#b5525a', '#e07a4c', '#f3a855', '#ffd07a']);
+    for (let i = 0; i < 50; i++) if (N(i, 3) > .4) Q('#d8d0ff', N(i, 1) * W, N(i, 2) * 44); for (let y = -9; y <= 9; y++) { const l = Math.sqrt(81 - y * y) | 0; Q('#ffe6a6', 214 - l, 104 + y, l * 2, 1); }
+    for (const [x, y, w] of [[20, 52, 46], [110, 38, 60], [250, 60, 52], [170, 74, 38]]) for (let i = 0; i < 4; i++) Q(['#ffb98a', '#d9807a', '#a85a74', '#7a4468'][i], x + i * 5 - N(x, i) * 6, y + i * 2, w - i * 7, 2);
+    for (let i = 0; i < 27; i++) { const h = 14 + N(i, 9) * 30; Q('#3a2850', i * 13 - 4, H * .8 - h, 13, h); for (let k = 0; k < 6; k++) if (N(i, k + 20) > .62) Q('#c98a5a', i * 13 + N(i, k) * 9, H * .8 - h + 4 + k * 4); }
+    Q('#0a0a12', 128, 18, 44, H * .8 - 18); Q('#14131f', 128, 18, 3, H); Q('#0a0a12', 146, 8, 2, 10); Q('#ff4a3a', 146, 7, 2, 2); for (let y = 34; y < 140; y += 6) for (let x = 133; x < 168; x += 6) if (N(x, y) > .55) Q(N(y, x) > .3 ? '#ffb020' : '#8a5a18', x, y, 3, 3);
+    const L = '#ffb020'; Q(L, 139, 22, 2, 9); Q(L, 139, 29, 7, 2); for (let i = 0; i < 9; i++) { Q(L, 154 - (i >> 1), 22 + i, 2, 1); Q(L, 154 + (i >> 1), 22 + i, 2, 1); }
+    for (const a of [[-6, 118, 54, 40, '#8a5a50', '#4a2430', .6], [50, 124, 40, 34, '#6f6a78', '#2c2438', .5], [92, 116, 46, 42, '#a3724e', '#54303a', .7], [176, 122, 44, 36, '#7a5a6a', '#38243c', .6], [222, 114, 50, 44, '#9a6248', '#4c2a34', .8], [274, 122, 54, 36, '#66627a', '#2c2438', .5]]) casinha(Q, ...a);
+    for (const x of [44, 172, 268]) { Q('#17131c', x, 84, 2, 76); Q('#17131c', x - 8, 88, 18, 2); } for (const [a, b] of [[44, 172], [172, 268], [268, 320], [0, 44]]) for (let i = 0; i <= b - a; i++) { const k = i / (b - a); Q('#17131c', a + i, 90 + Math.sin(k * Math.PI) * 9); }
+    Q('#241d2c', 0, 156, W, 24); Q('#322838', 0, 156, W, 2); for (let i = 0; i < 70; i++) Q('#2d2534', N(i, 40) * W, 160 + N(i, 41) * 18, 3, 1); for (let i = 0; i < 12; i++) Q('#c98a3a', i * 30 + 4, 170, 13, 1);
+    for (const x of [36, 160, 292]) { Q('#0f0d14', x, 128, 2, 30); Q('#0f0d14', x - 6, 127, 8, 2); }
+    Q('#4a3026', 0, 146, 112, 3); for (let i = 0; i < 14; i++) Q('#5c3c2e', i * 8, 142, 6, 16);
+  }
+  cv.getContext('2d').drawImage(cv.fundo, 0, 0); for (const x of [30, 154, 286]) { const a = N(x, t >> 2) > .06 ? 1 : 0; if (a) { R('#ffe6a6', x, 129, 5, 2); for (let i = 0; i < 26; i++) R(`rgba(255,208,122,${(.17 * (1 - i / 26)).toFixed(3)})`, x - i / 3, 131 + i, 5 + i * .66, 1); } }
+  gatinho(R, 80, 136, t); if (t % 60 < 40) { const x = 330 - (t % 60) * 9; R('#17131c', x, 60 + Math.sin(t) * 2, 3, 1); R('#17131c', x + 6, 64 - Math.sin(t) * 2, 3, 1); }
+}
+// figurinha 48 × 30 de cada parte: um lugar dela, nada da trama
+const F = {
+  1: (R, C) => { C(['#3a2a4c', '#8a4a5a', '#e08a4c']); R('#0a0a12', 18, 3, 13, 24); for (let y = 6; y < 24; y += 3) for (let x = 20; x < 30; x += 3) if (N(x, y) > .5) R('#ffb020', x, y, 1, 1); R('#4a5a48', 0, 25, 48, 5); R('#b8504a', 3, 18, 11, 7); R('#5a2c2c', 2, 16, 13, 2); R('#d8a020', 34, 20, 12, 5); R('#17131c', 36, 25, 2, 2); R('#17131c', 42, 25, 2, 2); },
+  2: (R, C) => { C(['#1a1436', '#2c2050', '#44306a']); R('#e8e0ff', 37, 4, 5, 5); R('#120e22', 18, 12, 12, 14); R('#120e22', 22, 5, 4, 8); R('#120e22', 23, 2, 2, 4); R('#120e22', 21, 3, 6, 1); R('#c9a7ff', 23, 17, 2, 4); R('#1c2a24', 0, 25, 48, 5); R('#120e22', 4, 17, 9, 9); R('#ffc85a', 7, 20, 2, 2); },
+  3: (R, C) => { C(['#0c1420', '#16243a', '#243a52']); R('#0a0f18', 7, 9, 34, 17); R('#0a0f18', 20, 5, 8, 4); for (let i = 0; i < 6; i++) R(i === 2 ? '#c8e8a0' : '#1e3044', 10 + i * 5, 13, 2, 4); R('#c0463c', 23, 6, 2, 6); R('#c0463c', 21, 8, 6, 2); R('#141c22', 0, 26, 48, 4); },
+  4: (R, C) => { C(['#1c1510', '#2e2216', '#40301c']); for (const [x, y] of [[3, 17], [11, 17], [7, 9], [32, 17], [40, 17]]) { R('#7a5230', x, y, 8, 8); R('#4a3018', x, y, 8, 1); R('#4a3018', x + 3, y, 1, 8); } R('#d8a82e', 19, 19, 11, 2); R('#8a681a', 20, 21, 1, 5); R('#8a681a', 28, 21, 1, 5); R('#ffe08a', 23, 3, 3, 2); R('#2a2018', 0, 26, 48, 4); },
+  5: (R, C) => { C(['#3a5a8a', '#8aa8c0', '#f0c890']); for (let i = 0; i < 16; i++) { const x = (i * 7) % 46, y = 9 + (i * 5) % 16; R(['#c0563c', '#d8a04a', '#5a8a7a', '#b87a9a'][i % 4], x, y + Math.abs(x - 24) * .2, 7, 6); R('#2a2030', x + 2, y + 2 + Math.abs(x - 24) * .2, 2, 2); } },
+  6: (R, C) => { C(['#5a7a98', '#90aec4', '#d0e0ea']); R('#f4f8fb', 0, 22, 48, 8); R('#5a4a40', 15, 13, 18, 10); R('#f4f8fb', 13, 10, 22, 3); R('#ffc85a', 20, 16, 3, 3); for (let i = 0; i < 22; i++) R('#fff', N(i, 5) * 48, N(i, 6) * 28); },
+  7: (R, C) => { C(['#2a1a3a', '#8a3a4a', '#e8924a']); R('#d8a860', 0, 21, 48, 9); R('#7a1f2a', 13, 8, 22, 14); R('#a83040', 13, 8, 4, 14); R('#a83040', 31, 8, 4, 14); R('#ffe6a6', 22, 10, 4, 1); R('#3a1218', 15, 20, 18, 2); },
+  8: (R, C) => { C(['#1a1a2a', '#2c2c40', '#403c50']); R('#5a4a4a', 5, 13, 12, 12); R('#2a2028', 4, 11, 14, 2); R('#4a4452', 30, 15, 13, 10); R('#e8ddc0', 19, 20, 9, 5); R('#c0503a', 19, 18, 9, 2); R('#ffe6a6', 28, 21, 6, 1); R('#22222e', 0, 25, 48, 5); },
+  9: (R, C) => { C(['#081018', '#0c1c28', '#102838']); for (let i = 0; i < 48; i += 6) R('#1e6a7a', i, 18, 1, 12); for (let i = 18; i < 30; i += 4) R('#1e6a7a', 0, i, 48, 1); R('#0a1a22', 14, 5, 20, 11); R('#ffb020', 17, 8, 5, 1); R('#ff5a4d', 26, 8, 5, 1); R('#ffb020', 17, 12, 3, 1); },
+  10: (R, C) => { C(['#201c2c', '#3c3448', '#6a5a66']); R('#d8cfc0', 14, 6, 20, 15); R('#1a1620', 17, 11, 5, 4); R('#1a1620', 26, 11, 5, 4); R('#fff', 18, 12, 2, 2); R('#fff', 27, 12, 2, 2); R('#e8dc9a', 13, 3, 22, 4); R('#2a2430', 0, 25, 48, 5); },
+  11: (R, C) => { C(['#0c1410', '#14221a', '#1c3024']); for (let y = -10; y <= 10; y++) { const l = Math.sqrt(100 - y * y) | 0; R('#3a4a40', 24 - l, 15 + y, l * 2, 1); } for (let y = -7; y <= 7; y++) { const l = Math.sqrt(49 - y * y) | 0; R('#060a08', 24 - l, 15 + y, l * 2, 1); } R('#8f6bd0', 20, 20, 8, 1); R('#8f6bd0', 22, 17, 4, 1); },
+  12: (R, C) => { C(['#1c1034', '#3a2060', '#6a4a9a']); R('#0a0812', 23, 4, 2, 24); R('#0a0812', 19, 10, 10, 1); R('#0a0812', 17, 17, 14, 1); R('#ffb020', 23, 3, 2, 2); for (let i = 0; i < 26; i++) R('#c9a7ff', N(i, 8) * 48, N(i, 9) * 28, 1, 3); R('#0a0812', 0, 27, 48, 3); },
+};
+export function figurinha(cv, n, aberta = true) { cv.width = 48; cv.height = 30; const R = pincel(cv); if (!aberta) { R('#14161d', 0, 0, 48, 30); for (let y = 0; y < 30; y += 2) R('#181b23', 0, y, 48, 1); R('#39404f', 20, 9, 8, 6); R('#14161d', 22, 11, 4, 4); R('#4a5266', 18, 14, 12, 9); R('#14161d', 23, 17, 2, 3); return; } F[n]?.(R, c => ceu(R, 48, 28, c)); }
