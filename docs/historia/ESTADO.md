@@ -2,31 +2,23 @@
 
 Memória entre sessões (máximo 150 linhas). O histórico vai para `docs/historia/<id>.md`.
 
-## Onde estamos (25/12/2026)
-- **No ar:** história completa, sozinho e com amigos, mais o adiamento da trava (`main` = `b18e900`). Histórico: `estado-ate-25dez.md`.
-- **Agora: refazer o começo (Parte UM)**, a pedido do Caio depois de jogar no Difícil. Plano e os 11 itens: `planos/comeco-novo.md`. Trabalho em `C:\dev\tiroteio-amigos`, branch `historia-amigos`, só local.
-- **Publicar o começo novo exige o sim do Caio na conversa.** Nesse dia, pôr a data de verdade em `lancamento` (`historia_config.js`; hoje 2099).
-- Depois da UM: uma página do que aprendi, e DOIS a DOZE do mesmo jeito, uma por vez.
+## Onde estamos (25/12/2026, noite)
+- **Parte UM nova publicada em 25/12**, com o sim do Caio na conversa ("Autorizo publicar no jogo oficial a Parte 1 nova da história, assim que a conferência rápida passar, com a versão atual guardada para voltar. A trava para contas novas continua adiada."). Volta: `b18e900`, branch local `volta-antes-parte1`.
+- **Trava dos modos:** segue adiada (`lancamento` em 2099) até o Caio aprovar o começo.
+- Plano e os 11 itens: `planos/comeco-novo.md`. Histórico: `estado-ate-25dez.md`. Trabalho em `C:\dev\tiroteio-amigos`, branch `historia-amigos`.
+
+## Provado antes de publicar
+- Parte UM do começo ao fim no jogador simulado, oito casos; doze partes com robô; sete campanhas gravadas na versão anterior abrem no lugar certo.
+- Campanhas, menu, casos, motor, bloqueio, isolada, vazamento, volta, atrito, confuso, textos; amigos (rede, sala, visita, menu, regras, partes); mata-mata, partida em rodadas, zumbis: sem falha. Três testes mudaram porque o pedido mudou: aviso de salvo uma vez por etapa e casos na aba Casos.
+- Quadros por segundo no bairro, 1920x1080, antes e agora: RTX 4050 Médio 670 e 270, Alto 220–330 e 160–220; Intel integrada Baixo 168 e 148, Médio 110 e 85.
+- Memória em 36 trocas de mapa: 186 MB antes, 200 MB agora, sem subir.
 
 ## Próxima ação exata
-Etapas 1 (telas, LA, legendas) e 2 (Vila, moradores, oito casos) prontas e jogadas pelo jogador simulado no Fácil, Normal e Difícil. Etapa 3 (som, vida, interiores) **escrita e ainda não vista rodando**: o PC está com o Jarvis até a orquestração avisar. Até lá, nenhum teste, navegador, foto ou medida.
-
-**Escrito em 25/12 à noite, SEM VER RODAR** (PC com o financeiro; esperar a orquestração passar a vez):
-- **Chão pintado em pixel** (`pintaChao`, `mapa.js`): asfalto, calçada, ladrilho, grama, terra, água e sombra de contato em volta das construções, numa malha só. No meio fica o chão da Arena, com borda pontilhada. Conferir: alinhamento das ruas, tremido de longe, cor da grama, tempo para abrir o mapa.
-- **Placas numa folha só** (`juntaPlacas`, ligado por `junta: true` só em `bairro` e `noite`): cerca de 90 texturas viram poucas. Conferir: placa trocada, invertida ou com borda da vizinha; placas que brilham à noite.
-- Se passarem, os dois servem para as Partes DOIS a DOZE.
-- **Cinco pontos da orquestração** (primeira vista, ruas com gente, jeito de cada um, lojas por dentro, conversa de passagem): os cinco escritos, nenhum visto em jogo. Falta ver e ajustar cada um.
-
-**Quando o PC voltar, nesta ordem:**
-1. `node <tiroteio-historia>/docs/historia/suites/comeco/vida-prova.mjs vendor/three@0.160.0/build/three.module.js` (cenário vivo, 1 s, sem navegador). Testes curtos: `historia-campanhas` (corrigido o aviso de "voltou a salvar", que tinha ficado mudo), textos, motor, menu, casos.
-2. Ver em imagem e em movimento: primeira vista do bairro (praça, gente e o prédio da LA ao fundo); cada ocupação (varrer com vassoura, dominó sentado, massa, corte, costura, horta); pombos fugindo; roupa ao vento; folhas; fumaça; as quatro lojas por dentro.
-3. Ouvir: volume de cada som de lugar contra as falas; passo em madeira, grama, água, terra e pedra; o tema não pode cansar.
-4. Conversa ouvida de passagem some com a distância e não cobre o aviso de examinar.
-5. Moradores no prólogo, nos Dias e no Dia 48 não atrapalham a cena nem o gato.
-6. Homem do guarda-chuva: perseguição e cartão no chão. Corrida até o banco com o Caíque.
-7. Medida curta de quadros e desenhos contra `b18e900`, avisando antes a orquestração. Se cair, cortar desenho ou tamanho.
-8. Bairro com um amigo (`historia-amigos-*`; a fila parou depois do espelho); campanha salva antiga abre no `bairro`.
-9. Parte UM inteira no Fácil e no Difícil; memória; um ou dois revisores de fora ("dá vontade de continuar?").
+1. **O que o Caio disser depois de jogar vem na frente.**
+2. Não testado: jogada à mão no Fácil e no Difícil, som ouvido por gente, memória longa, os oito casos com um convidado, revisão de quem não fez.
+3. Ver em imagem: perseguição do guarda-chuva e cartão no chão, corrida até o banco, vassoura.
+4. O jogador simulado às vezes fica até 3 min sem fechar nada no bairro: descobrir onde se perde.
+5. Fechada a UM: uma página do que aprendi, e só então a Parte DOIS. `pintaChao` e `juntaPlacas` (`mapa.js`) servem para as outras partes.
 
 ## Agora (22/12, depois da pausa)
 - **Economia pedida pelo Caio**: "peça que seja uma economia bem efetiva para durar as 5 horas de seção"; "Agentes apenas se uma skill utilizar mas se for por conta própria não use mesmo". Uma parte por vez, nesta sessão, saída filtrada. Os onze agentes autores foram parados; o trabalho deles está na árvore, sem commit.
