@@ -26,7 +26,7 @@ export function vida(noite) { // devolve { monta(D), quadro(api, dt) }
       for (const [x, y, L] of VARAIS) L.forEach((c, i) => { if (c) { const a = 1 + (i % 2) * .15, m = solto(x, y - a / 2, -6.4 + i * 1.65, .05, a, 1, c); R.push({ m, x, y, a: a / 2, f: i * .7 + x }); } });
       for (let i = 0; i < 26; i++) F.push({ m: solto(0, -5, 0, .1, .015, .07, noite ? 0xffe9a0 : [0xc98a3a, 0x8fa84a, 0xb8602f][i % 3]), x: 0, y: -1, z: 0, f: i });
       for (let i = 0; i < 9; i++) C.push({ m: solto(46, 4, 27.4, .5, .4, .5, 0xd8d0c8), k: i / 9 });
-      I = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T[noite ? 'MeshBasicMaterial' : 'MeshLambertMaterial'](), Q.length); I.userData.dyn = 1; I.frustumCulled = false; const c = new T.Color(); Q.forEach((m, i) => I.setColorAt(i, c.set(m.cor).multiplyScalar(noite && m.cor !== 0xffe9a0 ? .16 : 1))); D.g.add(I); // à noite só os vaga-lumes acendem
+      I = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T[noite ? 'MeshBasicMaterial' : 'MeshLambertMaterial'](), Q.length); I.userData.dyn = 1; I.frustumCulled = false; I.instanceMatrix.setUsage(T.DynamicDrawUsage); /* reenviada a cada quadro: como "fixa", a placa integrada parava para esperar */ const c = new T.Color(); Q.forEach((m, i) => I.setColorAt(i, c.set(m.cor).multiplyScalar(noite && m.cor !== 0xffe9a0 ? .16 : 1))); D.g.add(I); // à noite só os vaga-lumes acendem
     },
     quadro(api, dt) {
       const me = api.me.pos, c = api.camera?.position || me; if (!dt || !I) return; t += dt;
