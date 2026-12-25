@@ -4,7 +4,7 @@ import { HIST } from '../../historia_config.js';
 import { ponte } from './corpo.js';
 import { derivaMapa, juntaBrilho } from './mapa.js';
 import { criaAtores } from './atores.js';
-import { criaHud } from './hud.js';
+import { criaHud, comSons } from './hud.js';
 import { luz } from './contexto.js';
 import { histNovo } from './estado.js';
 import { EXTENSO } from './texto.js';
@@ -70,7 +70,7 @@ export function visita(base, carrega = n => import(`./partes/${nn(n)}.js`).then(
   async function monta() {
     try { while (feito?.n !== alvo.n || feito.mapa !== alvo.mapa || !V.pronto) { const a = alvo; if (parteN !== a.n) { const p = await carrega(a.n); parte = p; parteN = a.n; } if (V.fora) return; if (alvo !== a) continue; const def = Object.hasOwn(parte.mapas, a.mapa) && parte.mapas[a.mapa]; if (!def) throw new Error('mapa não existe: ' + a.mapa);
       limpa(); armas.clear(); HS.m = V; HS.on = true; V.mapaDef = def; V.regime = def.regime === 'rodadas' ? 'rodadas' : 'explora'; me.alive = false; C.st = base.saneSt({ ...a.st, map: def.base }); NET.lastHost = performance.now() + 60000; for (const rp of base.R.values()) api.soltaBoneco(rp); base.R.clear();
-      base.buildMap(def.base); V.atores ||= criaAtores(api, V); if (!base.inGame) base.enterGame(); V.hud ||= criaHud({ kN: base.kN, toca: n => base.play(n), conf: () => V.hist.conforto }); V.hud.limpa?.(); V.hud.conforto(); V.hud.visivel(true); { const H = document.getElementById('hud'); H.classList.add('hist'); H.classList.toggle('histR', V.regime === 'rodadas'); }
+      base.buildMap(def.base); V.atores ||= criaAtores(api, V); if (!base.inGame) base.enterGame(); V.hud ||= criaHud({ kN: base.kN, toca: n => base.play(n), conf: () => V.hist.conforto, sons: () => comSons(V.hist) }); V.hud.limpa?.(); V.hud.conforto(); V.hud.visivel(true); { const H = document.getElementById('hud'); H.classList.add('hist'); H.classList.toggle('histR', V.regime === 'rodadas'); }
       base.DS.introDone = true; col0 = [...base.COL]; NET.lastHost = performance.now() + 60000; feito = { n: a.n, mapa: a.mapa }; V.pronto = true; responde(); }
     } catch (e) { console.warn('história com amigos', e); V.pronto = false; base.leaveGame('Não consegui abrir a história do grupo. Recarregue a página e entre de novo.'); } }
   return V; }

@@ -7,7 +7,7 @@ import { tarefa, agenda } from './roteiro.js';
 import { ponte } from './corpo.js';
 import { derivaMapa } from './mapa.js';
 import { criaAtores } from './atores.js';
-import { criaHud } from './hud.js';
+import { criaHud, comSons } from './hud.js';
 import { corDe } from './retratos.js';
 import GERAL from './textos/geral.js';
 import { vestir, elencoDe } from './vestir.js';
@@ -56,7 +56,7 @@ export function cria(base) {
         const [{ p, t }] = await Promise.all([M.carregaParte(n), Promise.race([Promise.resolve(base.facaPronta?.()).catch(() => { }), new Promise(r => setTimeout(r, 2500))])]); /* a faca chega com a tela de carregar na frente: montada no meio da abertura, parava o jogo 0,8 s */ await new Promise(r => requestAnimationFrame(() => r())); if (!HS.on && (base.inGame || base.LB.on || base.NET.joining || daCapa && !M.menu.aberto)) { base.warmMsg(); return; } /* enquanto baixava, a pessoa voltou ao menu ou entrou noutra partida */
         M.mapaId = ''; /* cada entrada monta o mapa de novo */ M.n = n; M.parte = p; M.tab = t; if (!M.robo) for (const q of elencoDe(t)) base.avtEnt(vestir(q), 'm', .5); M.treino = !!op.treino; M.mortes = op.cp ? M.hist.mortesCp | 0 : 0; M.vars = {}; M.itens = new Set(); M.prazo = null; M.erros = 0; M.cp = M.cpAto = null; M.fimParte = false; if (op.cp) { M.cp = M.hist.checkpoint; M.cpAto = M.hist.cpAto; }
         const cp = op.cp ? M.hist.checkpoint : null, id = cp && p.etapas.some(e => e.id === cp.etapa) ? cp.etapa : op.etapa || p.etapas[0].id;
-        M.menu.fecha(); M.hud ||= criaHud({ kN: base.kN, toca, conf: () => M.hist.conforto }); M.hud.conforto(); M.vaiPara(id, cp && cp.etapa === id ? cp : null); { const l = document.querySelector('#warmMsg .linfo p'); if (l) l.textContent = M.carga().lugar; } M.troca(); if (!base.WARM) base.warmMsg(); if (cp) M.aberturaCurta(n);
+        M.menu.fecha(); M.hud ||= criaHud({ kN: base.kN, toca, conf: () => M.hist.conforto, sons: () => comSons(M.hist) }); M.hud.conforto(); M.vaiPara(id, cp && cp.etapa === id ? cp : null); { const l = document.querySelector('#warmMsg .linfo p'); if (l) l.textContent = M.carga().lugar; } M.troca(); if (!base.WARM) base.warmMsg(); if (cp) M.aberturaCurta(n);
       } catch (e) { console.warn('história', e); base.warmMsg(); if (!base.inGame && HS.on) { HS.on = HS.parado = false; pend = null; M.etapa = null; paradas.clear(); travas.clear(); M.hud?.tira(); M.hud = null; } /* o mapa não montou: o menu e os outros modos não podem ficar com a história ligada */ base.toast('Não consegui abrir esta parte da história', 4); throw e; } finally { M.indo = false; }
     },
     async antes(n, etapa) { // os 3 cartões de "Antes, em O Caso 413…": a parte anterior, o caminho escolhido e o que falta fazer agora
@@ -121,7 +121,7 @@ export function cria(base) {
     trava_: {}, liga: {}, get tremor() { const c = M.hist.conforto; return c.reduzir ? 0 : c.tremor; }, get semFlash() { return M.hist.conforto.flashes; },
     segurando(q, aperta) { if (!M.hist.conforto.alternar) return aperta; const t = M.trava_[q] ||= { on: false, ant: false }; if (aperta && !t.ant) t.on = !t.on; t.ant = aperta; return t.on; }, // "segurar vira alternar": um toque liga, outro desliga
     ouve(nome, pos, vol) { // legenda dos sons do jogo que mudam decisão: só os que vêm de longe do jogador
-      if (!M.hist.conforto.sons || !pos || !M.hud || M.robo || !me.alive) return; const d = Math.hypot(pos.x - me.pos.x, pos.z - me.pos.z), S0 = SONS[nome] || (TIROS.has(nome) ? SONS.tiro : null); if (!S0 || d < 1.2 || d > S0[1] * (vol ?? 1)) return;
+      if (!comSons(M.hist) || !pos || !M.hud || M.robo || !me.alive) return; const d = Math.hypot(pos.x - me.pos.x, pos.z - me.pos.z), S0 = SONS[nome] || (TIROS.has(nome) ? SONS.tiro : null); if (!S0 || d < 1.2 || d > S0[1] * (vol ?? 1)) return;
       const n = base.now; if (n - (ouvido[S0[0]] ?? -9) < S0[2]) return; ouvido[S0[0]] = n; const a = Math.atan2(-(pos.x - me.pos.x), -(pos.z - me.pos.z)) - me.yaw, c = Math.cos(a); M.hud.som(M.tx(S0[0]), (d > 22 ? 'longe, ' : '') + (c > .7 ? 'à frente' : c < -.7 ? 'atrás' : Math.sin(a) > 0 ? 'à esquerda' : 'à direita'));
     },
     // ---------- respostas aos ganchos do index.html ----------

@@ -39,6 +39,7 @@ body:has(#pause:not(.hidden)) #hs :is(#hsEsc,#hsDlg,#hsNota){visibility:hidden}
 #hsNota small{display:block;margin-bottom:8px;font-weight:700;letter-spacing:.14em;color:#7a5a24}#hsNota footer{margin-top:14px;font-size:calc(15px*var(--e,1));color:#6b5a40}
 #hsCart{position:absolute;right:24px;top:120px;display:flex;flex-direction:column;gap:8px;align-items:flex-end}
 .hsc{position:relative;max-width:330px;padding:10px 16px;background:#e9dcbf;color:#2b2117;text-shadow:none;font-weight:600;font-size:calc(16px*var(--e,1));line-height:1.25;box-shadow:var(--ds-sh-1);animation:hsPag .5s var(--ds-ease-out)}.hsc small{display:block;font-size:calc(15px*var(--e,1));letter-spacing:.14em;font-weight:700;color:#7a4c06}
+.hsc.salvo{padding:4px 11px;background:rgba(7,8,10,.6);opacity:.85}.hsc.salvo small{color:#d8c9a4;letter-spacing:.08em}.hsc.salvo b{display:none}
 .hsc.pista b{background:linear-gradient(#96600a,#96600a) no-repeat 0 100%/0 2px;animation:hsRisca 1.2s .2s forwards}@keyframes hsRisca{to{background-size:100% 2px}}@keyframes hsPag{from{transform:perspective(500px) rotateY(-80deg);transform-origin:100% 50%;opacity:0}}
 #hsFx{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 32%,var(--v,#000) 118%);opacity:var(--o,0)}#hsPreto{position:absolute;inset:0;background:#000;opacity:0}
 .hsfx{position:absolute;left:0;right:0;height:11vh;background:#000;transition:transform .45s var(--ds-ease-io)}.hsfx.a{top:0;transform:translateY(-101%)}.hsfx.b{bottom:0;transform:translateY(101%)}#hs.cena .hsfx{transform:none}
@@ -56,7 +57,9 @@ body:has(#pause:not(.hidden)) #hs :is(#hsEsc,#hsDlg,#hsNota){visibility:hidden}
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export { esc };
 
-export function criaHud({ kN, toca, conf }) {
+// legenda dos sons na lateral: sozinha só no Fácil; quem precisa ouvir por texto liga em Conforto, em qualquer dificuldade
+export const comSons = h => h.conforto.legSons === 'sempre' || h.conforto.legSons !== 'nunca' && h.dificuldade === 0;
+export function criaHud({ kN, toca, conf, sons }) {
   let st = document.getElementById('hsCss'); if (!st) { st = document.createElement('style'); st.id = 'hsCss'; st.textContent = CSS; document.head.append(st); }
   document.getElementById('hs')?.remove();
   const raiz = document.createElement('div'); raiz.id = 'hs';
@@ -87,7 +90,7 @@ export function criaHud({ kN, toca, conf }) {
     uso(acao, txt, f = 0) { mostra(USO, !!txt); if (!txt) return; poe(USO, 'uso', `<span class="kc">${esc(kN(acao))}</span>${esc(txt)}<i></i>`); USO.style.setProperty('--f', f.toFixed(2)); },
     legenda(quem, txt, dur, cor) { const L = { quem, txt, dur: dur ?? tempoLegenda(txt) * (conf().semPressa ? HIST.semPressa : 1), cor, t: 0, fim: false }; fila.push(L); return L; }, // fala solta (rádio): entra na fila
     legLimpa() { for (const l of fila) l.fim = true; if (leg) leg.fim = true; fila = []; leg = null; mostra(LEG, false); },
-    som(txt, dir = '') { if (!conf().sons) return; const s = document.createElement('span'); s.textContent = `[${txt}${dir ? ', ' + dir : ''}]`; for (const o of [...SOM.children]) if (o.textContent === s.textContent) o.remove(); SOM.append(s); while (SOM.children.length > 3) SOM.firstChild.remove(); timers.push({ t: 3.2, f: () => s.remove() }); },
+    som(txt, dir = '') { if (!sons()) return; const s = document.createElement('span'); s.textContent = `[${txt}${dir ? ', ' + dir : ''}]`; for (const o of [...SOM.children]) if (o.textContent === s.textContent) o.remove(); SOM.append(s); while (SOM.children.length > 3) SOM.firstChild.remove(); timers.push({ t: 3.2, f: () => s.remove() }); },
     mira(f, visto, txt = '') { mostra(MIRA, f > .01 || visto); MIRA.style.setProperty('--f', Math.min(1, f).toFixed(2)); MIRA.classList.toggle('v', !!visto); const b = MIRA.querySelector('b'), t = visto ? 'VISTO' : txt; if (b.textContent !== t) b.textContent = t; },
     dialogo(d) { // d: { quem, txt, cor, seg } ou null
       dlg = d && { ...d, n: conf().texto === 'inteiro' || conf().reduzir ? d.txt.length : 0, ult: 0 }; mostra(DLG, !!d); if (!d) return;

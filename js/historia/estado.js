@@ -12,7 +12,7 @@ export function histNovo() {
     corujaViva: false, marretaLivre: false, vespaLivre: false, casos: {}, resolvidos: [], cartoes: '', fitas: [], pistas: [], falas: [], vistas: [], medalhas: {}, pago: {}, deducao: [],
     tentativas: 0, kdTeste: 0, testeAberto: false, nivelTeste: 2, pisoTeste: false, bonusTeste: '', desempenho: .5, trajes: [], traje: '', ngPlus: 0, tempo: {}, visto: 0, livre: false, vaga: 0, modo: 'so', onde: '', conforto: confortoPadrao() };
 }
-export const confortoPadrao = () => ({ texto: 'letra', legenda: 1, reduzir: false, tremor: 1, flashes: false, semPressa: false, alternar: false, daltonico: false, sons: true, aberturas: 'completas', avisoFoto: false });
+export const confortoPadrao = () => ({ texto: 'letra', legenda: 1, reduzir: false, tremor: 1, flashes: false, semPressa: false, alternar: false, daltonico: false, legSons: 'auto', aberturas: 'completas', avisoFoto: false });
 
 const num = (v, a, b, p) => { if (v && typeof v === 'object') return p; v = +v; return Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : p; };
 const int = (v, a, b, p) => Math.floor(num(v, a, b, p));
@@ -51,7 +51,7 @@ export function histLimpa(d) {
   h.vaga = int(d.vaga, 0, CAMPANHAS, 0); h.modo = d.modo === 'amigos' ? 'amigos' : 'so'; h.onde = typeof d.onde === 'string' ? d.onde.slice(0, 80) : ''; // campanha a que pertence, como é jogada e o lugar do último ponto salvo
   const f = obj(d.conforto), p = h.conforto;
   for (const k of ['reduzir', 'flashes', 'semPressa', 'alternar', 'daltonico', 'avisoFoto']) p[k] = f[k] === true;
-  p.sons = f.sons !== false; p.texto = ['letra', 'rapido', 'inteiro'].includes(f.texto) ? f.texto : 'letra'; p.aberturas = ['completas', 'curtas', 'desligadas'].includes(f.aberturas) ? f.aberturas : 'completas';
+  p.legSons = ['auto', 'sempre', 'nunca'].includes(f.legSons) ? f.legSons : f.sons === false ? 'nunca' : 'auto'; /* antes era `sons`, ligado para todos */ p.texto = ['letra', 'rapido', 'inteiro'].includes(f.texto) ? f.texto : 'letra'; p.aberturas = ['completas', 'curtas', 'desligadas'].includes(f.aberturas) ? f.aberturas : 'completas';
   p.legenda = num(f.legenda, .8, 1.6, 1); p.tremor = num(f.tremor, 0, 1, 1);
   h.checkpoint = cpLimpa(d.checkpoint, h.vencidas + 1); h.cpAto = cpLimpa(d.cpAto, h.vencidas + 1); h.mortesCp = int(d.mortesCp, 0, 999, 0);
   return h;
