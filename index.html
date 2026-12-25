@@ -26610,7 +26610,7 @@ function srvHandle(pid, m) {
       if (Math.hypot(m.o[0] - p.pos[0], m.o[1] - p.pos[1] - (p.crouch ? EYE_CROUCH : EYE_STAND), m.o[2] - p.pos[2]) > 3) return srvAnom(p, 'shot:origem'); // boca do cano fica a ~0,8 m da câmera
       if (!fichaOk(p.sb ||= {}, m.w, armaIv(m.w, wd) * .6)) return srvAnom(p, 'shot:cadencia');
       const e = (Array.isArray(m.e) ? m.e : []).slice(0, wd.pellets || 1).filter(vec3);
-      p.shotT = now; p.shotW = m.w; if (S.st.mode === 'zombies' && Z.on && Z.zint?.length && e.length) zintTiro(p, m.o, e); // O2-C04: tiro no barril
+      p.shotT = now; p.shotW = m.w; if (S.st.mode === 'zombies' && Z.on && Z.zint?.length && e.length && !(HS.on && pid !== 'h')) zintTiro(p, m.o, e); /* na história o barril é de quem convidou */ // O2-C04: tiro no barril
       broadcast({ t: 'shot', id: pid, w: m.w, o: m.o, e, sup: m.sup ? 1 : undefined, hv: m.hv && m.w === 'knife' ? 1 : undefined }, pid); break;
     }
     case 'zhit': {
@@ -36831,7 +36831,7 @@ function cleanProf(d) {
   return p;
 }
 function histLivre(p, criada) { // conta de antes da história continua com tudo aberto, jogando muito ou pouco. Vale a data da conta na nuvem; sem data é conta antiga
-  const t = criada?.toMillis?.() ?? (+criada?.seconds * 1000 || +criada || 0); if (t >= HIST.lancamento) return;
+  const t = criada?.toMillis?.() ?? (+criada?.seconds * 1000 || +criada || 0); if (t >= HIST.lancamento && load('histAntes', 0) !== 1) return; // ou navegador em que já se jogava antes dela
   if (PROF.uid && !p.hist?.livre) { p.hist = { ...(p.hist || {}), livre: true }; save('hist.' + PROF.uid, p.hist); }
 }
 const jaJogou = p => !!p && ['txp', 'xp', 'opened'].some(k => p[k] > 0) || Object.values(p?.st || {}).some(v => v > 0) || Object.keys(p?.wxp || {}).length > 0;
@@ -36881,10 +36881,10 @@ async function profOnUser(u) {
     let mig = 0; if (snap.exists()) { PROF.txpNuvem = Math.max(0, +snap.data().txp || 0); PROF.data = cleanProf(snap.data()); if (HIST.bloqueio) histLivre(PROF.data, snap.data().created); mig = SKM.n; const loc = load(profKey(), null); PROF.data.txp = Math.max(PROF.data.txp, Math.min(1e9, +loc?.txp || 0)); } /* o nível guardado neste navegador não regride */
     else { // conta nova: leva junto o que foi ganho como convidado neste navegador
       const guest = load('prof.guest', null);
-      const hg = load('hist.guest', null), hu = load('hist.' + u.uid, null), vai = h => [h?.recorde | 0, h?.vencidas | 0, +h?.visto || 0]; if (hg && (!hu || (([a, b, c], [x, y, z]) => a - x || b - y || c - z)(vai(hg), vai(hu)) > 0)) { save('hist.' + u.uid, hg); } // o progresso da história do convidado vai junto
+      const hg = load('hist.guest', null), hu = load('hist.' + u.uid, null), vai = h => [h?.recorde | 0, h?.vencidas | 0, +h?.visto || 0]; if (hg && (!hu || (([a, b, c], [x, y, z]) => a - x || b - y || c - z)(vai(hg), vai(hu)) > 0)) { save('hist.' + u.uid, hu?.livre ? { ...hg, livre: true } : hg); } // o progresso da história do convidado vai junto
       PROF.data = guest ? cleanProf(guest) : newProfile();
       const { txp, hist, ...ini } = PROF.data; await FB.F.setDoc(ref, { ...ini, ...(HIST_NUVEM && hist ? { hist } : {}), ...(TXP_NUVEM ? { txp: (PROF.txpNuvem = Math.min(txp || 0, 5000)) } : {}), name: PROF.name, created: FB.F.serverTimestamp() }, { merge: true });
-      if (guest && load('histAntes', 0) === 1) { PROF.data.hist = { ...(PROF.data.hist || {}), livre: true }; save('hist.' + u.uid, PROF.data.hist); save('histAntes', 0); }
+      if (HIST.bloqueio) histLivre(PROF.data, Date.parse(u.metadata?.creationTime) || Date.now()); /* login antigo sem documento também é conta antiga */
       if (guest) save('prof.guest', newProfile(0)); if (hg) save('hist.guest', null); /* só depois de a conta existir */
     }
     PROF.cloud = true; PROF.naoLida = false; PROF.status = ''; save(profKey(), PROF.data); nameSync(); frStart(); if (mig) profSave(true); // sk1: a nuvem também fica sem as skins tiradas
