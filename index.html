@@ -17935,7 +17935,7 @@ function buildMap(id) {
   const M0 = MAPS[id] || MAPS.arena, M = HS.on ? HS.m.mapa(id, M0) : M0; curMapId = MAPS[id] ? id : 'arena'; curMap = M; texZ = curMapId === 'vila'; // texturas da fase 3 só na Vila (o Sanatório recebe as dele na fase 5)
   texS = curMapId === 'sanatorio'; // 5B-1
   scene.remove(world); disposeGroup(world); world = a30Fixa(new THREE.Group()); scene.add(world); // O1-A30
-  o3SoltaMapa(); // O3-M1: caches por mapa largam o world anterior
+  o3SoltaMapa(); if (HS.on) rgSolta(); // O3-M1: caches por mapa largam o world anterior
   clearFx(); zClearDynamic(); MAP_ANIM = []; atmosReset();
   me.downed = false;
   scene.background = new THREE.Color(M.fogC ?? M.sky);
@@ -25665,11 +25665,17 @@ function getRemote(id) {
 // Arma na mão dos outros: um molde por modelo + skin e cada jogador recebe uma cópia leve (geometria e material do molde).
 // Montar a arma (procedural + modelo baixado) a cada troca de arma de outro jogador travava o quadro.
 const RGUN = new Map();
+const RGVELHO = []; // história: moldes trocados por outros; as cópias deles podem estar na mão de alguém até o mapa mudar
+function rgSolta() { // na troca de mapa, com os bonecos já soltos: libera na placa o que só os moldes velhos usavam (o three guarda os dados de toda geometria que ninguém solta). A do glTF e a dos moldes atuais ficam
+  if (!RGVELHO.length) return; const usa = new Set(), marca = o => { if (o.geometry) usa.add(o.geometry); };
+  for (const t of RGUN.values()) t.traverse(marca); for (const g of Object.values(FPC)) g?.scene?.traverse(marca);
+  for (const t of RGVELHO) t.traverse(o => { if (o.geometry && !usa.has(o.geometry)) o.geometry.dispose(); }); RGVELHO.length = 0;
+}
 function remoteGunTpl(mid, skin) {
   const k = mid + '|' + (skin || '') + (C.st?.mode === 'zombies' ? '|z' : ''), nl = Object.keys(FPC).filter(fpReady).length + B08.n; let t = RGUN.get(k); // O1-B08: + armas que ficaram prontas
   if (t && !t.userData.dl && nl > t.userData.nl) t = null; // chegou modelo baixado depois do molde: refaz
   if (t?.userData.b08 && !b08Ok(t.userData.b08)) t = null; // O1-B08: mapa novo e o modelo baixado ainda não ficou pronto nele: volta à procedural
-  if (!t) { B08.gate = true; try { t = gunModel(mid, false, skin); } finally { B08.gate = false; } t.scale.setScalar(1.1); t.userData.nl = nl; rgJunta(t); RGUN.set(k, t); t.userData.rk = k;
+  if (!t) { B08.gate = true; try { t = gunModel(mid, false, skin); } finally { B08.gate = false; } t.scale.setScalar(1.1); t.userData.nl = nl; rgJunta(t); if (HS.on && RGUN.has(k)) RGVELHO.push(RGUN.get(k)); RGUN.set(k, t); t.userData.rk = k;
     if (t.userData.dl || !FPM[fpw3(mid)?.m]) { const f = skin ? remoteGunTpl(mid, null) : t; // vx2: a conta é no molde sem skin (nome sem skin); a skin entra por cima neste
       if (f.userData.dl === t.userData.dl) vx3(t, 't|' + mid + (C.st?.mode === 'zombies' ? '|z' : '') + '|' + (t.userData.dl ? 'dl' : 'pr'), W[mid]?.pap || skin ? vxSkinM(W[mid]?.model, gunMats(W[mid]?.pap | 0, false, skin)) : null, W[mid]?.slot === 'knife' && t.userData.dl, f); } } // O4-D02; vx2: voxel grosso no ócio
   return t;
