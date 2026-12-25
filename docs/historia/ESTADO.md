@@ -11,7 +11,10 @@ Memória entre sessões (máximo 150 linhas). O histórico vai para `docs/histor
 ## Próxima ação exata
 Etapas 1 (telas, LA, legendas) e 2 (Vila, moradores, oito casos) prontas e jogadas pelo jogador simulado no Fácil, Normal e Difícil. Etapa 3 (som, vida, interiores) **escrita e ainda não vista rodando**: o PC está com o Jarvis até a orquestração avisar. Até lá, nenhum teste, navegador, foto ou medida.
 
-**PAUSADO em 25/12, 14h45, por ritmo de consumo.** Volta quando a orquestração chamar (previsto entre 17h e 18h). Nada aberto: tudo em commit local.
+**Escrito em 25/12 à noite, SEM VER RODAR** (PC com o financeiro; esperar a orquestração passar a vez):
+- **Chão pintado em pixel** (`pintaChao`, `mapa.js`): asfalto, calçada, ladrilho, grama, terra, água e sombra de contato em volta das construções, numa malha só. No meio fica o chão da Arena, com borda pontilhada. Conferir: alinhamento das ruas, tremido de longe, cor da grama, tempo para abrir o mapa.
+- **Placas numa folha só** (`juntaPlacas`, ligado por `junta: true` só em `bairro` e `noite`): cerca de 90 texturas viram poucas. Conferir: placa trocada, invertida ou com borda da vizinha; placas que brilham à noite.
+- Se passarem, os dois servem para as Partes DOIS a DOZE.
 - **Cinco pontos da orquestração** (primeira vista, ruas com gente, jeito de cada um, lojas por dentro, conversa de passagem): os cinco escritos, nenhum visto em jogo. Falta ver e ajustar cada um.
 
 **Quando o PC voltar, nesta ordem:**

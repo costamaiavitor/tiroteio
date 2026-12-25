@@ -1,5 +1,6 @@
 // O bairro da Parte UM: 184 × 168 m em volta da Arena, que fica no meio sem mudar (as Partes OITO e DOZE voltam a essas ruas).
 // Norte: a LA (fechada), o ferro-velho e a caixa d'água. Oeste: Vila dos Varais e córrego. Sul: praça, escola e trem. Leste: comércio, feira, cinema e a casa vazia.
+import { pintaChao } from '../mapa.js';
 const PI = Math.PI, OE = PI / 2, LE = -PI / 2; // giro das placas: OE = lê-se de quem está a leste dela; LE = de quem está a oeste; 0 = do sul; PI = do norte
 export const TAM = { w: 184, d: 168 };
 export const muroDaArena = b => (b.mat === 'wall' || b.mat === 'col') && (Math.abs(b.x) === 24.5 || Math.abs(b.z) === 20.5) || b.mat === 'floor';
@@ -50,8 +51,8 @@ const ARVORES = [[-10, 36], [10, 36], [-22, 63], [22, 64], [-22, 37], [22, 36], 
 const POSTES = [[-26, 7], [-26, -7], [26, 7], [26, -8], [-26, 34], [26, 34], [-26, 66], [26, 66], [-40, 6], [-54, -6], [-68, 6], [-80, -6], [46, 5.4], [60, -4.6], [-4, 33.4], [8, 67], [-46, 68], [54, 30], [-46, 38], [82, 5]];
 // ---------- o que é só desenho ----------
 export function vilaDecora(D, noite) {
-  const j = noite ? .95 : .3, chao = (x, z, w, d, cor, y = .012) => D.caixa(x, y - .03, z, w, .03, d, cor, { sombra: false });
-  const ASF = noite ? 0x2e3138 : 0x4a4a50, CAL = noite ? 0x6a6660 : 0xb0a698, TER = 0x9a7a54;
+  const j = noite ? .95 : .3, PISO = [], chao = (x, z, w, d, cor, y = .012) => y > .1 ? D.caixa(x, y - .03, z, w, .03, d, cor, { sombra: false }) : PISO.push([x, z, w, d, cor, TIPO[cor] || 'terra', y]);
+  const ASF = noite ? 0x2e3138 : 0x4a4a50, CAL = noite ? 0x6a6660 : 0xb0a698, TER = 0x9a7a54, TIPO = { [ASF]: 'asfalto', [CAL]: 'pedra', 0xb8a890: 'pedra', 0xb98f6a: 'ladrilho', 0xc89e78: 'ladrilho', 0x5f8a42: 'grama', 0x7f9a52: 'grama', 0x4f93a8: 'agua', 0x1e3a4e: 'agua', 0x9fd0dc: 'liso', 0x7a94a8: 'agua', 0xd8c890: 'tinta', 0xe8e2d2: 'tinta', 0xf0ead8: 'tinta', 0x3f7a6a: 'asfalto' };
   // ruas e calçadas
   for (const [x, z, w, d] of [[-60, 0, 66, 9], [58, 0, 62, 9], [0, 28, 60, 8], [-30.5, 0, 8, 160], [30.5, 25, 8, 110], [46, 68.6, 90, 5]]) { chao(x, z, w + (w < 10 ? 3.6 : 0), d + (w < 10 ? 0 : 3.6), CAL, .006); }
   for (const [x, z, w, d] of [[-60, 0, 66, 9], [58, 0, 62, 9], [0, 28, 60, 8], [-30.5, 0, 8, 160], [30.5, 25, 8, 110], [46, 68.6, 90, 5]]) chao(x, z, w, d, ASF, .014);
@@ -116,6 +117,7 @@ export function vilaDecora(D, noite) {
   D.placa(-67.5 + 28, 2.2, -24.8, 4.4, .7, 'FERRO-VELHO', { fundo: '#5a3a26', cor: '#ffc85a' }); for (let i = 0; i < 30; i++) D.tubo(-80 + (i * 13.7) % 46, 0, -80 + (i * 9.1) % 50, .34, .22, 0x1c1c20, { lados: 10 }); D.caixa(-56, 5, -55.4, .4, 3.4, .4, 0xb87a2a); D.caixa(-51, 8.2, -55.4, 11, .4, .4, 0xb87a2a); D.caixa(-46.2, 5.6, -55.4, .06, 2.6, .06, 0x1c1c20); D.tubo(-46.2, 5.2, -55.4, .8, .35, 0x4a4a52);
   // vida miúda: vasos, lixeiras, caixas de correio, pombos parados, poças
   for (const [x, z] of [[36.6, 35], [36.6, 45], [36.6, 55], [36.6, 64.6], [-24.6, 24], [24, 24], [-40, 25], [-49, 25], [60, 8], [-22, 68], [-6, 66.6]]) { D.tubo(x, 0, z, .34, .45, 0x8a4a34, { r2: .42 }); D.caixa(x, .45, z, .7, .6, .7, 0x4f7a3a); D.caixa(x + .15, 1, z, .16, .16, .16, 0xe06a9a, { sombra: false }); } for (const [x, z] of [[25.2, 40], [-25.2, 40], [25.2, 60], [-25.2, 60], [36.4, -2 - 3.4], [-39, 6]]) { D.tubo(x, 0, z, .3, .9, 0x2f6a4e, { solido: true }); } for (const [x, z] of [[-34, 10], [33, -14], [12, 25.4], [-52, 3], [34, 58]]) chao(x, z, 1.8, 1.2, 0x7a94a8, .022);
+  pintaChao(D, { w: TAM.w, d: TAM.d, base: noite ? 0x3f4a38 : 0x86924e, buraco: [49, 41], R: PISO.sort((a, b) => a[6] - b[6]) }); // o sort não troca a ordem de quem tem a mesma altura
 }
 // o varal: cada linha atravessa a viela. A do meio (x -65) é a mensagem: 4 peças coloridas na ordem do cadeado
 export const VARAIS = [[-51, 4.4, [0xf0ead8, 0x6a8ab0, 0, 0xf0ead8, 0xb0a0c0, 0xd8c0a0, 0, 0xf0ead8]], [-65, 4.4, [0, 0xd8a83a, 0, 0xc0268b, 0x3f8a4a, 0, 0xc0392b, 0]], [-78.6, 4.4, [0xf0ead8, 0, 0x8a6a4a, 0xf0ead8, 0, 0x5a7a9a, 0xf0ead8, 0]]];
