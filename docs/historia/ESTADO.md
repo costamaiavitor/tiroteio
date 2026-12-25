@@ -2,54 +2,25 @@
 
 Memória entre sessões (máximo 150 linhas). O histórico vai para `docs/historia/<id>.md`.
 
-## Onde estamos
-- **Fase 0 e Parte UM**: motor, ganchos e a Parte UM de ponta a ponta (primeira versão). Falta fechar a Fase 0 (lista abaixo).
-- **Partes 2 a 12**: escritas em paralelo por agentes, cada um só nos seus `partes/pNN.js` e `textos/pNN.js`, pelo `guia-partes.md`.
-- **Regra 12 mudada pelo Caio em 21/12/2026**: não esperar ele jogar no fim da 0.7 nem de cada parte; o robô e os revisores jogam. `HIST.duracao` só muda com tempo medido por gente. **Push e merge**: em 21/12/2026, depois de ler que os dois dependiam do ok dele, o Caio respondeu na própria sessão: "faça independente do meu ok, se não tiver bom eu testo no jogo e peço depiis para voce mudaar". Leitura: não parar para pedir ok, e juntar na `main` **só no fim da Fase 14**, com o portão inteiro cumprido, nenhum achado crítico ou alto aberto e nenhuma falha nova contra a main. Nada de `--force`. Se ele disser o contrário, vale o contrário. `firestore.rules` continua com o Vitor e dependência nova continua fora.
+## Onde estamos (25/12/2026)
+- **No ar:** história completa, sozinho e com amigos, mais o adiamento da trava (`main` = `b18e900`). Histórico: `estado-ate-25dez.md`.
+- **Agora: refazer o começo (Parte UM)**, a pedido do Caio depois de jogar no Difícil. Plano e os 11 itens: `planos/comeco-novo.md`. Trabalho em `C:\dev\tiroteio-amigos`, branch `historia-amigos`, só local.
+- **Publicar o começo novo exige o sim do Caio na conversa.** Nesse dia, pôr a data de verdade em `lancamento` (`historia_config.js`; hoje 2099).
+- Depois da UM: uma página do que aprendi, e DOIS a DOZE do mesmo jeito, uma por vez.
 
 ## Próxima ação exata
-**25/12/2026, 6h:** jogo final `0017104`. Suíte, revisão, bloqueio e memória com convidado fechados sem falha média ou maior. Autorização do Caio, nesta conversa: "Pode publicar com o multiplayer, quando a memória, a revisão e os testes fecharem sem falha crítica, alta ou média." **PUBLICADO às 6h em `main` (`2637751`)** e conferido no endereço oficial: mata-mata, rounds e zumbis abrem, a história começa, o segundo jogador entrou pelo convite (2 de 4), sem erro de página. Ponto de volta: `volta-main-25dez` (`c5757d1`). Se quebrar: `git revert` e novo push. Falta depois disso: conferência com 20 + 10 agentes.
+Etapas 1 (telas, LA, legendas) e 2 (Vila, moradores, oito casos) prontas e jogadas pelo jogador simulado no Fácil, Normal e Difícil. Etapa 3 (som, vida, interiores) **escrita e ainda não vista rodando**: o PC está com o Jarvis até a orquestração avisar. Até lá, nenhum teste, navegador, foto ou medida.
 
-**RETOMADO em 23/12/2026, 22h15 (Caio, pela orquestração). Sem agentes até ela avisar que o Jarvis liberou a vez.**
-- **As cinco situações, etapa por etapa:** fechadas. Defeitos do jogo: as mortes seguidas zeravam quando a etapa guardava de novo no mesmo ponto, e a ajuda não ligava (motor, com prova em `historia-casos`); o Pratinha não percebia quem encostava nele. O resto era o jogador simulado: avançava até a porta dos inimigos (CINCO `leva1`, DOZE `defesa`), não parava para ouvir (ONZE `galeria`), trocava de casa à toa (OITO `escuro`). A antena da CINCO travou 1 vez e passou 3; causa não achada.
-- **Dizer no relatório:** no Difícil, com barricada na ladeira, latas no beco e os moradores no fundo, quem avança na `leva1` morre quase sempre; quem segura a posição passa sem morrer.
-- **Partidas inteiras, 23/12 22h41:** doze partes no Difícil e no Fácil, 24 de 24 (caminho A, sem robô); CINCO, OITO, ONZE e DOZE de novo no Normal; `historia-motor` 12/12, `historia-casos` 22/22.
-- **24/12, madrugada, o Caio dorme:** não perguntar nada, não publicar nada; jogo mudo e sem janela. Pedido novo, na frente do fechamento: **`planos/checkpoints-e-slots.md`** (parte A agora; B só na 13B).
-- **Velocidade:** doze partes medidas e `bench.sh` feito (Médio dentro da meta). Baixo: arena, dust e favela 23% a 41% piores com o PC ocupado; repetir com `perf/bench2.sh` e PC calmo. Tranco das aberturas: era a faca montada no meio da cena; agora sai na tela de carregar (`facaPronta`).
-- **Suíte inteira terminou em 24/12, 7h39** (`suites/fim24/_resumo.txt`): 100 de 104 arquivos sem falha. `campanha-balanco` e `lore` já falhavam na base. `partida-arma-real`: a `main` falha igual (1 em 3, a espingarda Nova demora a baixar), não é da branch. `protecao-spawn`: resolvido. Com 1.200 voltas por lado e as mesmas sementes, o bot fere 291 (branch) e 294 (`main`) e mata 52 e 44: igual. O teste é que era instável; agora o jogador renasce antes da medida (6 de 6, e continua falhando se a vida do matador some do jogo). **Suíte sem falha nova contra a `main`.** **Bench no Baixo feito (24/12):** arena −9%, dust −3%, favela −10%, 8 medições por lado (`suites/bench24/`); meta de 10% cumprida. Próximo: `memo2h.mjs`, só com aviso. Sem agentes; banca só depois do reset semanal; memória de 2 h só com aviso da orquestração; bench no Baixo um mapa por vez.
-- **Passou nesta noite:** `historia-campanhas` 8 de 8 (com duas abas), isolada, motor, menu, atrito, confuso, bloqueio, partida, memoria; `historia-casos` 23 de 23; `historia-volta` UM, SEIS e ONZE; as 12 partes no jogador simulado (a trava da `galeria` foi corrigida depois: 10 de 10 até ela; a ONZE inteira ainda não foi jogada de novo).
-- **Próximo passo, nesta ordem:**
-  1. FEITO: aviso de "NÃO SALVOU" (`historia-campanhas` 9 de 9; motor, menu, textos e a ONZE inteira passam).
-  2. FEITO: suíte inteira, sem falha nova.
-  3. **Suíte inteira e depois a memória de 2 h, encadeadas (24/12).** Em segundo plano: `node docs/historia/suites/cadeia.mjs`. Andamento em `suites/cadeia.txt`; suíte em `suites/pos-vazamento/`. A memória só começa se falharem apenas `campanha-balanco` e `lore`, com os mesmos nomes do `fim24`.
-     - **Parar tudo (o Caio vai jogar):** criar o arquivo vazio `docs/historia/suites/PAUSA` e esperar `RODANDO` sumir. A suíte espera entre dois arquivos e segue quando `PAUSA` for apagado. A memória fecha o navegador em até 1 min, grava o resumo como PARADA e **não continua sozinha**: apagar `PAUSA` e rodar `MINUTOS=140 node docs/historia/suites/t.mjs docs/historia/suites/memo2h.mjs`.
-     - **Antes** (`suites/memo24-antes/`, interrompido aos ~52 min por decisão da orquestração): +299 MB/h, +1.011 geometrias/h, +23.903 texturas/h.
-     - **Dois vazamentos achados e corrigidos (24/12, `25c5b23`):**
-       1. `index.html`, fim do `warmUp`: M4, AWP e M1911 do aquecimento ficavam com o esqueleto na placa, 32 texturas por mapa montado. **Já existia na `main`** (medido: 8 mapas, +256).
-       2. `motor.js`, `monta`: os adversários do Teste eram esquecidos com `R.clear()`, sem sair da cena. É da história.
-     - Depois, em 3 voltas de 59 mapas: texturas 224, 226, 228; geometrias 382, 406, 422; memória 399, 366, 373 MB. Prova: `tests/historia-vazamento.test.mjs` (falha sem a correção, inclusive confere as armas na mão por pixel).
-     - Sobra pequena, da `main`, não mexida: moldes de zumbi e 2 placas de nome por visita a um mapa. Arquivos afetados: 11, 88 testes, sem falha.
-  4. Banca com os roteiros de `banca-final.md`, e fechar `relatorio.md`.
-- **13B em `C:\dev\tiroteio-amigos` (24/12, 16h30):** pronta e provada em navegador (convite pelo menu, 7 de 7 da rede, 12 partes, vagão), `HIST.amigos` desligado. Parte CINCO jogada inteira a dois, 3 vezes completa (`tests/historia-amigos-joga.test.mjs`, 10 min). **Juntada em `modo-historia` às 18h15, só local.** Voltar: branches `volta-historia-24dez` e `volta-amigos-24dez`. Falta sobre o código junto: suíte e memória; **suíte e memória de 2 h só com aviso da orquestração**. 25/12: banca única, relatório, teste do Caio. Testes leves: só `historia-{amigos-espelho,amigos-regras,amigos-sala,amigos-visita,estado,roteiro,textos}`; o resto abre navegador.
-- **Decidido sem o Caio (24/12; pela orquestração, ele disse às 16h10 para decidirmos e ver na volta):** o convidado vê a câmera da cena; juntar a 13B ao individual localmente. **Limite registrado, não mexer:** no Teste da UM o convidado só assiste.
-
-**Situação em 23/12/2026** (o PC desligou às 02:30 e 02:51; a fila recomeçou): lanterna corrigida (cena de dia, corte de câmera e lugar claro). **Parte UM fechada** (`1.md`). **Agora:** desempenho (medir antes e depois), fechar o individual num commit, 13B e Fase 14. Antes disso, em 22/12:
-- **Suíte inteira da branch terminou** (sobre `f15fe8f`): duas regressões de verdade, corrigidas no jogo: `controles` (a tecla da caderneta gerava aviso; agora a tecla da história cede sozinha, `bindCede`) e `telas-menu` (o botão História fazia a coluna rolar em 1280x720). Fora isso, só as falhas da base (`campanha-balanco`, `lore`). A suíte inteira roda de novo na Fase 14, sobre o código final.
-- **Roupa dos personagens** (`vestir.js`): o jogo sorteava o avatar pelo id e a Célia era um soldado barbudo. Agora sai do retrato, e fica pronta na tela de carregar.
-- Cena `envelope` refeita e vista em foto. Roteiros de ataque do hacker e do sênior sem achado aberto; viraram `tests/historia-atrito.test.mjs`.
-- **No menu (`PRONTAS`): UM a DOZE, e o bloqueio dos modos ligado** (`34f4e72`, 23/12). NOVE a DOZE provadas nos três caminhos, com robô, morrendo e saindo; banca completa, 1 alto (maré da fonte) corrigido. `historia-volta` volta a cada ponto salvo; `historia-inteira` joga da UM à DOZE nas 18 combinações. Ficou para depois: texto de barra e placa fora de `textos/`, uns números do chefe da DOZE fora de `HIST`, malhas repetidas entre partes, código morto (`void`).
-- `historia-robo` ganhou `HIST_MORRE=1` (morre em cada checkpoint) e `HIST_SAI=1` (fecha e continua em cada etapa), para a Fase 13.
-
-**Pedido novo do Caio (22/12, repassado por outra sessão com as palavras dele):** "deixar o jogo leve, jogabilidade confortável e nada de delay ou peso, e o modo história ter a versão multiplayer ou individual; se for multiplayer o KD soma, loot compartilhado e afins; muito cuidado com regressão e sempre usar as skills". Como entra no plano:
-- **Leveza e conforto: valem já, em cada parte.** Medir antes de mexer (quadro médio e piores, engasgo, memória por troca de mapa, carga, atraso da tecla). Metas da regra 13 mantidas. Números antes e depois no relatório.
-- **Fase 13B, história com amigos: só depois do individual pronto e provado**, em commits próprios, antes da Fase 14. Desenho curto em `docs/historia/planos/13b-amigos.md` antes do código. Atrás da chave `HIST.amigos` (desligada até estar provada com 2 ou mais navegadores, com queda e reconexão).
-- **Ordem confirmada pelo Caio (22/12):** "foque primeiro no single player e quando estiver perfeito o single player, foque na multiplayer no modo história". Nada de multiplayer (nem código, nem agente) até o individual fechar: 12 partes provadas sem robô onde ele pula, duas ondas de revisão, zero achado crítico ou alto, desempenho na meta e suíte sem falha nova. Aí, um commit marca o individual fechado, e o multiplayer parte dele, rodando os testes do individual a cada bloco.
-- **Muda a regra "nunca abre sala"**: vale só para o individual, onde os testes seguem exigindo zero `Peer`.
-
-1. Fechar as partes pelo portão abaixo, poucas por vez, na ordem do roteiro.
-2. Fechar a Fase 0 e a Parte UM (lista em "Problemas abertos").
-3. Receber cada parte pelo portão abaixo. As doze estão escritas; a onda 1 começou em 21/12 pelas Partes OITO, DEZ, ONZE e DOZE (`docs/historia/revisoes/`).
-4. Fase 13 (desbloqueios §2.7), 14 (polimento), suíte inteira de novo, bench, banca final, `relatorio.md` e o pedido de merge.
+**Quando o PC voltar, nesta ordem:**
+1. Testes curtos: `historia-campanhas` (corrigido o aviso de "voltou a salvar", que tinha ficado mudo), textos, motor, menu, casos.
+2. Ver em imagem e em movimento: primeira vista do bairro (praça, gente e o prédio da LA ao fundo); cada ocupação (varrer com vassoura, dominó sentado, massa, corte, costura, horta); pombos fugindo; roupa ao vento; folhas; fumaça; as quatro lojas por dentro.
+3. Ouvir: volume de cada som de lugar contra as falas; passo em madeira, grama, água, terra e pedra; o tema não pode cansar.
+4. Conversa ouvida de passagem some com a distância e não cobre o aviso de examinar.
+5. Moradores no prólogo, nos Dias e no Dia 48 não atrapalham a cena nem o gato.
+6. Homem do guarda-chuva: perseguição e cartão no chão. Corrida até o banco com o Caíque.
+7. Medida curta de quadros e desenhos contra `b18e900`, avisando antes a orquestração. Se cair, cortar desenho ou tamanho.
+8. Bairro com um amigo (`historia-amigos-*`; a fila parou depois do espelho); campanha salva antiga abre no `bairro`.
+9. Parte UM inteira no Fácil e no Difícil; memória; um ou dois revisores de fora ("dá vontade de continuar?").
 
 ## Agora (22/12, depois da pausa)
 - **Economia pedida pelo Caio**: "peça que seja uma economia bem efetiva para durar as 5 horas de seção"; "Agentes apenas se uma skill utilizar mas se for por conta própria não use mesmo". Uma parte por vez, nesta sessão, saída filtrada. Os onze agentes autores foram parados; o trabalho deles está na árvore, sem commit.

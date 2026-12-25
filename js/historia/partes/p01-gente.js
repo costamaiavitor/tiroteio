@@ -21,7 +21,7 @@ const ESC = { Estudante: .9, Juninho: .74, Caíque: .94, Bia: .92, Léo: .9, Dud
 export function vila(h, dados) { // dados: { falas: { nome: [[se(V), id]…] }, padrao: { nome: [ids] }, pares: [{ quem, ids, se }], casos: { id: { nome, obj(V), onde } } }
   const v = h.vars, M = h.M, V3 = M.api.THREE.Vector3, G = new Map(), me = M.api.me, casos = dados.casos; let ocupado = false, tPar = 6;
   const jog = () => { const L = [me.pos]; for (const p of M.api.S.players.values()) if (p.id !== 'h' && p.alive && Array.isArray(p.pos)) L.push({ x: p.pos[0], z: p.pos[2] }); return L; }, dist = p => Math.min(...jog().map(q => Math.hypot(p.x - q.x, p.z - q.z)));
-  for (const [nome, R] of Object.entries(ROTINA)) G.set(nome, { nome, tipo: 'gente', R, i: 0, t: R[0][4] * (.3 + Math.random() * .7), p0: new V3(R[0][0], 0, R[0][1]), a: null, L: [], fixo: null, get pos() { return this.a?.vivo ? this.a.pos : this.p0; } });
+  for (const [nome, R] of Object.entries(ROTINA)) if (!dados.sem?.includes(nome)) G.set(nome, { nome, tipo: 'gente', R, i: 0, t: R[0][4] * (.3 + Math.random() * .7), p0: new V3(R[0][0], 0, R[0][1]), a: null, L: [], fixo: null, get pos() { return this.a?.vivo ? this.a.pos : this.p0; } });
   const V = {
     G, h, dist, get livre() { return !ocupado; }, quem: n => G.get(n), c: k => v['c_' + k] ||= {}, resolvido: k => h.resolvidos.includes(k), aberto: k => !!v['ab_' + k] && !h.resolvidos.includes(k), get feitos() { return Object.keys(casos).filter(V.resolvido).length; }, facil: h.dif === 0, dificil: h.dif === 2,
     // assunto de um caso com um morador: gen() roda a conversa; se() diz quando existe. Devolve quem apaga
@@ -35,11 +35,11 @@ export function vila(h, dados) { // dados: { falas: { nome: [[se(V), id]…] }, 
     *fecha(caso) { yield h.resolvido(caso, casos[caso].nome); if (v.ativo === caso) v.ativo = Object.keys(casos).find(V.aberto) || ''; V.mostra(); h.guarda(); },
     mostra() { const ab = Object.keys(casos).filter(V.aberto), at = V.aberto(v.ativo) ? v.ativo : ''; if (at) { h.objetivo(casos[at].obj(V), casos[at].nome, ab.length > 1 ? [[h.t(ab.length > 2 ? 'p1.o.outros' : 'p1.o.outro').replace('#', ab.length - 1), false]] : []); h.pensar(casos[at].pensar?.(V)); } else dados.livre(V); M.focos = {}; },
   };
-  M.casos = { V, lista: () => Object.keys(casos).filter(k => v['ab_' + k] || V.resolvido(k)).map(k => ({ id: k, nome: h.t(casos[k].nome), feito: V.resolvido(k), ativo: v.ativo === k, obj: V.resolvido(k) ? '' : h.t(casos[k].obj(V)), pistas: casos[k].pistas.filter(p => h.hist.pistas.includes(p)).map(h.t) })), segue: V.segue };
+  if (!dados.mudo) M.casos = { V, lista: () => Object.keys(casos).filter(k => v['ab_' + k] || V.resolvido(k)).map(k => ({ id: k, nome: h.t(casos[k].nome), feito: V.resolvido(k), ativo: v.ativo === k, obj: V.resolvido(k) ? '' : h.t(casos[k].obj(V)), pistas: casos[k].pistas.filter(p => h.hist.pistas.includes(p)).map(h.t) })), segue: V.segue };
   // ---------- conversa ----------
   const comum = g => { const L = (dados.falas[g.nome] || []).find(([se, id]) => !h.hist.falas.includes([].concat(id)[0]) && se(V)); if (L) return [].concat(L[1]); const P = dados.padrao[g.nome]; if (!P) return null; g.n = (g.n ?? -1) + 1; return [P[g.n % P.length]]; };
   const temas = g => g.L.filter(o => !o.se || o.se());
-  for (const g of G.values()) h.paralelo((function* () {
+  if (!dados.mudo) for (const g of G.values()) h.paralelo((function* () {
     for (;;) {
       if (h.robo) yield h.ate(() => temas(g).length && !ocupado);
       yield h.usar(g, { txt: 'ui.falar', raio: 3.1, alt: g.nome === 'Duda' ? .9 : 1.3, se: () => !ocupado && !g.mudo });
@@ -57,6 +57,8 @@ export function vila(h, dados) { // dados: { falas: { nome: [[se(V), id]…] }, 
       const long = Math.hypot(a.pos.x - s[0], a.pos.z - s[1]) > 1.1; if (long) { if (a.pose) a.pose = ''; if (a.modo !== 'vai' || g.rumo !== s[0] + ',' + s[1]) { g.rumo = s[0] + ',' + s[1]; M.atores.vai(a, [s[0], s[1]], g.nome === 'Corredor'); } continue; }
       const pose = s[5] || '', fixa = pose === 'domino' || pose === 'sentado' || pose === 'corta'; if (a.pose !== pose) a.pose = pose; if (fixa) { a.pos.x = s[0]; a.pos.z = s[1]; } /* senta no banco, não ao lado */ if (dist(a.pos) < 4.2 && !fixa) { a.modo = 'olha'; if (pose !== 'cruza' && pose !== 'costas' && pose !== 'bolso' && dist(a.pos) < 2.6) a.pose = 'conversa'; } else { a.modo = 'parado'; a.yaw = a.yaw0 = Math.atan2(-(s[2] - a.pos.x), -(s[3] - a.pos.z)); } if (!g.fixo && s[4] && (g.t -= .3) <= 0) { g.i = (g.i + 1) % g.R.length; g.t = g.R[g.i][4]; } } } })());
   // ---------- eles conversam entre si: passa quem quiser ouvir ----------
-  h.paralelo((function* () { for (;;) { yield h.espera(1); if (h.robo) return; if (ocupado || (tPar -= 1) > 0 || M.dlg || M.esc || M.nota) continue; const L = dados.pares.filter(p => { const [a, b] = p.quem.map(n => G.get(n)); return a.a && b.a && !h.hist.falas.includes(p.ids[0]) && (!p.se || p.se(V)) && a.a.modo !== 'vai' && Math.hypot(a.pos.x - b.pos.x, a.pos.z - b.pos.z) < 9 && Math.min(dist(a.pos), dist(b.pos)) < 9; }); if (!L.length) continue; tPar = 9; const Q = L[0].quem.map(n => G.get(n)), r = yield h.qualquer([h.diz(L[0].ids), h.ate(() => ocupado || Math.min(...Q.map(g => dist(g.pos))) > 13)]); if (r[1] && !ocupado) M.hud.legLimpa(); /* foi embora: a conversa fica para trás */ } })());
+  h.paralelo((function* () { for (;;) { yield h.espera(1); if (h.robo || dados.mudo) return; if (ocupado || (tPar -= 1) > 0 || M.dlg || M.esc || M.nota) continue; const L = dados.pares.filter(p => { const [a, b] = p.quem.map(n => G.get(n)); return a.a && b.a && !h.hist.falas.includes(p.ids[0]) && (!p.se || p.se(V)) && a.a.modo !== 'vai' && Math.hypot(a.pos.x - b.pos.x, a.pos.z - b.pos.z) < 9 && Math.min(dist(a.pos), dist(b.pos)) < 9; }); if (!L.length) continue; tPar = 9; const Q = L[0].quem.map(n => G.get(n)), r = yield h.qualquer([h.diz(L[0].ids), h.ate(() => ocupado || Math.min(...Q.map(g => dist(g.pos))) > 13)]); if (r[1] && !ocupado) M.hud.legLimpa(); /* foi embora: a conversa fica para trás */ } })());
   return V;
 }
+// só a vida da rua, sem conversa nem caso: para as cenas em que o jogador tem outra coisa a fazer
+export const ruaViva = (h, sem) => h.robo ? null : vila(h, { mudo: true, sem, falas: {}, padrao: {}, pares: [], casos: {}, livre() {} });
