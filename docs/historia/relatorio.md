@@ -21,7 +21,7 @@
 | Campanhas | `historia-campanhas`, no navegador | 8 de 8, com duas abas abertas em campanhas diferentes |
 | Velocidade em placa de vídeo | `perf.mjs`, RTX 4050, Médio, limite de 60 | quase tudo perto de 60 FPS; vila (DOIS) 45 a 49, `alas` (ONZE) 48, barraco (SETE) 49, fila e jardim (TRÊS) 54. Aberturas da DOIS, SETE e DOZE: 52 a 60 FPS, maior engasgo de 90 ms. Sobram engasgos únicos de 0,1 a 0,6 s em algumas etapas |
 | Comparação com a `main` | `tools/bench/bench.mjs` | Médio: dentro dos 10%. Baixo: também dentro. Arena −9%, dust −3% e favela −10% (mediana de 8 medições por lado, alternadas, PC calmo, 24/12); mapas de zumbi, armazém e neve medidos antes. Os 23% a 47% a mais de antes eram do PC ocupado. Nesses mapas o quadro leva uns 1,5 ms e varia muito, então o número diz "não piorou", não "melhorou" |
-| Memória em 2 horas, com um convidado conectado | `memo-amigo.mjs` | MEMORIA_AQUI |
+| Memória em 2 horas, com um convidado conectado | `memo-amigo.mjs` | passa, sobre `0017104`: 148 min, 4 voltas, 639 etapas, 0 erros. Anfitrião +20 MB/h e convidado +36 MB/h (limite: 100 MB em 2 h). A contagem de geometrias ainda sobe cerca de 100 por hora e a de texturas 220 por hora; a memória quase não acompanha. O convidado estava jogando em 361 das 639 etapas |
 | Suíte inteira contra a `main` | um arquivo por vez, 113 arquivos, sobre `b2697f4` | nenhuma falha nova. 109 sem falha; `campanha-balanco` e `lore` falham igual na `main`; `historia-bloqueio` era erro de data do teste, corrigido, 9 de 9; `pausa-solo` falhou uma vez e passou 3 de 3 sozinho nas duas versões. Instáveis em noites anteriores: `recarga-3p` e `carga-acoes`, este igual na `main` (3 em 6 nas duas) |
 | Banca final | 4 revisores e mais 1 que releu as correções, só leitura | 0 crítico, 2 altos e vários médios, todos corrigidos; os baixos abertos estão em `banca-final.md` |
 | História com amigos | navegadores de verdade na mesma máquina | convite pelo menu, tiro, queda e volta, troca de mapa, expulsar, fim de parte e saída do anfitrião; as 12 partes abrem para o convidado; a CINCO foi jogada inteira a dois |
@@ -45,6 +45,7 @@
 
 ## O que vale saber
 - **Para contar ao Vitor: a `main` tem um vazamento de memória de vídeo.** A cada mapa montado, em qualquer modo, sobram 32 texturas do esqueleto da M4, da AWP e da M1911 usadas no aquecimento. São pequenas e só somem ao recarregar a página. A correção é uma linha no fim do `warmUp`, no `index.html`, e vai junto com esta publicação (`25c5b23`).
+- **Só com amigos, corrigido (`0017104`):** os moldes trocados da arma na mão do outro jogador ficavam na placa a cada mapa. Depois da correção, 19 arquivos de teste tocados rodaram sem falha; a suíte inteira é de antes dela (`b2697f4`).
 - **Outro do mesmo tipo, também corrigido aqui (`b2697f4`):** o aquecimento dos mapas de zumbi guardava 84 cópias de materiais por mapa. Nos modos antigos quase não pesava, porque sair da partida recarrega a página.
 - **Para o Vitor, não mexido:** a primeira troca para a faca dá um tranco de 2 a 4 s em algumas vezes, igual na `main`.
 - Conta criada antes de 26/12/2026 fica com todos os modos abertos (`HIST.lancamento`).
