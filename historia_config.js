@@ -1,7 +1,7 @@
 // Balanceamento e ritmo do modo história "O Caso 413": TODOS os números da história ficam aqui (padrão do zumbi_config.js).
 // Quem importa: js/historia/*.js (carregados só ao entrar na História) e os testes. Os números do zumbi continuam no ZBAL.
 export const HIST = {
-  lancamento: Date.UTC(2026, 11, 26, 3), // publicação com folga (26/12, 0h de Brasília): conta criada antes disto fica com todos os modos abertos
+  lancamento: Date.UTC(2099, 0, 1), // trava adiada (Caio, 25/12/2026) até o começo novo da história ir ao ar: aí, pôr a data real. Conta criada antes disto fica com todos os modos abertos
   amigos: true, // história com amigos (Fase 13B): provada com 2 navegadores; false esconde o convite
   bloqueio: true, // cadeado dos modos por parte (§2.7 do roteiro), só para conta nova com login: ligado na Fase 13. false abre tudo
   nuvem: false, // o campo hist só sobe para a nuvem depois de o Vitor publicar o firestore.rules (padrão do AV_NUVEM)
