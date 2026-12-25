@@ -11,6 +11,8 @@ Memória entre sessões (máximo 150 linhas). O histórico vai para `docs/histor
 - Parte UM do começo ao fim no jogador simulado, oito casos; doze partes com robô; sete campanhas gravadas na versão anterior abrem no lugar certo.
 - Campanhas, menu, casos, motor, bloqueio, isolada, vazamento, volta, atrito, confuso, textos; amigos (rede, sala, visita, menu, regras, partes); mata-mata, partida em rodadas, zumbis: sem falha. Três testes mudaram porque o pedido mudou: aviso de salvo uma vez por etapa e casos na aba Casos.
 - Quadros por segundo no bairro, 1920x1080, antes e agora: RTX 4050 Médio 670 e 270, Alto 220–330 e 160–220; Intel integrada Baixo 168 e 148, Médio 110 e 85.
+- Andando pelo bairro (`suites/comeco/anda.mjs`, duas voltas): RTX Médio pior trecho 171 (esquina da vila), um quadro acima de 33 ms, na largada; Alto 143 (feira e volta do comércio), quatro quadros acima. Integrada Médio pior 61 (praça) e 66 (volta da Vila dos Varais, cerca de 25 quadros acima de 33 ms por passada, tranco pequeno que se repete: **investigar**); Baixo pior 90.
+- A OITO não usa o bairro novo. Na DOZE, só a última cena (`ultima`, sem combate): RTX Médio 567 e 313; integrada 122 e 93. Vista em imagem.
 - Memória em 36 trocas de mapa: 186 MB antes, 200 MB agora, sem subir.
 
 ## Próxima ação exata
