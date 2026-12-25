@@ -78,3 +78,20 @@ Cada um usa um verbo diferente. A resposta sempre dá para deduzir com o que est
 
 ## O que o Caio pode querer rever
 Tamanho (16 vezes em área, não 500); nomes dos moradores; quatro casos para o Dia 48; o guarda-chuva como disfarce.
+
+## Desenho fechado dos casos (para codar)
+Regras de cânone: o Caíque tem 16 anos e é irmão do Juninho; o apito do Juninho é item da Parte UM (as Partes QUATRO e OITO usam); a frase "a lua é minha" era da avó da Bia, e a escolha `segredoBia` continua; ids salvos `bicicleta`, `muro` e `terno` não mudam. Novos: `pao`, `luz`, `varal`, `radio`, `gatos`.
+
+- **bicicleta**: some toda noite e volta suja antes do sol. Barro azul no pneu (só existe no córrego), marca de queda, curativo de foguete no chão da casa dos barcos, caderno "TREZE METROS SEM CAIR". Suspeitos Zito (rodas do carrinho), Duda, Caíque; no Difícil o Tião também. Prova: quem tem curativo de foguete no cotovelo. Final jogado: correr ao lado do Caíque na quadra, perto do banco, sem deixar cair. Prêmio: o apito.
+- **muro**: altura da letra, tinta que escorre para a esquerda (mão esquerda), sola de sapatilha, cartaz do Cine Lua com a mesma frase e um canhoto de ingresso velho. Suspeitos Bia, Tonhão, Léo. Contradição e a escolha do segredo.
+- **pao**: some um pão por dia e aparece uma moeda no balcão. Farinha no chão, pegadas até o vagão 88. Quem leva é o cachorro Farofa, para uma ninhada de gatos. Quem paga fica em aberto: a moeda cheira a lavanda (é a Célia; no saguão ela pergunta dos gatinhos, e o jogador junta sozinho).
+- **luz**: o poste da praça apaga quando o Anselmo está perdendo no dominó. Três horários de testemunhas, um fio do pé da mesa até a caixa do poste.
+- **varal**: as peças da linha do meio são um código. Tabela de cores na Costura, cadeado de 4 números no coreto, carta de amor da Marlene para o Tião. Entregar ou deixar.
+- **radio**: música na casa vazia, achada pelo som. Dentro: rádio com relógio, marcas de tripé, copinhos de café e a janela virada para o quarto do Dan. Riscos na parede: 1, 3, 9, 15, 22. Fica em aberto.
+- **gatos**: seis gatos espalhados, achados pelo miado; cada um tem dono e nome.
+- **terno** ("O guarda-chuva"): o Galdino pede para devolver um guarda-chuva preto. Paradas: floreira da Odete, varal da Ivone, padaria, banca. Ninguém diz que é perseguição. Na última esquina cai o cartão.
+
+Ordem: abrem de início bicicleta, muro, pao, gatos. Com 2 resolvidos, o Galdino comenta (dias 15 e 22) e abrem luz, varal e radio. Com 3, ele pede o guarda-chuva (dia 30). Com 4, o Dia 48 entra no objetivo. O botão "Ir para o Dia 48" funciona sempre.
+
+**Sistema** (`js/historia/partes/p01-gente.js`): moradores são virtuais, com rotina; só viram boneco a menos de 38 m de algum jogador (até 9 de cada vez). Um só ponto de conversa por morador; se há mais de um assunto, um menu pergunta sobre qual caso. Prova de caso ainda fechado vira observação guardada. Um caso ativo (`h.vars.ativo`), nome no objetivo, troca na aba Casos da caderneta.
+**Mapa** (`js/historia/partes/p01-vila.js`): pronto, 184 × 168 m.

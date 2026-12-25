@@ -1,22 +1,21 @@
 // Parte UM, "O Recruta 413": o Biscoito, os 48 dias na porta, os três casos do bairro, o Percurso da Rocha, o teste de sexta e o envelope.
 import { resultadoTeste, pisoVeterano } from '../estado.js';
 import { HIST } from '../../../historia_config.js';
+import { TAM, muroDaArena, vilaCaixas, vilaDecora } from './p01-vila.js';
 const PI = Math.PI, L_ = -PI / 2, O_ = PI / 2, N_ = 0, S_ = PI; // para onde o jogador olha: leste, oeste, norte, sul
 // ---------- o bairro (Arena vestida) ----------
-const semOnibus = b => b.mat === 'metal' && b.x === 0 && b.z === 0;
+const semOnibus = b => b.mat === 'metal' && b.x === 0 && b.z === 0 || muroDaArena(b);
 const passos = k => [k.B(2, -10, 1.8, 1.8, .95, 'crate'), k.B(2, -12, 1.8, 1.8, 1.9, 'crate'), k.B(2, -14, 1.8, 1.8, 2.8, 'metal', 0, 0x3a6f9c)]; // caixotes e caixa d'água até o telhado da casa 2 (3,7 m)
-const bairroCaixas = k => [k.B(0, 0, 10, 2.6, 1.7, 'metal', 1.4, 0xd8a020), k.B(-4.4, 0, 1, 2.3, 1.4, 'metal', 0, 0x1c1e22), k.B(4.4, 0, 1, 2.3, 1.4, 'metal', 0, 0x1c1e22), ...passos(k),
+const bairroCaixas = k => [...vilaCaixas(k), k.B(0, 0, 10, 2.6, 1.7, 'metal', 1.4, 0xd8a020), k.B(-4.4, 0, 1, 2.3, 1.4, 'metal', 0, 0x1c1e22), k.B(4.4, 0, 1, 2.3, 1.4, 'metal', 0, 0x1c1e22), ...passos(k),
   k.B(17.5, -19, 3, 1.6, 2.7, 'metal', 0, 0x15171b), // guarita do Galdino
   k.B(1.2, 10.4, 1, 1.9, .5, 'crate', 0, 0x5b7fa8), k.B(5.9, 10.3, 1.4, .7, .8, 'wood', 0, 0x6e5236), k.B(6.4, 15.9, 1, .6, 2, 'wood', 0, 0x5e4630)]; // quarto do Dan
 function bairroDecora(noite) { return D => {
-  const j = noite ? .9 : .25; // o prédio preto, longe, depois do muro do norte
-  D.caixa(8, 0, -44, 30, 46, 16, 0x0b0c0f); for (let y = 6; y < 44; y += 5) for (let x = -5; x < 22; x += 4) if ((x * 7 + y * 3) % 5 < 2) D.caixa(x, y, -35.95, 1.6, 2, .1, 0xffb020, { brilho: j, sombra: false }); D.placa(8, 40, -35.85, 12, 5.4, 'L∧', { vazado: true, cor: '#ffb020', brilho: 1 });
-  for (const [x, z, h, c] of [[-34, -30, 14, 0x8a5a48], [-18, -34, 11, 0x6c6a78], [36, -28, 13, 0x7a6a50], [-36, 10, 12, 0x5f6f7a], [37, 14, 15, 0x8a6a5a], [0, 34, 10, 0x74684f]]) { D.caixa(x, 0, z, 12, h, 10, c); for (let i = -1; i < 2; i++) D.caixa(x + i * 3, h - 3, z + (z < 0 ? 5.05 : -5.05), 1.4, 1.6, .1, 0xffd58a, { brilho: noite ? .8 : .2, sombra: false }); }
+  const j = noite ? .9 : .25; vilaDecora(D, noite); void j;
   D.placa(7, 2.95, 8.82, 3.2, .6, 'CASA DA ZULEIDE', { gira: PI, fundo: '#7a3a2a', cor: '#ffe9c4' }); D.placa(-3, 3, -17.2, 1.4, .5, 'CASA 2', { gira: PI, fundo: '#2f4a6a', cor: '#ffffff' });
   for (const [x, z] of [[-15.5, 9], [15.6, -7], [-15.5, -9.5], [15.4, 8.8]]) { D.tubo(x, 0, z, .09, 4.6, 0x3a3d42); D.caixa(x, 4.6, z, .5, .2, .9, 0xffd58a, { brilho: noite ? 1 : .3 }); }
   D.caixa(-9.9, 2.9, 10.92, 7.6, .12, 1.5, 0xb84a3a, { incl: 0 }); D.placa(-10, 2.55, 10.85, 3, .5, 'OFICINA', { gira: PI }); // toldo da oficina
   D.tubo(8, 0, -6.2, .34, .95, 0x4a5a4e, { solido: true }); D.caixa(8, .95, -6.2, .8, .08, .8, 0x3a463d); // lixeira
-  D.caixa(-22.9, .4, -13, .06, 2.4, 6, 0xd8d0bc, { sombra: false }); D.placa(-22.84, 1.7, -13, 4.6, 1.7, 'A LUA É MINHA', { gira: PI / 2, vazado: true, cor: '#c0268b' }); // o muro pichado
+  D.caixa(-23.17, .3, -13, .06, 2.5, 8.6, 0xe8dfca, { sombra: false }); D.placa(-23.12, 1.6, -13, 8, 1.9, 'A LUA É MINHA', { gira: PI / 2, vazado: true, cor: '#c0268b' }); // o muro pichado
   D.caixa(17.5, 1.15, -18.15, 1.6, .9, .1, 0xffd58a, { brilho: .7, sombra: false }); D.placa(17.5, 2.35, -18.13, 2.6, .5, 'PORTARIA', {}); D.caixa(21, 0, -19.6, 3, 3.4, .5, 0x15171b, { solido: true }); D.placa(21, 3, -19.3, 2.4, .7, 'L∧', { cor: '#ffb020', fundo: '#0b0c0f', brilho: .6 });
   for (const [x, z] of [[-1.8, 18.8], [13.2, 18.9], [-21, 6], [22, -14]]) { D.tubo(x, 0, z, .4, .5, 0x8a4a34, { r2: .5 }); D.bola(x, .95, z, .6, 0x4f7a3a); }
   D.caixa(3.5, 0, 13, 6.8, .03, 7.6, 0x7a5a3c, { sombra: false }); D.caixa(10.4, 0, 13, 6.6, .03, 7.6, 0x8a6f52, { sombra: false }); D.caixa(-7, 0, -13, 13.4, .03, 7.6, 0x6e5a48, { sombra: false }); D.caixa(3.6, .03, 13.4, 2.6, .02, 2, 0x8a3a3a, { sombra: false }); D.caixa(1.2, .5, 10.4, .9, .2, 1.8, 0xc85a3a, { sombra: false }); D.caixa(5.9, .8, 10.3, .5, .05, .4, 0xf4ecd8); D.tubo(6.4, .8, 10.3, .06, .4, 0xffb020, { brilho: .6 }); D.caixa(6.82, 1, 12.6, .08, 1.5, 2.4, 0x8a6236); for (let i = 0; i < 5; i++) D.caixa(6.76, 1.15 + (i % 2) * .7, 11.8 + i * .4, .03, .4, .3, 0xf3e9d2, { sombra: false }); // cama, mesa e o quadro
@@ -121,7 +120,7 @@ function janela(h) {
 export default {
   casos: ['bicicleta', 'muro', 'terno'], onde: { 'p1.l.porta': 'p1.on.porta', 'p1.l.casa2': 'p1.on.casa2', 'p1.l.saguao': 'p1.on.saguao', 'p1.l.treino': 'p1.on.treino', 'p1.l.cidade': 'p1.on.cidade', 'p1.l.quarto': 'p1.on.quarto', 'p1.l.bairro': 'p1.on.bairro' },
   n: 1, elenco: { 'Seu Galdino': { cor: '#2f4a6a' }, 'Dona Zuleide': { cor: '#b8504a' }, 'Célia': { cor: '#c9a7ff' }, 'Rocha': { cor: '#39434a' }, 'Juninho': { cor: '#3a8ac0' }, 'Caíque': { cor: '#5b7a3a' }, 'Bia': { cor: '#c0268b' }, 'Seu Tonhão': { cor: '#7b6a4a' }, 'Léo': { cor: '#d9702e' }, 'Homem de terno': { cor: '#23252b' }, 'Agente': { cor: '#2b2b30' }, 'Coruja': { cor: '#4a5562' }, 'Marreta': { cor: '#7a3127' }, 'Vespa': { cor: '#b99a1c' }, 'Pardal': { cor: '#5d7a4c' }, 'Boto': { cor: '#37698c' } },
-  mapas: { bairro: { base: 'arena', tira: semOnibus, extras: bairroCaixas, decora: bairroDecora(false), ceu: TARDE, chega: [-20, 18], lanterna: true, regiao: [-24, 24, -20, 20] }, noite: { base: 'arena', tira: semOnibus, extras: bairroCaixas, decora: bairroDecora(true), ceu: NOITE, chega: [3, 14], cor: 'lilas', lanterna: true, regiao: [-24, 24, -20, 20] },
+  mapas: { bairro: { base: 'arena', tira: semOnibus, extras: bairroCaixas, decora: bairroDecora(false), ceu: TARDE, chega: [-20, 18], lanterna: true, tam: TAM, sombra: { r: 34, mapa: 4096 }, regiao: [-82, 91, -83, 76] }, noite: { base: 'arena', tira: semOnibus, extras: bairroCaixas, decora: bairroDecora(true), ceu: NOITE, chega: [3, 14], cor: 'lilas', lanterna: true, tam: TAM, sombra: { r: 34, mapa: 4096 }, regiao: [-82, 91, -83, 76] },
     complexo: { base: 'arena', lanterna: true, tira: () => true, extras: complexo, decora: complexoDecora, semArvores: true, tema: { floor: ['tile', 0x8d949c], wall: ['concrete', 0xffffff] }, ceu: { sky: 0x20252c, skyTop: 0x14171c, fogC: 0x20252c, fog: [30, 90], hemi: 2, sunI: 1.3, sun: [10, 50, 14] }, chega: [-14, 18] }, aquece: { base: 'miragem', regime: 'explora' }, teste: { base: 'miragem', lanterna: true, regime: 'rodadas', rodadas: 16, times: T.times } },
   etapas: [
     { id: 'abre', ato: 1, mapa: 'bairro', pos: [-20, 18.4, L_], *roda(h) { h.trava(true); yield h.titulo(); } },

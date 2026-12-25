@@ -3,7 +3,7 @@
 export function derivaMapa(api, def, M0) {
   if (!def) return M0;
   const kit = { B: api.B, casa: api.casa, border: api.border, floor: api.floor, stairs: api.stairs, mir: api.mir };
-  return { ...M0, ...(def.ceu || {}), lanterna: !!def.lanterna, theme: { ...M0.theme, ...(def.tema || {}) },
+  return { ...M0, ...(def.tam || {}), ...(def.sombra ? { shAlto: def.sombra } : {}), ...(def.ceu || {}), lanterna: !!def.lanterna, theme: { ...M0.theme, ...(def.tema || {}) },
     boxes: () => { const L = M0.boxes(); return [...(def.tira ? L.filter(b => !def.tira(b)) : L), ...(def.extras?.(kit) || [])]; },
     trees: def.semArvores ? undefined : M0.trees,
     build: M => { M0.build?.(M); if (def.decora) { const d = enfeites(api); def.decora(d); api.world.add(d.g); d.g.traverse(o => { if (o.isMesh) o.userData.own = true; }); juntaBrilho(api, d.g); api.mergeParts(d.g); } /* own: o disposeGroup do jogo solta o material (e a textura tmp) na troca de mapa */ } };
