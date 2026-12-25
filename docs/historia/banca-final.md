@@ -17,7 +17,11 @@
 | Médio | No celular a História começava sem saída | corrigido: avisa que precisa de teclado e mouse |
 | Baixo | Convite que não abre deixava o menu surdo | corrigido em `sairSala` |
 | Baixo | Quinta pessoa na sala, sem chave de volta | corrigido em `recusa` |
-| Baixo | Munição infinita de convidado com programa alterado | **aberto**: dano, cadência e visão são conferidos; não mexe em progresso |
+| Médio | Releitura: modos liberados sumiam em outro navegador, outra aba ou login antigo sem documento | corrigido: `histAntes`, `apagaCampanha` e a data da conta |
+| Médio | Releitura: tiro do convidado explodia barril perto do anfitrião | corrigido: na história só o tiro do anfitrião mexe em barril; `historia-amigos-barril` |
+| Médio | Releitura: convidado feria em cena filmada, em etapa sem arma, sem bala, e multiplicava o dano da escopeta | corrigido em `sala.js`; `historia-amigos-sala` |
+| Médio | Memória subia ~30 MB por volta: cópias das armas em voxel | corrigido em `vxzAquece`; `historia-vazamento` |
+| Baixo | Munição infinita de convidado com programa alterado | corrigido: cada disparo que acerta desconta bala |
 | Baixo | Anfitrião mal-intencionado pode travar a aba do convidado com cenário pesado | **aberto**: recarregar resolve; nada é gravado |
 | Baixo | Sem versão no endereço dos módulos: nas próximas atualizações, recarregar pode ser preciso | **aberto** |
 
