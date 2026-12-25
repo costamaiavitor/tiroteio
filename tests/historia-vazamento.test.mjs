@@ -24,3 +24,6 @@ test('montar o mapa de novo não deixa esqueleto de arma na placa', { timeout: 6
   const L = []; for (let i = 0; i < VOLTAS + 1; i++) { await entra(page, 1, { etapa: i % 2 ? 'aquece' : 'teste' }); await page.waitForTimeout(1500); L.push(await page.evaluate(() => window.__ossos.size)); } console.log('# etapas: ossos vivos ' + L.join(' '));
   assert.ok(L.at(-1) - L[0] < 32, 'texturas de ossos acumulam a cada mapa: ' + L.join(' ')); assert.deepEqual(j.erros, []);
 });
+test('mapas de zumbi seguidos: as cópias em voxel das armas do aquecimento não se acumulam', { timeout: 600000 }, async () => { // 25/12: +84 materiais e ~0,5 MB por mapa montado
+  const n = []; for (const e of ['abre', 'estacao', 'abre', 'estacao']) { await entra(page, 2, { etapa: e }); await page.waitForFunction(() => !window.__T.histApi().WARM, null, { timeout: 240000 }); n.push(await page.evaluate(() => Object.keys(window.__T.GM.vxz).length)); }
+  assert.ok(n[1] > 0 && n[3] - n[1] < 20, 'cópias guardadas: ' + n); });
