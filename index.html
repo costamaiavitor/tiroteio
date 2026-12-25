@@ -18878,6 +18878,7 @@ function vozLivre(pri) {
 }
 function play(name, pos, vol = 1) {
   if (HS.on && pos) HS.m.ouve(name, pos, vol); /* história: legenda de sons */
+  if (HS.on && name === 'step') name = HS.m.passo?.(pos) || name; /* história: o chão muda o som do passo */
   if (!AC || !SND[name]) return;
   const t = (AC.currentTime + SOFF0) * 1000, r = SNDN.get(name);
   if (r && t - r.t < 40) { if (++r.n > 3) return; } else if (r) { r.t = t; r.n = 1; } else SNDN.set(name, { t, n: 1 });

@@ -2,16 +2,18 @@
 import { resultadoTeste, pisoVeterano } from '../estado.js';
 import { HIST } from '../../../historia_config.js';
 import { TODOS, bairroVivo } from './p01-casos.js';
+import { piso, vida } from './p01-vida.js';
 import { TAM, muroDaArena, vilaCaixas, vilaDecora } from './p01-vila.js';
 const PI = Math.PI, L_ = -PI / 2, O_ = PI / 2, N_ = 0, S_ = PI; // para onde o jogador olha: leste, oeste, norte, sul
 // ---------- o bairro (Arena vestida) ----------
+const VD = vida(false), VN = vida(true);
 const semOnibus = b => b.mat === 'metal' && b.x === 0 && b.z === 0 || muroDaArena(b);
 const passos = k => [k.B(2, -10, 1.8, 1.8, .95, 'crate'), k.B(2, -12, 1.8, 1.8, 1.9, 'crate'), k.B(2, -14, 1.8, 1.8, 2.8, 'metal', 0, 0x3a6f9c)]; // caixotes e caixa d'água até o telhado da casa 2 (3,7 m)
 const bairroCaixas = k => [...vilaCaixas(k), k.B(0, 0, 10, 2.6, 1.7, 'metal', 1.4, 0xd8a020), k.B(-4.4, 0, 1, 2.3, 1.4, 'metal', 0, 0x1c1e22), k.B(4.4, 0, 1, 2.3, 1.4, 'metal', 0, 0x1c1e22), ...passos(k),
   k.B(17.5, -19, 3, 1.6, 2.7, 'metal', 0, 0x15171b), // guarita do Galdino
   k.B(1.2, 10.4, 1, 1.9, .5, 'crate', 0, 0x5b7fa8), k.B(5.9, 10.3, 1.4, .7, .8, 'wood', 0, 0x6e5236), k.B(6.4, 15.9, 1, .6, 2, 'wood', 0, 0x5e4630)]; // quarto do Dan
 function bairroDecora(noite) { return D => {
-  const j = noite ? .9 : .25; vilaDecora(D, noite); void j;
+  const j = noite ? .9 : .25; vilaDecora(D, noite); (noite ? VN : VD).monta(D); void j;
   D.placa(7, 2.95, 8.82, 3.2, .6, 'CASA DA ZULEIDE', { gira: PI, fundo: '#7a3a2a', cor: '#ffe9c4' }); D.placa(-3, 3, -17.2, 1.4, .5, 'CASA 2', { gira: PI, fundo: '#2f4a6a', cor: '#ffffff' });
   for (const [x, z] of [[-15.5, 9], [15.6, -7], [-15.5, -9.5], [15.4, 8.8]]) { D.tubo(x, 0, z, .09, 4.6, 0x3a3d42); D.caixa(x, 4.6, z, .5, .2, .9, 0xffd58a, { brilho: noite ? 1 : .3 }); }
   D.caixa(-9.9, 2.9, 10.92, 7.6, .12, 1.5, 0xb84a3a, { incl: 0 }); D.placa(-10, 2.55, 10.85, 3, .5, 'OFICINA', { gira: PI }); // toldo da oficina
@@ -98,8 +100,9 @@ function janela(h) {
 export default {
   casos: TODOS, onde: { 'p1.l.quadra': 'p1.on.quadra', 'p1.l.porta': 'p1.on.porta', 'p1.l.casa2': 'p1.on.casa2', 'p1.l.saguao': 'p1.on.saguao', 'p1.l.treino': 'p1.on.treino', 'p1.l.cidade': 'p1.on.cidade', 'p1.l.quarto': 'p1.on.quarto', 'p1.l.bairro': 'p1.on.bairro' },
   n: 1, elenco: { 'Seu Galdino': { cor: '#2f4a6a' }, 'Dona Zuleide': { cor: '#b8504a' }, 'Célia': { cor: '#c9a7ff' }, 'Rocha': { cor: '#39434a' }, 'Juninho': { cor: '#3a8ac0' }, 'Caíque': { cor: '#5b7a3a' }, 'Bia': { cor: '#c0268b' }, 'Seu Tonhão': { cor: '#7b6a4a' }, 'Léo': { cor: '#d9702e' }, 'Homem de terno': { cor: '#23252b' }, 'Agente': { cor: '#2b2b30' }, 'Coruja': { cor: '#4a5562' }, 'Marreta': { cor: '#7a3127' }, 'Vespa': { cor: '#b99a1c' }, 'Pardal': { cor: '#5d7a4c' }, 'Boto': { cor: '#37698c' },
-    'Seu Anselmo': { cor: '#6a7a5a' }, 'Seu Valter': { cor: '#2f5a8a' }, 'Seu Olavo': { cor: '#f0ece2' }, 'Dona Lourdes': { cor: '#2f7a5a' }, 'Neco': { cor: '#d8dee0' }, 'Ivone': { cor: '#8a4a7a' }, 'Marlene': { cor: '#c8783a' }, 'Tião': { cor: '#3a6f8a' }, 'Dona Odete': { cor: '#8f6bb0' }, 'Duda': { cor: '#e0a83a' }, 'Zito': { cor: '#a03a3a' } },
-  mapas: { bairro: { base: 'arena', tira: semOnibus, extras: bairroCaixas, decora: bairroDecora(false), ceu: TARDE, chega: [-20, 18], lanterna: true, tam: TAM, sombra: { r: 34, mapa: 4096 }, regiao: [-82, 91, -83, 76] }, noite: { base: 'arena', tira: semOnibus, extras: bairroCaixas, decora: bairroDecora(true), ceu: NOITE, chega: [3, 14], cor: 'lilas', lanterna: true, tam: TAM, sombra: { r: 34, mapa: 4096 }, regiao: [-82, 91, -83, 76] },
+    'Seu Anselmo': { cor: '#6a7a5a' }, 'Seu Valter': { cor: '#2f5a8a' }, 'Seu Olavo': { cor: '#f0ece2' }, 'Dona Lourdes': { cor: '#2f7a5a' }, 'Neco': { cor: '#d8dee0' }, 'Ivone': { cor: '#8a4a7a' }, 'Marlene': { cor: '#c8783a' }, 'Tião': { cor: '#3a6f8a' }, 'Dona Odete': { cor: '#8f6bb0' }, 'Duda': { cor: '#e0a83a' }, 'Zito': { cor: '#a03a3a' },
+    'Carteiro': { cor: '#d8a83a' }, 'Freguesa': { cor: '#c0503a' }, 'Freguês': { cor: '#4a6a8a' }, 'Aposentada': { cor: '#7a8a5a' }, 'Aposentado': { cor: '#8a7a6a' }, 'Estudante': { cor: '#f0ead8' }, 'Vizinha': { cor: '#d07090' }, 'Corredor': { cor: '#e0502a' }, 'Cliente': { cor: '#e8e4dc' } },
+  mapas: { bairro: { vida: VD, piso, base: 'arena', tira: semOnibus, extras: bairroCaixas, decora: bairroDecora(false), ceu: TARDE, chega: [-20, 18], lanterna: true, tam: TAM, sombra: { r: 34, mapa: 4096 }, regiao: [-82, 91, -83, 76] }, noite: { vida: VN, piso, base: 'arena', tira: semOnibus, extras: bairroCaixas, decora: bairroDecora(true), ceu: NOITE, chega: [3, 14], cor: 'lilas', lanterna: true, tam: TAM, sombra: { r: 34, mapa: 4096 }, regiao: [-82, 91, -83, 76] },
     complexo: { base: 'arena', lanterna: true, tira: () => true, extras: complexo, decora: complexoDecora, semArvores: true, tema: { floor: ['tile', 0x8d949c], wall: ['concrete', 0xffffff] }, ceu: { sky: 0x20252c, skyTop: 0x14171c, fogC: 0x20252c, fog: [30, 90], hemi: 2, sunI: 1.3, sun: [10, 50, 14] }, chega: [-14, 18] }, aquece: { base: 'miragem', regime: 'explora' }, teste: { base: 'miragem', lanterna: true, regime: 'rodadas', rodadas: 16, times: T.times } },
   etapas: [
     { id: 'abre', ato: 1, mapa: 'bairro', pos: [-20, 18.4, L_], *roda(h) { h.trava(true); yield h.titulo(); } },
@@ -111,7 +114,7 @@ export default {
       if (pr < 2) { h.objetivo('p1.o.lata', 'p1.l.lixeira'); yield h.usar([8, -6.2], { txt: 'p1.u.lata', alt: 1 }); h.pega('sardinha', 'p1.i.sardinha'); } const b = h.gato([-7, -13]); b.pos.y = 3.75; b.voo = true; h.toca('hsMiado', b); h.som('p1.s.miado', b); if (pr < 2) { yield h.fala(['p1.dan.3', 'p1.zu.4']); h.vars.pr = 2; h.guarda(); } if (!h.lanterna()) { h.objetivo('p1.o.luz', 'p1.l.casa2'); yield h.ate(() => h.lanterna() || h.robo); }
       h.objetivo('p1.o.sobe', 'p1.l.casa2'); h.diz('p1.zu.5'); yield h.chegar([-1.2, 3.7, -13.6], 2.4, { alt: .6 }); h.toca('hsMiado', b); yield h.usar(b, { txt: 'p1.u.gato', raio: 2.8, alt: .3, yRobo: 3.7 }); h.tira(b); h.toca('hsPista'); yield h.cena('p1.predio', [{ de: [-7, 6.2, -9], para: [-4, 7.4, -8], olha: [2, 10, -30], olha2: [8, 26, -40], t: 5, fala: 'p1.dan.4' }, { de: [-4, 7.4, -8], para: [-2, 9, -10], olha: [8, 26, -40], olha2: [8, 38, -36], t: 5, faz: () => h.diz('p1.leg.la') }]); } },
     { id: 'dias', ato: 1, mapa: 'bairro', cp: 1, pos: [17.5, -14, N_], objetivo: 'p1.o.porta', lugar: 'p1.l.porta', *roda(h) { gal(h); yield* h.dia('p1.dia.a', ['p1.ga.1', sexo(h) ? 'p1.ga.1f' : 'p1.ga.1m'], { segue: 1 }); yield* h.dia('p1.dia.b', ['p1.ga.3', 'p1.ga.3b'], { segue: 1 }); yield* h.dia('p1.dia.c', ['p1.ga.9', 'p1.ga.9b']); } },
-    { id: 'bairro', ato: 1, mapa: 'bairro', cp: 1, pos: [4, 31.6, S_], objetivo: 'p1.o.livre', lugar: 'p1.l.bairro', pensar: 'p1.d.livre', extra: irDia48, *roda(h) {
+    { id: 'bairro', ato: 1, mapa: 'bairro', cp: 1, pos: [-6.5, 64.6, N_], objetivo: 'p1.o.livre', lugar: 'p1.l.bairro', pensar: 'p1.d.livre', extra: irDia48, *roda(h) {
       const v = h.vars, V = bairroVivo(h, { cartaoCai }), G = 'Seu Galdino', vai = function* () { return yield* h.semVolta({ casos: v.d15 ? TODOS : TODOS.slice(0, 4) }); };
       h.paralelo((function* () { for (;;) { yield h.ate(() => v.ir); v.ir = 0; if (yield* vai()) return h.M.vaiPara('dia48'); } })());
       let sai = false; if (!v.d15) yield h.diz('p1.dan.5');

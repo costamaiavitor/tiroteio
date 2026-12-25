@@ -58,7 +58,7 @@ export function criaAtores(api, M) { // M: o motor (dific, danoJog, jogador morr
       if (a.vida > 0) return { morte: false, d }; derruba(a, zona, quem); return { morte: true, d };
     },
     derruba, desenha, acorda(a) { a.vivo = true; a.cai = 0; a.vida = a.vidaMax; a.modo = 'parado'; if (a.rp) { a.rp.dead = false; a.rp.alive = true; } },
-    cands() { const out = []; for (const a of L) if (a.vivo && a.tipo !== 'gato' && a.g.visible) out.push({ id: a.id, pos: a.pos, crouch: a.pose === 'agachado' || a.pose === 'sentado', boxes: a.zc ? api.zBoxes(a.zc) : a.esc !== 1 ? caixas(a) : undefined }); return out; },
+    cands() { const out = []; for (const a of L) if (a.vivo && a.tipo !== 'gato' && a.g.visible) out.push({ id: a.id, pos: a.pos, crouch: a.pose === 'agachado' || a.pose === 'planta' || a.pose === 'sentado' || a.pose === 'domino', boxes: a.zc ? api.zBoxes(a.zc) : a.esc !== 1 ? caixas(a) : undefined }); return out; },
     vivos: (f) => L.filter(a => a.vivo && (!f || a.faccao === f || a.tipo === f)),
     tick(dt) { for (const a of [...L]) { if (a.vivo) pensa(a, dt); desenha(a, dt); if (!a.vivo && a.some && (a.some -= dt) <= 0) A.tira(a); } },
     quadro(dt) { api.avatares(L.filter(a => a.rp).map(a => a.rp), dt); },
@@ -111,7 +111,7 @@ export function criaAtores(api, M) { // M: o motor (dific, danoJog, jogador morr
     else if (a.modo === 'ronda') { visao(a, dt); const P = a.o.ronda, i = a.ri | 0; if (a.ve > .35 && a.sabe) vira(a, yawPara(a.pos, me.pos), dt, 4); else if (a.esp > 0) a.esp -= dt; else if (anda(a, { x: P[i][0], z: P[i][1] }, K.passo * .8, dt, .4)) { a.ri = (i + 1) % P.length; a.esp = P[i][2] ?? 1.2; } if (a.ve >= 1) M.vistoPor(a); }
     else if (a.modo === 'vigia') { visao(a, dt); if (a.vendo) vira(a, yawPara(a.pos, me.pos), dt, 3); else vira(a, a.yaw0 + Math.sin(api.now * .5 + a.anim) * (a.o.gira ?? .7), dt, 2); if (a.ve >= 1) M.vistoPor(a); }
     else if (a.modo === 'luta') luta(a, dt); else if (a.modo === 'olha') vira(a, yawPara(a.pos, me.pos), dt, 5);
-    if (a.voo) { a.pos.x += a.vel.x * dt; a.pos.z += a.vel.z * dt; } else if (a.pose !== 'sentado' && a.pose !== 'deitado') api.moveBody(a, dt);
+    if (a.voo) { a.pos.x += a.vel.x * dt; a.pos.z += a.vel.z * dt; } else if (a.pose !== 'sentado' && a.pose !== 'domino' && a.pose !== 'deitado') api.moveBody(a, dt);
     a.spd += (Math.min(9, dist2(a.pos, a.antes || a.pos) / Math.max(dt, 1e-3)) - a.spd) * .25; (a.antes ||= new V3()).copy(a.pos);
   }
   function luta(a, dt) {
@@ -136,7 +136,7 @@ export function criaAtores(api, M) { // M: o motor (dific, danoJog, jogador morr
   function desenha(a, dt) {
     if (a.tipo === 'gato') { const u = a.g.userData; a.anim += dt * (a.spd * 5 + .8); a.g.position.copy(a.pos); a.g.rotation.y = a.yaw; const s = Math.sin(a.anim), m = Math.min(1, a.spd / 1.5); u.ps.forEach((p, i) => { p.rotation.x = s * (i % 3 ? -1 : 1) * .8 * m; }); u.r.rotation.x = -.9 + Math.sin(a.anim * .6) * .15; u.r.rotation.y = Math.sin(a.anim * .43) * .5; u.c.rotation.y = Math.sin(a.anim * .21) * .4 * (1 - m); return; }
     if (a.zc) { const zc = a.zc; zc.pos.copy(a.pos); zc.yaw = a.yaw; zc.spd = a.spd; zc.lastSeen = api.now; api.animaZumbi(zc, dt); return; }
-    api.animaBoneco(a.rp, { pos: a.pos, yaw: a.yaw, spd: a.spd, dt, alive: a.vivo, dead: !a.vivo, pose: a.pose, pitch: a.pitch || 0, agachado: a.pose === 'agachado', oculto: a.oculto });
+    api.animaBoneco(a.rp, { pos: a.pos, yaw: a.yaw, spd: a.spd, dt, alive: a.vivo, dead: !a.vivo, pose: a.pose, pitch: a.pitch || 0, agachado: a.pose === 'agachado' || a.pose === 'planta', oculto: a.oculto });
   }
   return A;
 }
