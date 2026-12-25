@@ -113,3 +113,9 @@ A suíte da base terminou com só estas falhas (81 arquivos).
 ## Com o Caio
 - Testar no jogo e dizer o que mudar. A mudança do `firestore.rules` (0.4) quem publica é o Vitor, pelo console.
 - **Teste do Caio (24/12, 18h25):** cópia congelada da d0781e2 em `C:\dev\dangun-teste` (fora do git), porta 8413, só neste PC, amigos ligado e conta desligada só nela. Três atalhos na área de trabalho: `Dan Gun - teste`, `- amigo` (outro perfil do Chrome) e `- partes` (abre qualquer parte, gravação própria). Correção no jogo não chega lá sozinha: refazer a cópia.
+
+## Revisão de fora da Parte UM (25/12), corrigida só no código
+Nota do revisor para "vontade de continuar": 7 de 10. **As correções não foram testadas nem publicadas**: rodar `historia-textos`, `historia-casos`, `historia-confuso` e a parte inteira quando o PC voltar.
+- Corrigido: homem de terno já na rua antes do caso e sem fala que o entrega; objetivo muda depois da primeira recusa; bicicleta não se resolve pelo menu nem sem ouvir dois suspeitos; Zuleide sem contradição; pista do coreto; cores do varal escondidas no Difícil; luz sem a resposta no objetivo; conta dos gatos; falas da Bia, do Tonhão, do Tião e do Galdino; distância das conversas entre moradores.
+- Falta decidir ou construir: um segundo suspeito plausível na luz; escolha com erro possível no pão; prólogo menos "aula de teclas"; mistério entre o saguão e o treino; repetição de "lavanda e metal"; carimbo "resolvido" no rádio, que fica em aberto; provérbios demais nas falas.
+- Não mexer: casa vazia, confissão da Bia, finais do Valter e do Tião.

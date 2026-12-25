@@ -10,21 +10,21 @@ const roda = (h, g, T, x, y, z) => { const r = new T.Mesh(new T.TorusGeometry(.3
 const bike = (h, x, z) => { let b; const g = h.adereco((g, T) => { b = new T.Group(); for (const q of [-.5, .5]) roda(h, b, T, 0, .36, q); for (const [y, q, w, a, d, c] of [[.62, 0, .07, .07, 1, 0x3a8ac0], [.8, -.42, .07, .4, .07, 0x3a8ac0], [.98, -.44, .5, .06, .06, 0x23252b], [.82, .3, .2, .07, .3, 0x5a2f22], [.2, .5, .1, .12, .3, 0x5a7f96]]) { const m = h.malha(w, a, d, c); m.position.set(0, y, q); b.add(m); } b.position.set(x, 0, z); g.add(b); }); return { b, tira: () => g.userData.tira() }; };
 
 const CASOS = {
-  bicicleta: { nome: 'p1.c.bici', pistas: ['p1.pi.bici', 'p1.pi.bici2'], obj: V => { const c = V.c('bicicleta'); return c.conf ? 'p1.o.quadra' : c.certo ? 'p1.o.bici3' : c.casa ? 'p1.o.bici2' : 'p1.o.pneu'; }, pensar: () => 'p1.d.bici' },
+  bicicleta: { nome: 'p1.c.bici', pistas: ['p1.pi.bici', 'p1.pi.bici2'], obj: V => { const c = V.c('bicicleta'); return c.conf ? 'p1.o.quadra' : c.certo ? 'p1.o.bici3' : c.casa ? [0, 1, 2, 3].filter(i => c['s' + i]).length >= 2 ? 'p1.o.bici2' : 'p1.o.bici4' : 'p1.o.pneu'; }, pensar: () => 'p1.d.bici' },
   muro: { nome: 'p1.c.muro', pistas: ['p1.pi.muro', 'p1.pi.muro2'], obj: V => { const c = V.c('muro'); return c.bia && c.ton && c.leo ? c.sola && c.gota ? 'p1.o.muro3' : 'p1.o.muro2' : 'p1.o.muro'; }, pensar: () => 'p1.d.muro' },
   pao: { nome: 'p1.c.pao', pistas: ['p1.pi.pao', 'p1.pi.moeda'], obj: V => V.c('pao').vagao ? 'p1.o.pao2' : 'p1.o.pao', pensar: () => 'p1.d.pao' },
   gatos: { nome: 'p1.c.gatos', pistas: ['p1.pi.gatos'], obj: V => V.gatosOk() ? 'p1.o.gatos2' : 'p1.o.gatos', pensar: () => 'p1.d.gatos' },
   luz: { nome: 'p1.c.luz', pistas: ['p1.pi.luz'], obj: V => { const c = V.c('luz'); return c.caixa && c.fio && c.mesa ? 'p1.o.luz3' : 'p1.o.luz2'; }, pensar: () => 'p1.d.luz' },
-  varal: { nome: 'p1.c.varal', pistas: ['p1.pi.varal', 'p1.pi.varal2'], obj: V => { const c = V.c('varal'); return c.carta ? 'p1.o.varal3' : c.linha ? 'p1.o.varal2' : 'p1.o.varal'; }, pensar: () => 'p1.d.varal' },
+  varal: { nome: 'p1.c.varal', pistas: ['p1.pi.varal', 'p1.pi.varal3', 'p1.pi.varal2'], obj: V => { const c = V.c('varal'); return c.carta ? 'p1.o.varal3' : c.linha ? 'p1.o.varal2' : 'p1.o.varal'; }, pensar: () => 'p1.d.varal' },
   radio: { nome: 'p1.c.radio', pistas: ['p1.pi.radio'], obj: () => 'p1.o.radio', pensar: () => 'p1.d.radio' },
-  terno: { nome: 'p1.c.terno', pistas: ['p1.pi.terno'], obj: V => V.c('terno').fim ? 'p1.o.terno2' : 'p1.o.terno', pensar: () => 'p1.d.terno' },
+  terno: { nome: 'p1.c.terno', pistas: ['p1.pi.terno'], obj: V => V.c('terno').fim ? 'p1.o.terno2' : V.c('terno').viu ? 'p1.o.terno3' : 'p1.o.terno', pensar: () => 'p1.d.terno' },
 };
 const R = k => V => V.resolvido(k), A = k => V => V.aberto(k);
 // a ordem importa: a primeira linha que vale e ainda não foi dita é a que o morador diz
 const FALAS = {
-  'Dona Zuleide': [[() => true, 'p1.zu.6'], [V => V.resolvido('muro') && V.h.decidiu('segredoBia') !== undefined && V.h.hist.casos.segredoBia === false, 'p1.v.zu1'], [V => V.resolvido('muro') && V.h.hist.casos.segredoBia === true, 'p1.v.zu2'], [R('gatos'), 'p1.v.zu3'], [V => V.feitos >= 3, 'p1.v.zu4'], [R('radio'), 'p1.v.zu5']],
+  'Dona Zuleide': [[() => true, 'p1.zu.6'], [V => V.feitos >= 1, 'p1.zu.7'], [V => V.resolvido('muro') && V.h.decidiu('segredoBia') !== undefined && V.h.hist.casos.segredoBia === false, 'p1.v.zu1'], [V => V.resolvido('muro') && V.h.hist.casos.segredoBia === true, 'p1.v.zu2'], [R('gatos'), 'p1.v.zu3'], [V => V.feitos >= 3, 'p1.v.zu4'], [R('radio'), 'p1.v.zu5']],
   'Seu Galdino': [[V => V.feitos === 1, 'p1.v.gd1'], [V => V.c('bicicleta').errou, 'p1.v.gd2'], [R('pao'), 'p1.v.gd3'], [V => V.feitos >= 5, 'p1.v.gd4']],
-  Juninho: [[R('bicicleta'), 'p1.v.ju1'], [R('gatos'), 'p1.v.ju2']], Caíque: [[R('bicicleta'), 'p1.v.ca1'], [V => !V.resolvido('bicicleta'), 'p1.v.ca2']],
+  Juninho: [[R('bicicleta'), 'p1.v.ju1'], [R('gatos'), 'p1.v.ju2']], Caíque: [[R('bicicleta'), 'p1.v.ca1'], [R('bicicleta'), 'p1.v.ca3'], [V => !V.resolvido('bicicleta'), 'p1.v.ca2']],
   Bia: [[V => V.resolvido('muro') && V.h.hist.casos.segredoBia === true, 'p1.v.bi1'], [V => V.resolvido('muro') && V.h.hist.casos.segredoBia === false, 'p1.v.bi2'], [() => true, 'p1.v.bi3']],
   'Seu Tonhão': [[V => V.c('muro').errou, 'p1.v.to1'], [R('muro'), 'p1.v.to2'], [R('luz'), 'p1.v.to3']], Léo: [[R('bicicleta'), 'p1.v.le1'], [() => true, 'p1.v.le2']],
   'Seu Anselmo': [[R('luz'), 'p1.v.an1'], [() => true, 'p1.v.an2']], 'Seu Valter': [[R('luz'), 'p1.v.va1'], [() => true, 'p1.v.va2']], 'Seu Olavo': [[R('pao'), 'p1.v.ol1'], [V => V.feitos >= 4, 'p1.v.ol2']],
@@ -32,7 +32,7 @@ const FALAS = {
   Marlene: [[R('varal'), 'p1.v.ma1'], [() => true, 'p1.v.ma2']], Tião: [[R('varal'), 'p1.v.ti1'], [V => V.c('bicicleta').errou === 4, 'p1.v.ti2'], [() => true, 'p1.v.ti3']], 'Dona Odete': [[V => V.c('terno').fim, 'p1.v.od2'], [() => true, 'p1.v.od1']],
   Duda: [[R('pao'), 'p1.v.du1'], [R('gatos'), 'p1.v.du2']], Zito: [[V => V.c('bicicleta').errou === 1, 'p1.v.zi1'], [R('radio'), 'p1.v.zi2'], [() => true, 'p1.v.zi3']],
 };
-const PADRAO = { 'Dona Zuleide': ['p1.zu.7'], 'Seu Galdino': ['p1.v.gd5', 'p1.v.gd6'], Juninho: ['p1.v.ju3'], Caíque: ['p1.v.ca3'], Bia: ['p1.v.bi4'], 'Seu Tonhão': ['p1.v.to4'], Léo: ['p1.v.le3'], 'Seu Anselmo': ['p1.v.an3'], 'Seu Valter': ['p1.v.va3'], 'Seu Olavo': ['p1.v.ol3'], 'Dona Lourdes': ['p1.v.lo4'], Neco: ['p1.v.ne4', 'p1.v.ne5'], Ivone: ['p1.v.iv3'], Marlene: ['p1.v.ma3'], Tião: ['p1.v.ti4'], 'Dona Odete': ['p1.v.od3'], Duda: ['p1.v.du3'], Zito: ['p1.v.zi4'],
+const PADRAO = { 'Dona Zuleide': ['p1.zu.8'], 'Seu Galdino': ['p1.v.gd5', 'p1.v.gd6'], Juninho: ['p1.v.ju3'], Caíque: ['p1.v.ca4'], Bia: ['p1.v.bi4'], 'Seu Tonhão': ['p1.v.to4'], Léo: ['p1.v.le3'], 'Seu Anselmo': ['p1.v.an3'], 'Seu Valter': ['p1.v.va3'], 'Seu Olavo': ['p1.v.ol3'], 'Dona Lourdes': ['p1.v.lo4'], Neco: ['p1.v.ne4', 'p1.v.ne5'], Ivone: ['p1.v.iv3'], Marlene: ['p1.v.ma3'], Tião: ['p1.v.ti4'], 'Dona Odete': ['p1.v.od3'], Duda: ['p1.v.du3'], Zito: ['p1.v.zi4'],
   Carteiro: ['p1.v.pa1', 'p1.v.pa2'], Freguesa: ['p1.v.pa3', 'p1.v.pa4'], Freguês: ['p1.v.pa5'], Aposentada: ['p1.v.pa6', 'p1.v.pa7'], Aposentado: ['p1.v.pa8'], Estudante: ['p1.v.pa9', 'p1.v.pa10'], Vizinha: ['p1.v.pa11', 'p1.v.pa12'], Corredor: ['p1.v.pa13'], Cliente: ['p1.v.pa14'] };
 const PARES = [
   { quem: ['Seu Anselmo', 'Seu Valter'], ids: ['p1.w.a1', 'p1.w.a2', 'p1.w.a3'], se: V => !V.resolvido('luz') }, { quem: ['Seu Anselmo', 'Seu Valter'], ids: ['p1.w.b1', 'p1.w.b2'], se: R('luz') },
@@ -49,7 +49,7 @@ function bicicleta(V, h) {
   caixa(h, -82.4, .03, 12, .5, .03, 2.6, 0x3f5260); caixa(h, -82, .04, 13.6, 1.3, .04, .8, 0x3f5260); V.prova(k, 'tombo', [-82.2, 12.8], 'p1.bi.2', { alt: .1 });
   h.adereco((g) => { const q = (x, y, z, w, a, d, cor) => { const m = h.malha(w, a, d, cor); m.position.set(x, y, z); g.add(m); }; q(-75.8, .4, 42.8, 1, .8, .7, 0x7a5232); q(-75.8, .83, 42.7, .36, .05, .28, 0x2f5a8a); q(-75.5, .84, 43, .22, .08, .16, 0xf0ead8); q(-75.5, .89, 43, .1, .02, .1, 0xc0392b); }); V.prova(k, 'casa', [-75.8, 42.8], '', { alt: .85, pista: 'p1.pi.bici2', *gen() { yield h.fala('p1.bi.3'); yield h.nota('p1.bi.nota'); yield h.fala('p1.bi.4'); } });
   for (const i of L) V.assunto(SUSP[i][0], k, function* () { yield h.fala(SUSP[i][3]); c['s' + i] = 1; }, () => V.aberto(k) && !c['s' + i] && !c.certo);
-  V.assunto(J, k, function* () { const i = L[yield h.escolher('p1.bi.quem', L.map(i => SUSP[i][1]), { robo: 2 })]; if (i !== 2) { c.errou = i + 1; h.errou(); yield h.fala(SUSP[i][2]); return; } c.certo = 1; yield h.fala(['p1.bi.ok', 'p1.bi.ok2']); }, () => V.aberto(k) && c.casa && !c.certo);
+  V.assunto(J, k, function* () { const i = L[yield h.escolher('p1.bi.quem', L.map(i => SUSP[i][1]), { robo: 2 })]; if (i !== 2) { c.errou = i + 1; h.errou(); yield h.fala(SUSP[i][2]); return; } c.certo = 1; yield h.fala(['p1.bi.ok', 'p1.bi.ok2']); }, () => V.aberto(k) && c.casa && !c.certo && L.filter(i => c['s' + i]).length >= 2);
   V.assunto('Caíque', k, function* () { yield h.fala(['p1.bi.d', 'p1.bi.e', 'p1.bi.f']); const e = yield h.escolher('p1.bi.p', ['p1.bi.o1', 'p1.bi.o2']); yield h.fala(e ? 'p1.bi.r2' : 'p1.bi.r1'); c.conf = 1; }, () => V.aberto(k) && c.certo && !c.conf);
   h.paralelo((function* () {
     yield h.ate(() => c.conf); const g = V.quem('Caíque'), j = V.quem(J); V.prende('Caíque', [-64, 47.4, -64, 52]); V.prende(J, [-58, 45.2, -64, 52]); b.b.position.set(-65.2, 0, 47.4);
@@ -94,14 +94,14 @@ function pao(V, h) {
 const GATOS = [[-1.6, .62, 50.6, 'p1.gt.1'], [-62.4, 3.22, -10.6, 'p1.gt.2'], [50.4, .02, -8.9, 'p1.gt.3'], [-9.4, .52, 74.2, 'p1.gt.4'], [-57.2, 4.75, -55.5, 'p1.gt.5'], [54.2, .42, -44, 'p1.gt.6']];
 function gatos(V, h) {
   const k = 'gatos', c = V.c(k), alvo = N(h, [4, 5, 6]), n = () => GATOS.filter((_, i) => c['g' + i]).length; V.gatosOk = () => n() >= alvo;
-  V.assunto('Duda', k, function* () { yield h.fala(['p1.gt.a', 'p1.gt.b', h.dif ? 'p1.gt.c' : 'p1.gt.c0']); V.abre(k); }, () => !V.aberto(k) && !V.resolvido(k));
+  V.assunto('Duda', k, function* () { yield h.fala(['p1.gt.a', 'p1.gt.b', ['p1.gt.c0', 'p1.gt.c', 'p1.gt.c2'][h.dif]]); V.abre(k); }, () => !V.aberto(k) && !V.resolvido(k));
   GATOS.forEach(([x, y, z, t], i) => { const g = h.gato([x, z], { id: 'dg' + i }); g.pos.y = y; g.voo = true; if (V.resolvido(k)) return; h.paralelo((function* () { while (!c['g' + i]) { yield h.espera(5 + Math.random() * 5); if (h.robo) return; if (V.dist(g.pos) < 26) h.som('p1.s.miado', g, 'hsMiado'); } })()); V.prova(k, 'g' + i, g, t, { txt: 'p1.u.carinho', alt: .3, raio: 3, *gen() { h.toca('hsMiado', g); yield h.fala(t); if (V.aberto(k)) h.barra('gt', 'p1.b.gatos', Math.min(1, (n() + 1) / alvo), Math.min(alvo, n() + 1) + ' de ' + alvo); h.paralelo((function* () { yield h.espera(4); h.barra('gt', '', null); })()); } }); });
-  V.assunto('Duda', k, function* () { yield h.fala(['p1.gt.f', 'p1.gt.g', 'p1.gt.h']); h.pista('p1.pi.gatos'); yield* V.fecha(k); }, () => V.aberto(k) && V.gatosOk());
+  V.assunto('Duda', k, function* () { yield h.fala([n() < GATOS.length ? 'p1.gt.f2' : 'p1.gt.f', 'p1.gt.g', 'p1.gt.h']); h.pista('p1.pi.gatos'); yield* V.fecha(k); }, () => V.aberto(k) && V.gatosOk());
 }
 // ---------- A luz da praça ----------
 function luz(V, h) {
   const k = 'luz', c = V.c(k); caixa(h, -21, 2.4, 49.4, .16, 4.8, .16, 0x4a3a2e); const L = caixa(h, -21, 4.7, 49.4, .5, .3, .5, 0xffd58a); void L; caixa(h, -20.86, 1.3, 49.4, .16, .5, .34, 0x6a7078); caixa(h, -20.2, .03, 50.3, .06, .03, 1.4, 0x2f5fc0); caixa(h, -19, .1, 51.3, .06, .2, .06, 0x2f5fc0);
-  V.assunto('Seu Valter', k, function* () { yield h.fala(['p1.lu.a', 'p1.lu.b']); V.abre(k); }, () => !V.aberto(k) && !V.resolvido(k));
+  V.assunto('Seu Valter', k, function* () { yield h.fala(['p1.lu.a', 'p1.lu.b', 'p1.lu.b2']); V.abre(k); }, () => !V.aberto(k) && !V.resolvido(k));
   V.prova(k, 'caixa', [-20.8, 49.4], 'p1.lu.1', { alt: 1.3 }); V.prova(k, 'fio', [-20.2, 50.3], 'p1.lu.2', { alt: .1, pista: 'p1.pi.luz' }); V.prova(k, 'mesa', [-18.4, 52], 'p1.lu.3', { alt: .3, raio: 2.4 });
   for (const [q, id, t] of [['Bia', 'bia', 'p1.lu.bi'], ['Neco', 'ne', 'p1.lu.ne'], ['Seu Anselmo', 'an', 'p1.lu.an']]) V.assunto(q, k, function* () { yield h.fala(t); c[id] = 1; }, () => V.aberto(k) && !c[id]);
   V.assunto('Seu Anselmo', k, function* () { yield h.contradiz({ fala: 'p1.lu.m', pistas: h.dif === 0 ? ['p1.lu.p1', 'p1.lu.p2'] : ['p1.lu.p1', 'p1.lu.p2', 'p1.lu.p3'], certa: 1, erro: 'p1.lu.e', dica: 'p1.lu.d', acerto: 'p1.lu.ok' }); yield h.fala(['p1.lu.f1', 'p1.lu.f2', 'p1.lu.f3']); yield* V.fecha(k); }, () => V.aberto(k) && c.an && c.caixa && c.fio && c.mesa);
@@ -109,8 +109,8 @@ function luz(V, h) {
 // ---------- O varal que fala: vermelho, verde, magenta e amarelo, lidos a partir da casa rosa ----------
 function varal(V, h) {
   const k = 'varal', c = V.c(k); h.adereco(g => { for (const [x, y, z, w, a, d, cor] of [[4.1, .2, 50.2, .6, .4, .44, 0x5a6a5a], [3.78, .24, 50.2, .05, .14, .12, 0xd8b04a]]) { const m = h.malha(w, a, d, cor); m.position.set(x, y, z); g.add(m); } });
-  V.assunto('Dona Odete', k, function* () { yield h.fala(['p1.va.a', 'p1.va.b']); V.abre(k); }, () => !V.aberto(k) && !V.resolvido(k));
-  V.prova(k, 'linha', [-64.4, 0], h.dif === 2 ? 'p1.va.1b' : 'p1.va.1', { alt: 2.6, raio: 4.5, pista: 'p1.pi.varal' });
+  V.assunto('Dona Odete', k, function* () { yield h.fala(['p1.va.a', 'p1.va.b', 'p1.va.b2']); V.abre(k); }, () => !V.aberto(k) && !V.resolvido(k));
+  V.prova(k, 'linha', [-64.4, 0], h.dif === 2 ? 'p1.va.1b' : 'p1.va.1', { alt: 2.6, raio: 4.5, pista: h.dif === 2 ? 'p1.pi.varal3' : 'p1.pi.varal' });
   V.prova(k, 'tabela', [41.4, 62.7], 'p1.va.2', { alt: 1.1, raio: 2.8, pista: 'p1.pi.varal2' });
   V.assunto('Ivone', k, function* () { yield h.fala(h.dif ? 'p1.va.iv' : 'p1.va.iv0'); c.iv = 1; }, () => V.aberto(k) && !c.iv);
   V.assunto('Marlene', k, function* () { yield h.fala('p1.va.ma'); c.ma = 1; }, () => V.aberto(k) && !c.ma && !c.carta);
@@ -132,8 +132,8 @@ function terno(V, h, cartaoCai) {
   const k = 'terno', c = V.c(k), cartao = q => h.paralelo((function* () { const ct = cartaoCai(h, q); yield h.usar(q, { txt: 'ui.pegar', alt: .1, raio: 3 }); ct.tira(); yield h.nota('p1.te.nota'); c.cartao = 1; h.pista('p1.pi.terno'); yield h.fala('p1.te.d'); h.guarda(); })());
   if (c.fim && !c.cartao) cartao(FIM);
   h.paralelo((function* () {
-    yield h.ate(() => V.aberto(k)); if (c.fim) return; let i = c.i | 0; const nasce = () => h.npc('Homem de terno', i ? PASSOS[i - 1][0] : [33, 30.6], { id: 'terno', modo: 'parado', olha: i ? PASSOS[i - 1][1] : [40, 30] }); let a = nasce(); const perto = N(h, [2.6, 4, 5.5]), d = () => V.dist(a.pos);
-    const some = function* () { yield h.fala(c.viu ? 'p1.te.viu2' : 'p1.te.viu'); if (!c.viu) yield h.diz('p1.te.viu3'); c.viu = (c.viu | 0) + 1; yield h.preto(1, .35); h.tira(a); yield h.preto(0, .4); yield h.espera(3); yield h.ate(() => { const p = i ? PASSOS[i - 1][0] : [33, 30.6]; return Math.hypot(h.pos.x - p[0], h.pos.z - p[1]) > 11; }); a = nasce(); };
+    if (c.fim) return; let i = c.i | 0; const nasce = () => h.npc('Homem de terno', i ? PASSOS[i - 1][0] : [33, 30.6], { id: 'terno', modo: 'parado', olha: i ? PASSOS[i - 1][1] : [40, 30] }); let a = nasce(); /* já está na rua antes de o caso abrir: só mais um que passa */ yield h.ate(() => V.aberto(k)); const perto = N(h, [2.6, 4, 5.5]), d = () => V.dist(a.pos);
+    const some = function* () { yield h.fala(c.viu ? 'p1.te.viu2' : 'p1.te.viu'); if (!c.viu) yield h.diz('p1.te.viu3'); c.viu = (c.viu | 0) + 1; V.mostra(); yield h.preto(1, .35); h.tira(a); yield h.preto(0, .4); yield h.espera(3); yield h.ate(() => { const p = i ? PASSOS[i - 1][0] : [33, 30.6]; return Math.hypot(h.pos.x - p[0], h.pos.z - p[1]) > 11; }); a = nasce(); };
     while (i <= PASSOS.length) { if (!h.robo) yield h.ate(() => d() < 27); const P = i < PASSOS.length ? PASSOS[i][0] : FIM, r = yield h.qualquer([h.vai(a, P), h.ate(() => !h.robo && (d() < perto || d() > 40))]);
       if (r[0]) { if (d() < perto) yield* some(); else h.para(a); continue; }
       if (i === PASSOS.length) break; a.yaw = a.yaw0 = Math.atan2(-(PASSOS[i][1][0] - a.pos.x), -(PASSOS[i][1][1] - a.pos.z)); a.modo = 'parado'; yield h.espera(1.4); h.toca('hsPagina', a); if (!i) h.diz('p1.te.a'); const q = yield h.qualquer([h.espera(3.2), h.ate(() => !h.robo && d() < perto)]); if (q[0]) { yield* some(); continue; }
