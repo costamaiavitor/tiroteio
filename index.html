@@ -29172,7 +29172,7 @@ const zDownGun = () => [G.inv.primary, G.inv.secondary].filter(id => id && W[id]
 const zHasG = id => !!id && (G.inv.primary === id || G.inv.secondary === id || G.inv.third === id);
 function zInteract(dt) {
   if (G.cur === 'dmach' && !hasW('dmach')) equip(hasW(C.dmPrev) ? C.dmPrev : bestW(), true); // a Máquina da Morte acabou
-  ZC.act = null;
+  ZC.act = null; if (HS.on) return; /* história: nada de comprar porta, arma, bebida ou caixa; quem abre e oferece é o roteiro */
   if (!me.alive || me.downed || C.chatOpen || ZC.over) { ZC.holdT = 0; ZC.revLocal = 0; return; }
   const px = me.pos.x, pz = me.pos.z, solo = zSolo(); let best = null, bd = 1e9;
   const cand = (dist, a) => { if (dist < bd) { bd = dist; best = a; } };

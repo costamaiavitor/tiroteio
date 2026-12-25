@@ -69,3 +69,14 @@ export function enfeites(api) {
     const L = String(txt).split('\n'); let f = H * .74 / L.length; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillStyle = op.cor || '#ffb020'; const fam = op.fonte || '600 {px}px Teko, Rajdhani, sans-serif'; q.font = fam.replace('{px}', f); const mw = Math.max(...L.map(s => q.measureText(s).width)); if (mw > c.width * .9) { f *= c.width * .9 / mw; q.font = fam.replace('{px}', f); } L.forEach((s, i) => q.fillText(s, c.width / 2, c.height / 2 + (i - (L.length - 1) / 2) * f * 1.05 + f * .06)); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.userData = { tmp: true }; return t; }
   return D;
 }
+// Os mapas do modo Zumbis trazem caixa surpresa (com o facho azul no céu), bebidas, melhoria de arma e armas de parede. Na história nada disso existe: some da vista e do caminho.
+export function semCompras(base, mapa) {
+  const { ZC, ZD, COL, THREE, world } = base, W = base.MAPS[mapa]?.zombie ? ZC.world : null; if (!W || !ZD) return;
+  const fora = new THREE.Group(); fora.visible = false; world.add(fora); // continua no mapa: a troca de mapa solta a memória como sempre
+  const some = [W.box?.g, W.pap?.g, W.power?.g, ...[...W.perks.values()].map(p => p.g), ...(W.traps || []).map(t => t.g)].filter(Boolean), pontos = [...ZD.perks, ZD.pap, ...(ZD.traps || []).filter(t => t.post).map(t => ({ x: t.sx, z: t.sz }))];
+  for (const w of ZD.wall) for (const o of world.children) if (o !== fora && Math.hypot(o.position.x - w.x, o.position.z - w.z) < .12 && (o.isGroup || o.geometry?.type === 'PlaneGeometry')) some.push(o); // o giz e a placa de madeira
+  for (const w of ZD.wall) if (w.post) pontos.push({ x: w.x - w.n[0] * .08, z: w.z - w.n[1] * .08 });
+  for (const o of some) fora.add(o);
+  const tira = new Set([W.boxCol]); for (const p of pontos) for (const c of COL) if (Math.abs((c.minX + c.maxX) / 2 - p.x) < .02 && Math.abs((c.minZ + c.maxZ) / 2 - p.z) < .02 && c.maxX - c.minX < 2.5 && c.maxZ - c.minZ < 2.5) tira.add(c);
+  for (let i = COL.length - 1; i >= 0; i--) if (tira.has(COL[i])) COL.splice(i, 1);
+}
