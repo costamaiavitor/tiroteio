@@ -36,3 +36,10 @@ Para usar nas Partes DOIS a DOZE. Ainda falta a opinião do Caio depois de jogar
 - Forro, letreiro e parede só se julgam em imagem, de vários pontos.
 - Teste que muda porque o pedido mudou: o novo tem de ser igual ou mais exigente.
 - O jogador simulado prova que dá para terminar. Não prova que é claro, justo ou divertido.
+
+## Código comum: as doze partes antes de publicar
+- Em 25/12/2026 foi ao ar um defeito nosso. As legendas de som passaram a aparecer sozinhas só no Fácil, e enigmas das Partes DOIS e SETE usavam a legenda como pista. Só a Parte UM tinha sido jogada inteira.
+- Mudou algo fora de `partes/pNN*` ou `textos/pNN.js`? As doze partes rodam sem atalhos (`historia-joga`) antes de publicar.
+- Esconder algo da tela pede uma pergunta antes: alguém usa isto para jogar? Na dúvida, aparece. A lista das legendas fica em `js/historia/legendas.js`.
+- O jogador simulado de algumas partes intercepta a legenda antes de ela ser desenhada. Ele passa mesmo com ela escondida: por isso existe o teste da lista.
+- Foto de lugar escuro só vale com a lanterna no estado em que o jogo a deixa.

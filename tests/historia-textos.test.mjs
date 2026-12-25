@@ -11,6 +11,14 @@ test('Desafios do Faísca: textos no cânone, ids completos e nenhum sobrando', 
   const { HIST } = await import('../historia_config.js'), tab = (await import('../js/historia/textos/desafios.js')).default, src = fs.readFileSync(new URL('desafios.js', D), 'utf8'); for (const k in tab) assert.deepEqual(problemas(entrada(tab, k), 1), [], k);
   const U = new Set([...src.matchAll(/'(df\.[\w.]+\w)'/g)].map(m => m[1])); for (const d of HIST.desafios.lista) for (const k of ['df.l.' + d.id, 'df.o.' + d.tipo, 'df.fa.' + d.tipo]) U.add(k); for (const m of [0, 1, 2, 3]) U.add('df.f.' + m); for (const m of [1, 2, 3]) U.add('df.m.' + m); assert.deepEqual([...U].filter(k => !tab[k]), []); assert.deepEqual(Object.keys(tab).filter(k => !U.has(k)), []); assert.ok(CARAS['Faísca']);
 });
+// Legenda que é pista não pode sumir. Todo som escrito que o jogador simulado lê para jogar (tests/joga) é pista; ambiente só com áudio; o que ninguém classificou aparece.
+test('legendas de som: pista nunca some, ambiente sempre tem áudio e nome solto não passa', async () => {
+  const { AMBIENTE, PISTA, nivel } = await import('../js/historia/legendas.js'), tab = {}; for (const f of fs.readdirSync(new URL('textos/', D))) Object.assign(tab, (await import('../js/historia/textos/' + f)).default);
+  for (const id of [...AMBIENTE, ...PISTA]) assert.ok(tab[id], id + ' não existe'); assert.deepEqual([...AMBIENTE].filter(i => PISTA.has(i)), []);
+  const jg = new URL('./joga/', import.meta.url), lidos = new Set(fs.readdirSync(jg).flatMap(f => [...fs.readFileSync(new URL(f, jg), 'utf8').matchAll(/p\d+\.s\.\w+/g)].map(m => m[0]))); assert.ok(lidos.size > 15); assert.deepEqual([...lidos].filter(i => !PISTA.has(i)), [], 'o jogador precisa ler e pode sumir');
+  const src = fs.readdirSync(new URL('partes/', D)).map(f => fs.readFileSync(new URL('partes/' + f, D), 'utf8')).join('\n'); for (const m of src.matchAll(/hud\.som\((?!.{0,120}?, '', 2\))/g)) assert.fail('hud.som direto numa parte sem o nível 2: ' + src.substr(m.index, 90));
+  for (const id of AMBIENTE) { assert.equal(nivel(id, false), 1, id); assert.equal(nivel(id, true), 0, id); } for (const id of PISTA) assert.equal(nivel(id, true), 2, id); assert.equal(nivel('p9.s.novo', 'x'), 1);
+});
 // {tecla:x} com ação que não existe vira "—" na tela
 const IDX = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8'), BD = IDX.slice(IDX.indexOf('const BIND_DEF = ['), IDX.indexOf('const BIND_A =')), ACOES = new Set([...BD.matchAll(/\['(\w+)', '[^']+', '(?:g|cs|z|r|campo|hist)'/g)].map(m => m[1]));
 test('toda tecla citada nos textos existe nos Controles', async () => { assert.ok(ACOES.size > 25 && ACOES.has('aim') && ACOES.has('board')); for (const f of ['geral.js', 'desafios.js', ...P]) { const t = (await import('../js/historia/textos/' + f)).default; for (const k in t) for (const m of t[k].at(-1).matchAll(/\{tecla:(\w+)\}/g)) assert.ok(ACOES.has(m[1]), `${k}: {tecla:${m[1]}}`); } });
