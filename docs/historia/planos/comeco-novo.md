@@ -96,3 +96,12 @@ Ordem: abrem de início bicicleta, muro, pao, gatos. Com 2 resolvidos, o Galdino
 
 **Sistema** (`js/historia/partes/p01-gente.js`): moradores são virtuais, com rotina; só viram boneco a menos de 38 m de algum jogador (até 9 de cada vez). Um só ponto de conversa por morador; se há mais de um assunto, um menu pergunta sobre qual caso. Prova de caso ainda fechado vira observação guardada. Um caso ativo (`h.vars.ativo`), nome no objetivo, troca na aba Casos da caderneta.
 **Mapa** (`js/historia/partes/p01-vila.js`): pronto, 184 × 168 m.
+
+## Para o Caio escolher (nada construído)
+**Prólogo com menos cara de aula**
+- A. O gato foge pelo bairro acordado: cada tecla aparece só quando faz falta, e os moradores gritam por onde ele passou.
+- B. Começa no telhado, com o gato já no colo e o prédio preto aceso na frente. As teclas vêm depois, no primeiro caso.
+
+**Entre o saguão e o treino**
+- A. A ficha do Dan já está preenchida quando ele chega, com uma coisa que ele nunca contou a ninguém. Ninguém explica.
+- B. No corredor do Percurso, uma porta com o número 412 e as coisas de alguém ainda dentro. O 413 é o próximo.
