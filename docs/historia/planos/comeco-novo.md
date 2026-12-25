@@ -20,7 +20,7 @@ A Arena continua no meio, no mesmo lugar: as Partes OITO e DOZE voltam a essas r
 |---|---|---|
 | Ruas de dentro (as atuais) | centro | Zuleide, oficina, casa 2, ônibus, muro, portaria |
 | Praça do Coreto | sul | coração do bairro: coreto, chafariz, dominó, banca, árvore grande |
-| Rua do Comércio | sudeste | padaria, mercadinho, barbearia, sapataria, cinema fechado |
+| Rua do Comércio | sudeste | padaria, mercadinho, barbearia, costura, cinema fechado |
 | Feira | leste | barracas, caixotes, gente que fala alto |
 | Escola e quadra | sudoeste | quadra pintada, arquibancada, mural |
 | Vila dos Varais | oeste | sobrados, roupa no varal, escadas, telhados que se andam |
@@ -44,6 +44,7 @@ Cada um usa um verbo diferente. A resposta sempre dá para deduzir com o que est
 | A luz da praça | um poste apaga sempre na mesma hora | cruzar três depoimentos de horário, achar a chave |
 | O recado no varal | roupas penduradas numa ordem estranha | decifrar o código de cores |
 | O rádio da casa vazia | música numa casa sem ninguém | achar pelo som |
+| Os gatos da Duda | seis gatos espalhados e um que não é de ninguém | achar pelo miado, em lugares altos e baixos |
 | O guarda-chuva | alguém esqueceu na portaria no dia da chuva | devolver ao dono, que anda e não para |
 
 **Dificuldade.** Fácil: menos suspeitos, a caderneta sugere onde olhar. Normal: sem sugestão. Difícil: mais um suspeito ou pista falsa que se desmente no mundo, e sem marca de distância.

@@ -56,7 +56,7 @@ function bicicleta(V, h) {
 }
 // correr do lado do Caíque: perto, ele se equilibra; longe, balança
 function* banco(V, h, g, b) {
-  if (h.robo) return; const T = N(h, [18, 22, 26]), v = N(h, [2.7, 3.3, 3.9]), raio = N(h, [3.2, 2.7, 2.3]); let t = 0, e = 1, an = -Math.PI / 2, dito = 0; g.guia = 1; g.mudo = 1; h.objetivo('p1.o.banco', 'p1.l.quadra');
+  if (h.robo) return; const T = N(h, [18, 22, 26]), v = N(h, [2.7, 3.3, 3.9]), raio = N(h, [3.2, 2.7, 2.3]); let t = 0, e = 1, an = -Math.PI / 2, dito = 0; g.mudo = 1; yield h.ate(() => g.a?.vivo && Math.hypot(g.a.pos.x + 64, g.a.pos.z - 47.4) < 4); g.guia = 1; h.objetivo('p1.o.banco', 'p1.l.quadra');
   while (t < T) { yield; const a = g.a, dt = h.dt, k = Math.min(1, .45 + t / 14); an += v * k * dt / 8.6; const x = -64 + Math.cos(an) * 11.2, z = 52 + Math.sin(an) * 6; const giro = Math.atan2(Math.sin(an) * 11.2, -Math.cos(an) * 6); b.position.set(x, 0, z); b.rotation.set(0, giro, Math.sin(t * 5) * .3 * (1.15 - e)); if (a?.vivo) { a.modo = 'parado'; a.pos.set(x, .28, z); a.yaw = a.yaw0 = giro; }
     const d = Math.hypot(h.pos.x - x, h.pos.z - z); e = Math.max(0, Math.min(1, e + (d < raio ? .55 : -.4) * dt)); if (e > 0) t += dt; h.barra('eq', 'p1.b.equil', e); if (t > T * .55 && !dito) { dito = 1; h.diz('p1.bi.solta'); }
     if (!e) { h.toca('hsCai', [x, z]); b.rotation.z = 1.2; yield h.fala('p1.bi.cai'); t = Math.max(0, t - 6); e = 1; } }
