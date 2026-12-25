@@ -11,6 +11,9 @@ Memória entre sessões (máximo 150 linhas). O histórico vai para `docs/histor
 ## Próxima ação exata
 Etapas 1 (telas, LA, legendas) e 2 (Vila, moradores, oito casos) prontas e jogadas pelo jogador simulado no Fácil, Normal e Difícil. Etapa 3 (som, vida, interiores) **escrita e ainda não vista rodando**: o PC está com o Jarvis até a orquestração avisar. Até lá, nenhum teste, navegador, foto ou medida.
 
+**PAUSADO em 25/12, 14h45, por ritmo de consumo.** Volta quando a orquestração chamar (previsto entre 17h e 18h). Nada aberto: tudo em commit local.
+- **Cinco pontos da orquestração** (primeira vista, ruas com gente, jeito de cada um, lojas por dentro, conversa de passagem): os cinco escritos, nenhum visto em jogo. Falta ver e ajustar cada um.
+
 **Quando o PC voltar, nesta ordem:**
 1. `node <tiroteio-historia>/docs/historia/suites/comeco/vida-prova.mjs vendor/three@0.160.0/build/three.module.js` (cenário vivo, 1 s, sem navegador). Testes curtos: `historia-campanhas` (corrigido o aviso de "voltou a salvar", que tinha ficado mudo), textos, motor, menu, casos.
 2. Ver em imagem e em movimento: primeira vista do bairro (praça, gente e o prédio da LA ao fundo); cada ocupação (varrer com vassoura, dominó sentado, massa, corte, costura, horta); pombos fugindo; roupa ao vento; folhas; fumaça; as quatro lojas por dentro.
