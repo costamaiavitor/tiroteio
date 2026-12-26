@@ -28582,7 +28582,7 @@ function zDoorOpen(id) {
   return true;
 }
 function zBoxPlace(loc) {
-  const Wd = ZC.world; if (!Wd?.box || !ZD.boxes[loc]) return;
+  const Wd = ZC.world; if (!Wd?.box || !ZD.boxes[loc] || HS.on) return; // história: sem caixa e sem a colisão dela (o estado do anfitrião a poria de volta)
   const L = ZD.boxes[loc], g = Wd.box.g; if (ZC.box.loc !== loc || !ZC.boxT) ZC.boxT = now; ZC.box.loc = loc;
   g.position.set(L.x, 0, L.z); g.rotation.set(0, Math.atan2(L.n[0], L.n[1]), 0); g.visible = true;
   if (Wd.boxCol) { const i = COL.indexOf(Wd.boxCol); if (i >= 0) COL.splice(i, 1); }
@@ -35470,7 +35470,7 @@ function onMsgInner(m) {
     case 'zreset':
       CAMP_CACA_CLI.clear(); // zumbi-pro: os ids recomeçam em 1; o caçado da partida anterior não deixa um zumbi comum maior
       if (ZC.over) { dsMatchSnap(); $('#hud').classList.remove('ending'); } /* QA: recomeço depois do fim de jogo: XP da próxima tela de fim conta daqui */
-      if (curMapId && MAPA_FRESCO !== curMapId && !(MAPA_CLI === curMapId && !me.alive)) buildMap(curMapId); // 6-g06: o mapa que acabou de ser montado nesta mesma tarefa já está no estado inicial
+      if (curMapId && !HS.on && MAPA_FRESCO !== curMapId && !(MAPA_CLI === curMapId && !me.alive)) buildMap(curMapId); /* história: quem monta é o motor ou a visita; remontar aqui desfaria a limpeza e as paredes do roteiro no convidado */ // 6-g06: o mapa que acabou de ser montado nesta mesma tarefa já está no estado inicial
       cargaPronta(); // QA onda 4: o recomeço dos Zumbis espera quem remonta o mapa (srvSeguraCarga); sem remontar, avisa na hora
       MAPA_CLI = null; // 6-g07
       ZC.gone?.clear(); // zumbi-pro F1-11: zumbis mortos da partida anterior (ids podem voltar no recomeço)
