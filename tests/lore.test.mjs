@@ -35,7 +35,7 @@ after(async () => { await J?.fechar(); });
 test('lore: as 4 tabelas do jogo são as da lore.md (só a fala cabo-ferido a mais, com a frase do rádio)', () => {
   assert.deepEqual(Object.keys(daLore).sort(), [...TABELAS].sort(), 'blocos js da lore.md');
   for (const n of TABELAS) {
-    const extra = EXTRA[n] || [], jogo = Object.fromEntries(Object.entries(TAB[n]).filter(([k]) => !extra.includes(k)));
+    const extra = EXTRA[n] || [], jogo = Object.fromEntries(Object.entries(TAB[n]).filter(([k]) => !extra.includes(k)).map(([k, { base, ...v }]) => { if (base) assert.equal(v.txt, base, `${n}.${k}: fora da etapa das velas, o quadro mostra o texto da lore.md`); return [k, v]; })); // base: o texto fixo do quadro que, numa etapa, vira a ordem das velas
     assert.deepEqual(jogo, daLore[n], `${n} diferente da lore.md`);
     for (const k of extra) assert.ok(TAB[n][k], `${n}.${k} faltando`);
   }

@@ -272,6 +272,10 @@ const CAMP_FALA_TXT = { // id -> { quem, txt } (docs/overhaul/lore.md §10.1)
   'pregador-estreia': { quem: 'PREGADOR DO VEIO', txt: 'Ele canta e os mortos levantam. Mate primeiro; um tiro na cabeça corta o canto.' },
   // Carniceiro (Fermino) — também no clássico, se o coordenador quiser
   'carn-entrada': { quem: 'O MAGAREFE', txt: 'Mais um para pesar.' },
+  'pac-anda': { quem: 'PACIENTE 9', txt: 'A Enfermaria. A dose ainda está lá. Fiquem do meu lado.' },
+  'pac-para': { quem: 'PACIENTE 9', txt: 'Sozinho eu não vou. Eles me ouvem pensar.' },
+  'pac-cercado': { quem: 'PACIENTE 9', txt: 'Tirem eles de mim! Eu não volto para a cela!' },
+  'pac-chegou': { quem: 'PACIENTE 9', txt: 'Aqui. A dose fica com vocês: eu já não preciso dela.' },
 };
 ```
 

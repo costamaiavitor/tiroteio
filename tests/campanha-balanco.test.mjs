@@ -138,7 +138,7 @@ test('partida de verdade na Vila (relógio do jogo, zumbis morrendo, uma etapa p
           else if (agora() - z.t0 > 25) { Z.zs.delete(z.id); T.broadcast({ t: 'zgone', id: z.id }); } // submerso ou preso no chão: some (o robô não chega na água)
         }
       }
-      if (T.CAMP.modo === 'campanha') for (const id in T.CAMP.obj) T.CAMP.obj[id].st = 'feito'; // uma etapa por rodada (o chefe morre pelos tiros)
+      if (T.CAMP.modo === 'campanha' && Z.phase === 'round') for (const id in T.CAMP.obj) T.CAMP.obj[id].st = 'feito'; // uma etapa por rodada (o chefe morre pelos tiros); só com a rodada andando: concluída no intervalo, a etapa II passa antes de a rodada começar
       if (Z.round !== ultR) { ultR = Z.round; rT = t; log.push({ r: Z.round, modo: T.CAMP.modo, et: T.CAMP_ATOS[T.CAMP.et]?.id ?? null, dog: Z.dogRound, ev: T.CAMP_EVS.id }); }
       if (t - rT > 300) { travou = Z.round; break; }
     }

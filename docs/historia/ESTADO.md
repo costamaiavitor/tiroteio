@@ -2,6 +2,15 @@
 
 Memória entre sessões (máximo 150 linhas). O histórico vai para `docs/historia/<id>.md`.
 
+## Conserto das legendas (26/12/2026)
+- **Defeito no ar desde 743e595:** as legendas de som só apareciam no Fácil, inclusive as que são a pista ou não têm áudio. Travava a DOIS (harmônio, esteira) e a SETE (sino). Conserto: `js/historia/legendas.js` (só cenário com áudio fica restrito) e teste que reprova se uma pista puder sumir.
+- **Autorização do Caio (25/12, na conversa):** "Autorizo publicar o conserto das legendas de pista, as correções da Parte 1 e a retirada dos restos do Zumbis, quando todos os testes passarem, com a versão atual guardada para voltar. A trava para contas novas continua adiada. Escolho 1A no prólogo e 2B na passagem para o treino, para a próxima versão." Volta: `743e595`, branch local `volta-antes-legendas`.
+- **Provado:** doze partes no Normal, mais UM, DOIS e SETE no Difícil, sem atalho; suíte inteira. Achados e corrigidos na rodada: parede invisível da caixa do Zumbis e convidado que montava o mapa duas vezes.
+- **Testes corrigidos, sem afrouxar:** saída da sala na SETE e descida da passarela na QUATRO (jogador simulado), 8 casos na UM, campanha da Vila (concluía etapa no intervalo), quadro das velas; quatro falas do Paciente 9 entraram na `lore.md`.
+- **Falha antiga e intermitente, igual em 743e595:** `partida-arma-real` quando o sorteio dá a `nova` a um bot (a arma fica vazia por alguns segundos depois da carga).
+- **PC parado deixa os testes em modo de economia** (4x mais lentos, falham por tempo): `suites/ligeiro.ps1`, ligado pelo `t.mjs`.
+- **Próxima versão:** `C:\dev\tiroteio-parte2`, branch `historia-parte2` (prólogo 1A, porta 412, DOIS etapa 2). Nada testado; só vai ao ar com um sim novo.
+
 ## Onde estamos (25/12/2026, noite)
 - **Parte UM nova publicada em 25/12**, com o sim do Caio na conversa ("Autorizo publicar no jogo oficial a Parte 1 nova da história, assim que a conferência rápida passar, com a versão atual guardada para voltar. A trava para contas novas continua adiada."). Volta: `b18e900`, branch local `volta-antes-parte1`.
 - **Trava dos modos:** segue adiada (`lancamento` em 2099) até o Caio aprovar o começo.

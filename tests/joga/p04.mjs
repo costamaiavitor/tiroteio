@@ -78,7 +78,7 @@ export default {
   dose: { max: 1200, travou: 300, passo: com(() => { // o brilho do frasco aparece por cima de tudo; quem atira só conta quando está à vista
     nota(O); const L = maus(25), f = acha(0x9ff0e0, .16); if (O === 'p4.o.dose3') { J.solta(); J.anda(-6, 2, dt, { raio: 1 }); return true; }
     if (O === 'p4.o.dose2') { const g = acha(0xffb020, .7) || { x: -6, z: 2 }; if (D(g.x, g.z) > 5) { J.solta(); J.anda(g.x, g.z, dt, { raio: 1 }); } else if (L.length) J.luta(dt, L); else { J.solta(); J.para(); } return true; }
-    if (f && f.y < 1) { J.solta(); J.anda(f.x, f.z, dt, { raio: .5 }); return true; } if (L.length) { J.luta(dt, L); return true; } J.solta(); if (f) J.anda(f.x, f.z, dt, { raio: 3 }); else J.para(); return true; }) },
+    if (f && f.y < 1 && M.api.me.pos.y > 3 && D(f.x, f.z) < 4) { J.solta(); J.anda(f.x, -9, dt, { raio: .5 }); return true; } /* o frasco caiu embaixo da passarela: desce primeiro */ if (f && f.y < 1) { J.solta(); J.anda(f.x, f.z, dt, { raio: .5 }); return true; } if (L.length) { J.luta(dt, L); return true; } J.solta(); if (f) J.anda(f.x, f.z, dt, { raio: 3 }); else J.para(); return true; }) },
   empilha: { max: 1500, travou: 300, passo: com(() => { // começa puxando no chute e acerta o tempo pelo "cedo" e "tarde" da Lia
     nota(O); const L = maus(26), C = [[-12, 1, -8.8, -.6], [0, 11, 1.8, 8.2], [12, 1, 8.8, -1]], d = gente('Dentinho'), vaz = O === 'p4.o.empi4'; if (L.length) { J.luta(dt, L); return true; } J.solta(); if (d && !vaz) J.emp = { x: d.pos.x, z: d.pos.z, t: J.t }; const P = J.emp;
     const i = vaz && P ? C.map((c, k) => [Math.hypot(c[0] - P.x, c[1] - P.z), k]).sort((a, b) => a[0] - b[0])[0][1] : 0, c = C[i], lado = c[0] ? [c[2] + Math.sign(c[0]) * 1.3, c[3]] : [c[2], c[3] - 1.3];
